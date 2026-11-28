@@ -1,0 +1,46 @@
+/* รูปแบบข้อมูลจากฐานข้อมูล (เฉพาะที่หน้าเว็บใช้) + ตัวช่วยแสดงผล */
+
+export type Settings = {
+  seller_fee: number; bill_days: number; student_rate: number; resale_rate: number;
+  owner_window_h: number; pay_window_h: number; open_hour: number; close_hour: number; max_active_requests: number;
+};
+
+export type Room = {
+  id: number; post_id: number; room_no: string; floor: number; is_air: boolean;
+  month_price: number; term_price: number | null; deposit: number; extra_cost: number;
+  ask_price: number | null; status: 'available' | 'rented';
+};
+
+export type Post = {
+  id: number; owner_id: string; kind: 'rent' | 'resale'; area: 'city' | 'mu'; zone: string;
+  dorm_name: string; poster_name: string; map_url: string | null; distance_text: string | null;
+  water_rate: number; elec_rate: number; perk: string | null; contract_end: string | null;
+  has_document: boolean; resale_paid: boolean; status: 'active' | 'hidden' | 'closed'; created_at: string;
+  rooms: Room[]; post_photos: { path: string; sort: number }[]; reviews?: { stars: number }[];
+};
+
+export type RequestRow = {
+  id: number; room_id: number; student_id: string; nickname: string; move_month: string | null; budget: string | null;
+  status: 'wait' | 'stpay' | 'open' | 'expired' | 'cancelled';
+  owner_deadline: string | null; student_deadline: string | null; expire_reason: string | null;
+  cancel_reason: string | null; discount_code: string | null; created_at: string;
+};
+
+export const POST_SELECT =
+  'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,' +
+  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort),reviews(stars)';
+
+export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');
+export const fmtTime = (t: string | number) =>
+  new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' น.';
+
+export const photoUrl = (path: string) =>
+  `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/room-photos/${path}`;
+
+/** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
+export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
+export const studentFee = (s: Settings, p: Pick<Post, 'kind'>, r: Room) => Math.round(roomPrice(p, r) * s.student_rate);
+export const resaleFee = (s: Settings, r: Room) => Math.round(r.deposit * s.resale_rate);
+
+/** แปลง error จากฐานข้อมูลเป็นข้อความที่อ่านได้ */
+export const errText = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String((e as { message: string }).message) : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');

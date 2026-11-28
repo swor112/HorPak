@@ -1,0 +1,117 @@
+'use client';
+
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { errText } from '@/lib/db';
+
+type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null };
+
+const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** ยืนยันตัวตนผู้ลงประกาศ: รูปคู่บัตร + รหัส → แอดมินตรวจภายใน 24 ชม. */
+function VerifyForm() {
+  const router = useRouter();
+  const kind = useSearchParams().get('kind') === 'resale' ? 'resale' : 'rent';
+  const sb = useMemo(() => createClient(), []);
+  const code = useMemo(() => 'HS-' + Math.floor(1000 + Math.random() * 9000), []);
+  const [me, setMe] = useState<Profile | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [line, setLine] = useState('');
+  const [selfie, setSelfie] = useState<File | null>(null);
+  const [doc, setDoc] = useState<File | null>(null);
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return router.replace(`/login?next=/verify?kind=${kind}`);
+      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name').eq('id', user.id).single();
+      setMe(data as Profile);
+    })();
+  }, [sb, router, kind]);
+
+  if (!me) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+
+  if (me.verify_status === 'approved') return (
+    <div className="wrap form"><div className="alert ok">ยืนยันตัวตนแล้ว · {me.verified_name}</div>
+      <Link className="btn" href={`/post/new?kind=${kind}`}>ไปลงประกาศ</Link></div>
+  );
+  if (me.verify_status === 'pending') return (
+    <div className="wrap form"><div className="alert lock-a"><b>รอทีมงานตรวจสอบตัวตน</b><br />ทีมงานตรวจภายใน 24 ชม. ผ่านแล้วจึงลงประกาศได้</div></div>
+  );
+
+  const submit = async () => {
+    setErr('');
+    const miss = [];
+    if (!name.trim()) miss.push('ชื่อ-นามสกุลตามบัตร');
+    if (!phone.trim()) miss.push('เบอร์โทร');
+    if (!line.trim()) miss.push('LINE ID');
+    if (!selfie) miss.push('รูปถ่ายคู่บัตรประชาชน');
+    if (kind === 'resale' && !doc) miss.push('สัญญาเช่า');
+    if (!ok) miss.push('ความยินยอม');
+    if (miss.length) return setErr('กรุณากรอกให้ครบ: ' + miss.join(', '));
+    setBusy(true);
+    try {
+      const t = Date.now();
+      const selfiePath = `${me.id}/selfie-${t}.${ext(selfie!)}`;
+      const up1 = await sb.storage.from('id-verification').upload(selfiePath, selfie!, { contentType: selfie!.type });
+      if (up1.error) throw up1.error;
+      let docPath: string | null = null;
+      if (doc) {
+        docPath = `${me.id}/doc-${t}.${ext(doc)}`;
+        const up2 = await sb.storage.from('id-verification').upload(docPath, doc, { contentType: doc.type });
+        if (up2.error) throw up2.error;
+      }
+      const { error } = await sb.rpc('submit_verification', {
+        p_kind: kind, p_full_name: name, p_phone: phone, p_line: line, p_code: code, p_selfie_path: selfiePath, p_doc_path: docPath,
+      });
+      if (error) throw error;
+      setMe({ ...me, verify_status: 'pending' });
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="wrap form">
+      <div className="crumb">หน้าแรก › ยืนยันตัวตน</div>
+      <h1>ยืนยันตัวตนผู้ลงประกาศ</h1>
+      <p className="note" style={{ marginBottom: 16 }}>ประเภท: {kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'} · ยืนยันครั้งเดียวต่อบัญชี</p>
+      {me.verify_status === 'rejected' && <div className="alert red"><b>ไม่ผ่านการตรวจสอบตัวตน</b><br />เหตุผล: {me.verify_reason}<br />แก้ไขตามเหตุผลแล้วส่งใหม่ด้านล่าง</div>}
+      <div className="box">
+        <label htmlFor="vname">ชื่อ-นามสกุล ตามบัตรประชาชน <em>*</em></label>
+        <input id="vname" value={name} onChange={(e) => setName(e.target.value)} placeholder="ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน" />
+        <div className="grid2" style={{ marginTop: 10 }}>
+          <div><label htmlFor="vphone">เบอร์โทรศัพท์ <em>*</em></label><input id="vphone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div><label htmlFor="vline">LINE ID <em>*</em></label><input id="vline" value={line} onChange={(e) => setLine(e.target.value)} /></div>
+        </div>
+        <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol>
+          <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
+          <li>ถือกระดาษเขียนรหัส <b className="vcode">{code}</b> ไว้ในรูปด้วย</li>
+          <li>ปิดช่องศาสนาบนบัตรได้</li></ol></div>
+        <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
+        <input id="vselfie" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
+        <label htmlFor="vdoc" style={{ marginTop: 10 }}>
+          {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
+        </label>
+        <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
+        <p className="note">ทีมงานตรวจด้วยตนเองภายใน 24 ชม. · รูปบัตรถูกลบหลังตรวจเสร็จ เก็บไว้เฉพาะผลการตรวจ</p>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
+        {err && <div className="err">{err}</div>}
+        <button className="btn" disabled={busy} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : 'ส่งข้อมูลให้ทีมงานตรวจ'}</button>
+      </div>
+    </div>
+  );
+}
+
+export default function VerifyPage() {
+  return <Suspense><VerifyForm /></Suspense>;
+}
