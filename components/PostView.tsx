@@ -72,7 +72,7 @@ export default function PostView() {
           </div></div>
           <div className="sec r-only"><h3><span>5</span>ค่าบริการ 79 บาท / 30 วัน</h3><div className="in">
             <div className="paych" id="paych">
-              <button type="button" data-pay="later" className="on"><b>จ่ายทีหลัง</b><span>ลงประกาศฟรี จ่าย 79 บาทเมื่อมีคนขอติดต่อ ต้องยืนยันภายใน 3 ชม. ระหว่างนั้นห้องถูกล็อกไว้ให้ผู้สนใจ</span></button>
+              <button type="button" data-pay="later" className="on"><b>จ่ายทีหลัง</b><span>ลงประกาศฟรี จ่าย 79 บาทเมื่อมีคนขอติดต่อ ต้องยืนยันภายใน 2 ชม. ถ้าไม่ยืนยัน ประกาศทุกห้องจะถูกปิดชั่วคราว ระหว่างนั้นห้องถูกล็อกไว้ให้ผู้สนใจ</span></button>
               <button type="button" data-pay="now"><b>จ่ายเลย</b><span>เปิดรอบ 30 วันทันที ผู้สนใจไม่ต้องรอคุณยืนยัน ติดต่อคุณได้เลย ปล่อยห้องได้เร็วกว่า</span></button>
             </div>
             <p className="note">1 บิลครอบคลุมทุกห้องในบัญชี · ครบ 30 วันแล้วไม่ตัดเงินเอง</p>

@@ -1,5 +1,5 @@
 /* ข้อมูลและกติกาหลัก: ประกาศ, บัญชี, คำขอติดต่อ, การล็อก/หมดเวลา/จ่ายเงิน */
-import { DAY, MIN } from '@/lib/config';
+import { DAY, MIN, WIN_H, OWNER_WIN_H } from '@/lib/config';
 import { deadline } from '@/lib/deadline';
 import { SEED_OWNERS, SEED_LISTINGS } from '@/lib/mock-data';
 
@@ -26,7 +26,7 @@ export const firstCost=l=>l.kind==='resale'?l.ask:(l.dep+(l.extra||0));
 export const avg=l=>l.reviews.length?(l.reviews.reduce((a,r)=>a+r.s,0)/l.reviews.length).toFixed(1):null;
 export const mapOf=l=>l.map||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.name+' '+l.zone+' มหาสารคาม');
 export function addOrder(l,x){const at=x.at||Date.now();
-  const on=active(l),o={id:'o'+at+Math.random().toString(36).slice(2,5),lid:l.id,ac:l.ac?'แอร์':'พัดลม',at,dl:deadline(at),code:'HS'+l.id+String(at).slice(-4),st:on?'stpay':'wait',...x};if(on)o.sdl=deadline(Date.now());
+  const on=active(l),o={id:'o'+at+Math.random().toString(36).slice(2,5),lid:l.id,ac:l.ac?'แอร์':'พัดลม',at,dl:deadline(at,l.kind==='rent'?OWNER_WIN_H:WIN_H),code:'HS'+l.id+String(at).slice(-4),st:on?'stpay':'wait',...x};if(on)o.sdl=deadline(Date.now());
   ORD.push(o);return o}
 export function postPay(lid){const l=L.find(x=>x.id===lid);l.paid=true;
   ORD.forEach(o=>{if(o.st==='wait'&&o.lid===lid){o.st='stpay';o.sdl=deadline(Date.now())}})}
@@ -35,7 +35,14 @@ export function ownerPay(key){OWN[key].bill=Date.now()+30*DAY;OWN[key].ended=fal
 /* นักศึกษาไม่จ่ายในเวลา: คำขอหมดอายุ ห้องกลับมาให้คนอื่นขอได้ทันที (ไม่ซ่อน เพราะเจ้าของทำส่วนของตัวเองแล้ว) */
 export function expireStu(o){if(o.st==='stpay'){o.st='expired';o.why='student'}}
 /* หมด 3 ชม. ไม่จ่าย: คำขอหมดอายุ ห้องกลับสถานะปกติ แต่ถูกซ่อนเป็นส่วนตัว จนเจ้าของกดยืนยันประกาศอีกครั้ง */
-export function expireOrder(o){if(o.st!=='wait')return;o.st='expired';const l=L.find(x=>x.id===o.lid);l.hidden=true;l.hiddenAt=Date.now()}
+export function expireOrder(o){if(o.st!=='wait')return;o.st='expired';const l=L.find(x=>x.id===o.lid);
+  /* เจ้าของหอไม่จ่ายใน 2 ชม.: ปิดทุกประกาศของบัญชีนี้ และคืนสิทธิ์ให้ทุกคนที่รออยู่ จนกว่าเจ้าของจะกดยืนยันประกาศ */
+  if(l.kind==='rent'){L.forEach(x=>{if(x.own===l.own&&!x.closed){x.hidden=true;x.hiddenAt=Date.now()}});
+    ORD.forEach(x=>{if(x.st==='wait'&&L.find(y=>y.id===x.lid).own===l.own)x.st='expired'})}
+  /* คนขายต่อสัญญาไม่จ่าย: ซ่อนเฉพาะประกาศนั้น */
+  else{l.hidden=true;l.hiddenAt=Date.now()}}
+/* เจ้าของหอยืนยันประกาศ: เปิดทุกประกาศของบัญชีกลับมา */
+export function confirmOwnerPosts(own){L.forEach(x=>{if(x.own===own)x.hidden=false})}
 export const P={kind:null,floor:1,ac:true,paynow:false,v:{line:false,selfie:false,doc:false},photos:[],code:'HS-'+Math.floor(1000+Math.random()*9000)};
 export const S={views:128,tab:'owner'};
 export const ADM=[];

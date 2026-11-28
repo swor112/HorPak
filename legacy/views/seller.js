@@ -1,9 +1,9 @@
 /* หน้าจัดการประกาศ: แท็บเจ้าของหอพัก / ปล่อยต่อสัญญา */
-import { SELLER_FEE, WIN_H, DAY } from '@/lib/config';
+import { SELLER_FEE, WIN_H, OWNER_WIN_H, DAY } from '@/lib/config';
 import { resFee } from '@/lib/fees';
 import { SELF, SELF_R } from '@/lib/mock-data';
 import { $, esc, baht, IC, fmtLeft, fmtTime, fmtDate, payModal, toast } from '../dom.js';
-import { OWN, L, ORD, owner, billOn, lockOf, mine, visible, roomName, addOrder, postPay, ownerPay, expireOrder, P, S } from '../store.js';
+import { OWN, L, ORD, owner, billOn, lockOf, mine, visible, roomName, addOrder, postPay, ownerPay, expireOrder, P, S, confirmOwnerPosts } from '../store.js';
 import { rerender, show } from '../nav.js';
 /* สำหรับเจ้าของหอ (บัญชีตัวอย่าง: สมพร ใจดี · บ้านสวนแสงจันทร์) */
 export function ownerTab(){
@@ -24,7 +24,7 @@ export function ownerTab(){
     ${o.st==='wait'?`<span class="pill">${IC.clock} เหลือ ${fmtLeft(o.dl)} (ถึง ${fmtTime(o.dl)})</span><br><span class="note">${IC.lock} เบอร์และ LINE ของน้องจะแสดงเมื่อชำระครบทั้งสองฝ่าย</span>`:o.st==='stpay'?`<span class="pill ok">คุณชำระแล้ว · รอน้องชำระค่าบริการ</span><br><span class="note">${IC.lock} เบอร์และ LINE จะแสดงเมื่อน้องชำระ (ภายใน ${fmtTime(o.sdl)})</span>`:o.st==='open'?`<span class="pill ok">ติดต่อได้</span> <span class="note">โทร ${esc(o.phone)} · LINE ${esc(o.line)}</span>`:o.st==='cancelled'?`<span class="pill">น้องยกเลิกคำขอ · เหตุผล: ${esc(o.reason)}</span>`:`<span class="pill">${o.why==='student'?'น้องไม่ได้ชำระในเวลา · ห้องกลับมาแสดงตามปกติ':'หมดเวลา · คืนสิทธิ์ให้นักศึกษาแล้ว'}</span>`}</div>
     ${o.st==='wait'?`<button class="btn" data-pay="1">จ่าย ${SELLER_FEE} บาท ยืนยันห้องว่าง</button>`:o.st==='stpay'?`<div class="demo" style="border:0;margin:0;padding:0">จำลอง: <button data-stu="${o.id}">น้องชำระแล้ว</button></div>`:''}</div>`};
   return `<h1>${esc(me.dorm)}</h1><p class="note" style="margin-bottom:16px">บัญชี ${esc(me.name)} · ${posts.length} ประกาศ · ข้อมูลตัวอย่างสำหรับทดสอบ</p>
-  ${hid.length?`<div class="alert red"><b>${hid.length} ประกาศถูกซ่อนชั่วคราว</b> เพราะไม่ได้ชำระภายใน ${WIN_H} ชม. หลังมีผู้สนใจ กด "ยืนยันประกาศ" ด้านล่างเพื่อให้กลับมาแสดงตามปกติ</div>`:''}
+  ${hid.length?`<div class="alert red"><b>ประกาศทั้งหมด ${hid.length} ห้องถูกปิดชั่วคราว</b> เพราะไม่ได้ชำระ ${SELLER_FEE} บาทภายใน ${OWNER_WIN_H} ชม. หลังมีผู้สนใจ · ยืนยันว่าห้องยังว่างเพื่อเปิดประกาศทั้งหมดอีกครั้ง และชำระ ${SELLER_FEE} บาทเพื่อให้ผู้สนใจติดต่อคุณได้ทันที<br><button class="btn" data-confirm="${hid[0].id}" style="margin-top:8px">ยืนยันประกาศทั้งหมด (ห้องยังว่าง)</button></div>`:''}
   <div class="stats"><div><b>${S.views}</b><span>คนดูประกาศเดือนนี้</span></div><div><b>${ords.length}</b><span>คนขอติดต่อเดือนนี้</span></div><div><b>${w.length}</b><span>คำขอรอคุณตอบ</span></div></div>
   <div class="box"><h2>บิลรอบ 30 วัน</h2>${billBox}
     <table class="ex"><tr><th>กรณี</th><th>จ่าย</th></tr>
@@ -36,7 +36,7 @@ export function ownerTab(){
     ${posts.map(p=>`<div class="ord"><div><b>ห้อง ${esc(p.room)}</b> · ${p.ac?'แอร์':'พัดลม'} ชั้น ${p.floor} · ${baht(p.kind==='resale'?p.ask:p.month)} บาท${p.kind==='resale'?'':'/เดือน'}<br>${pstat(p)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${p.hidden?`<button class="btn" data-confirm="${p.id}">ยืนยันประกาศ (ห้องยังว่าง)</button>`:''}<button class="btn sec" data-close="${p.id}">ปล่อยเช่าแล้ว ปิดประกาศ</button></div></div>`).join('')||'<p class="note">ยังไม่มีประกาศ</p>'}
     <button class="btn sec" id="addPost" style="margin-top:10px">+ ลงประกาศห้องเพิ่ม</button></div>
-  <div class="box"><h2>คำขอติดต่อ</h2><p class="note" style="margin:-6px 0 6px">ขั้นตอน: คุณชำระ ${SELLER_FEE} บาท + แนบสลิป → ระบบแจ้งน้องให้ชำระค่าบริการ 1.5% → เห็นเบอร์และ LINE ของกันและกัน · ระหว่างนี้ห้องถูกล็อกไว้ให้ผู้สนใจ คนอื่นขอซ้ำไม่ได้ · ชำระภายใน ${WIN_H} ชม. (นับเวลา 08:00–20:00) ถ้าไม่ชำระ ห้องจะถูกซ่อนเป็นส่วนตัวจนคุณกดยืนยันประกาศอีกครั้ง</p>
+  <div class="box"><h2>คำขอติดต่อ</h2><p class="note" style="margin:-6px 0 6px">ขั้นตอน: คุณชำระ ${SELLER_FEE} บาท + แนบสลิป → ระบบแจ้งน้องให้ชำระค่าบริการ 1.5% → เห็นเบอร์และ LINE ของกันและกัน · ระหว่างนี้ห้องถูกล็อกไว้ให้ผู้สนใจ คนอื่นขอซ้ำไม่ได้ · ชำระภายใน ${OWNER_WIN_H} ชม. (นับเวลา 08:00–20:00) ถ้าไม่ชำระ ประกาศทุกห้องของคุณจะถูกปิดชั่วคราวจนคุณกดยืนยันประกาศอีกครั้ง</p>
     ${ords.map(card).join('')||'<p class="note">ยังไม่มีคำขอ</p>'}
     <div class="demo">จำลอง: <button id="dNew">มีคำขอใหม่</button><button id="dMiss">ปล่อยคำขอหมดเวลา</button><button id="dEnd">ครบ 30 วัน</button></div></div>
   ${latest?`<div class="box"><h2>ตัวอย่างข้อความที่ส่งทาง LINE OA</h2><div class="linep"><b>🔔 มีน้องสนใจห้อง ${esc(L.find(x=>x.id===latest.lid).room)} ของคุณ!</b>น้อง${esc(latest.nick)} สนใจห้อง${esc(latest.ac)} ย้ายเข้า ${esc(latest.move)} งบ ${esc(latest.bud)} (น้องเลือกห้องคุณเป็น 1 ใน 2 ที่)<br>🔒 ห้องนี้ถูกล็อกไว้ให้น้องจนถึง ${fmtTime(latest.dl)}<br>💬 จ่าย ${SELLER_FEE} บาท ยืนยันห้องว่าง แล้วน้องจะได้รับแจ้งให้ชำระค่าบริการเพื่อคุยกับคุณ · 1 ครั้งครอบคลุมลูกค้าทุกคนใน 30 วันนี้<br>⚠ ถ้าไม่ชำระทันเวลา ประกาศจะถูกซ่อนชั่วคราว<span class="lb">จ่ายและยืนยันห้องว่าง</span></div>
@@ -96,7 +96,7 @@ export function bindSeller(){
     const pay=()=>payModal(SELLER_FEE,`เปิดรอบ 30 วัน · ${me.dorm}`,()=>{ownerPay(SELF);rerender();toast('ชำระแล้ว ระบบแจ้งผู้สนใจให้ชำระค่าบริการเพื่อติดต่อคุณ')});
     if(b.dataset.stu){const o=ORD.find(x=>x.id===b.dataset.stu);if(o.st==='stpay')o.st='open';rerender();toast('น้องชำระแล้ว เห็นเบอร์และ LINE ของกันและกัน')}
     if(b.dataset.pay||b.id==='payNow')pay();
-    if(b.dataset.confirm){const p=L.find(x=>x.id===+b.dataset.confirm);p.hidden=false;rerender();toast(`${p.kind==='resale'?'ประกาศ':'ห้อง'} ${p.room} กลับมาแสดงตามปกติแล้ว`)}
+    if(b.dataset.confirm){const p=L.find(x=>x.id===+b.dataset.confirm);if(p.kind==='rent')confirmOwnerPosts(p.own);else p.hidden=false;rerender();toast(p.kind==='rent'?'ประกาศทุกห้องกลับมาแสดงตามปกติแล้ว':`ประกาศ ${p.room} กลับมาแสดงตามปกติแล้ว`)}
     if(b.dataset.close){const p=L.find(x=>x.id===+b.dataset.close);p.closed=true;ORD.forEach(o=>{if(o.lid===p.id&&(o.st==='wait'||o.st==='stpay'))o.st='expired'});rerender();toast(`ปิดประกาศห้อง ${p.room} แล้ว`)}
     if(b.id==='addPost'){P.kind='rent';show('post')}
     if(b.id==='addPostR'){P.kind='resale';show('post')}
@@ -105,7 +105,7 @@ export function bindSeller(){
       const o=addOrder(free[0],{nick:nk,move:'มิ.ย. 70',bud:'ไม่ระบุ',phone:'09x-xxx-'+String(Date.now()).slice(-4),line:'-'});S.views+=5;
       toast(o.st==='stpay'?'คำขอใหม่ อยู่ในรอบ 30 วัน ระบบแจ้งน้องให้ชำระค่าบริการแล้ว':`คำขอใหม่ ห้อง ${free[0].room} ถูกล็อกไว้ · แจ้งเตือนทาง LINE แล้ว`);rerender()}
     if(b.id==='dMiss'){const o=ORD.find(x=>x.st==='wait'&&L.find(l=>l.id===x.lid).own===SELF);if(!o)return toast('ไม่มีคำขอค้าง');expireOrder(o);
-      rerender();toast('หมดเวลา คืนสิทธิ์ให้นักศึกษา · ห้องถูกซ่อนจนกว่าคุณจะยืนยันประกาศ')}
+      rerender();toast('หมดเวลา คืนสิทธิ์ให้นักศึกษา · ประกาศทุกห้องถูกปิดจนกว่าคุณจะยืนยันประกาศ')}
     if(b.id==='dEnd'){me.bill=null;me.ended=true;rerender();toast('ครบ 30 วัน ประกาศยังแสดงตามปกติ')}
   };
 }

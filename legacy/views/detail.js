@@ -1,5 +1,5 @@
 /* หน้ารายละเอียดห้อง + ฟอร์มขอติดต่อ / ยกเลิกคำขอ (นักศึกษา) */
-import { SELLER_FEE, WIN_H, MAX_REQ, AREAS, KINDS, MONTHS, CANCEL_REASONS as REASONS } from '@/lib/config';
+import { SELLER_FEE, WIN_H, OWNER_WIN_H, MAX_REQ, AREAS, KINDS, MONTHS, CANCEL_REASONS as REASONS } from '@/lib/config';
 import { resFee, stuFee } from '@/lib/fees';
 import { $, esc, baht, IC, fmtLeft, fmtTime, payModal, closeM, toast } from '../dom.js';
 import { st, L, owner, active, lockOf, mine, waitingMine, visible, roomName, firstCost, avg, mapOf, addOrder, postPay, ownerPay, expireOrder } from '../store.js';
@@ -16,7 +16,7 @@ export function renderDetail(){
     <ol class="steps">${step(1,'ส่งคำขอแล้ว · แจ้งเจ้าของหอทาง LINE แล้ว','done')}${step(2,`รอหอยืนยัน · เหลือ ${fmtLeft(r.dl)} (ถึง ${fmtTime(r.dl)})`,'now')}${step(3,`ชำระค่าบริการ ${baht(stuFee(l))} บาท (1.5%)`,'')}${step(4,'เห็นเบอร์และ LINE ของกันและกัน','')}</ol>
     <p class="note">ยังไม่มีค่าใช้จ่ายตอนนี้ เมื่อหอยืนยัน เราจะแจ้งคุณทาง LINE ให้ชำระค่าบริการ ถ้าหอไม่ตอบทันเวลา สิทธิ์ขอจะคืนให้อัตโนมัติ</p>
     <button class="btn sec" id="cancel" style="width:100%;margin-top:8px">ยกเลิกคำขอ</button>
-    <div class="demo">จำลอง: <button id="dPaid">${l.kind==='resale'?`ผู้ปล่อยสัญญาจ่าย ${baht(resFee(l))} บาทแล้ว`:`หอจ่าย ${SELLER_FEE} บาทแล้ว`}</button><button id="dNo">ครบ ${WIN_H} ชม. หอไม่ตอบ</button></div>`;
+    <div class="demo">จำลอง: <button id="dPaid">${l.kind==='resale'?`ผู้ปล่อยสัญญาจ่าย ${baht(resFee(l))} บาทแล้ว`:`หอจ่าย ${SELLER_FEE} บาทแล้ว`}</button><button id="dNo">ครบ ${l.kind==='resale'?WIN_H:OWNER_WIN_H} ชม. หอไม่ตอบ</button></div>`;
   }else if(r&&r.st==='stpay'){
     act=`<div class="alert ok">${IC.check} หอยืนยันแล้วว่าห้องยังว่าง ชำระค่าบริการเพื่อเห็นเบอร์และ LINE ของกันและกัน</div>
     <ol class="steps">${step(1,'ส่งคำขอแล้ว','done')}${step(2,'หอยืนยันแล้ว','done')}${step(3,`ชำระค่าบริการ ${baht(stuFee(l))} บาท · ภายใน ${fmtTime(r.sdl)}`,'now')}${step(4,'เห็นเบอร์และ LINE ของกันและกัน','')}</ol>
@@ -31,9 +31,9 @@ export function renderDetail(){
     <button class="btn" style="width:100%" disabled>ยังขอติดต่อห้องนี้ไม่ได้</button>${nearby(l)}`;
   }else{
     const used=waitingMine(),full=used>=MAX_REQ;
-    act=`${r&&r.st==='expired'?`<div class="alert">${r.why==='student'?'คุณไม่ได้ชำระค่าบริการภายในเวลา คำขอหมดอายุแล้ว':`หอไม่ตอบภายใน ${WIN_H} ชม. คืนสิทธิ์ขอให้คุณแล้ว`}</div>`:''}
+    act=`${r&&r.st==='expired'?`<div class="alert">${r.why==='student'?'คุณไม่ได้ชำระค่าบริการภายในเวลา คำขอหมดอายุแล้ว':`หอไม่ตอบภายใน ${l.kind==='resale'?WIN_H:OWNER_WIN_H} ชม. คืนสิทธิ์ขอให้คุณแล้ว`}</div>`:''}
     <button class="btn" id="ask" style="width:100%" ${full?'disabled':''}>${full?`ใช้สิทธิ์ขอครบ ${MAX_REQ} ห้องแล้ว`:'ขอติดต่อห้องนี้'}</button>
-    <p class="note">${full?'รอให้หอตอบหรือหมดเวลาก่อน สิทธิ์จะคืนให้อัตโนมัติ':`ยังไม่มีค่าใช้จ่ายตอนกดขอ ระบบแจ้งเจ้าของหอทาง LINE ทันที เมื่อหอยืนยันแล้วจึงชำระค่าบริการ ${baht(stuFee(l))} บาท (1.5%) · ขอได้พร้อมกันสูงสุด ${MAX_REQ} ห้อง (ใช้ไป ${used}/${MAX_REQ}) · ระหว่างรอ ห้องถูกล็อกไว้ให้คุณ หอต้องตอบภายใน ${WIN_H} ชม. (นับเวลา 08:00–20:00)`}</p>
+    <p class="note">${full?'รอให้หอตอบหรือหมดเวลาก่อน สิทธิ์จะคืนให้อัตโนมัติ':`ยังไม่มีค่าใช้จ่ายตอนกดขอ ระบบแจ้งเจ้าของหอทาง LINE ทันที เมื่อหอยืนยันแล้วจึงชำระค่าบริการ ${baht(stuFee(l))} บาท (1.5%) · ขอได้พร้อมกันสูงสุด ${MAX_REQ} ห้อง (ใช้ไป ${used}/${MAX_REQ}) · ระหว่างรอ ห้องถูกล็อกไว้ให้คุณ หอต้องตอบภายใน ${l.kind==='resale'?WIN_H:OWNER_WIN_H} ชม. (นับเวลา 08:00–20:00)`}</p>
     ${active(l)?`<p class="note" style="color:var(--ok)">${IC.check} ${l.kind==='resale'?'ผู้ปล่อยสัญญาชำระค่าบริการไว้แล้ว':'หอนี้มีรอบอยู่แล้ว'} ชำระค่าบริการได้ทันทีหลังกดขอ ไม่ต้องรอยืนยัน</p>`:''}
     ${r&&r.st==='expired'?nearby(l):''}`;
   }
@@ -106,7 +106,7 @@ export function askModal(l){
     if(lockOf(l)){closeM();toast('มีผู้สนใจขอห้องนี้ไปก่อนแล้ว');return rerender()}
     st.me={nick:v('mNick'),phone:v('mPhone'),line:v('mLine')||'-'};
     const o=addOrder(l,{me:true,nick:st.me.nick,phone:st.me.phone,line:st.me.line,move:v('mMove'),bud:v('mBud')});closeM();
-    toast(o.st==='stpay'?`หอนี้มีรอบอยู่แล้ว ชำระ ${baht(stuFee(l))} บาท เพื่อติดต่อได้เลย`:`ส่งคำขอแล้ว แจ้งเจ้าของหอทาง LINE · หอต้องยืนยันภายใน ${WIN_H} ชม.`);
+    toast(o.st==='stpay'?`หอนี้มีรอบอยู่แล้ว ชำระ ${baht(stuFee(l))} บาท เพื่อติดต่อได้เลย`:`ส่งคำขอแล้ว แจ้งเจ้าของหอทาง LINE · หอต้องยืนยันภายใน ${l.kind==='resale'?WIN_H:OWNER_WIN_H} ชม.`);
     rerender()};
 }
 /* ยกเลิกคำขอ: ถามเหตุผลสั้นๆ แล้วเก็บไว้ ใช้ดูว่าหอไหนตอบช้า */
