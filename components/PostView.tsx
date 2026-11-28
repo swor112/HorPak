@@ -7,7 +7,7 @@ export default function PostView() {
         <p className="note" style={{marginBottom:'16px'}}>ลงประกาศฟรี เลือกก่อนว่าคุณเป็นผู้ลงประกาศประเภทไหน แต่ละประเภทกรอกข้อมูลและคิดค่าบริการต่างกัน</p>
         <div className="who" id="who">
           <button type="button" data-who="rent"><b>ฉันเป็นเจ้าของหอพัก</b><span>ปล่อยเช่าห้องว่างของหอตัวเอง ลงได้หลายห้องในบัญชีเดียว</span><em>ค่าบริการ 79 บาท/30 วัน ครอบคลุมทุกห้อง · เลือกจ่ายเลยหรือจ่ายทีหลังได้</em></button>
-          <button type="button" data-who="resale"><b>ฉันจะปล่อยต่อสัญญา</b><span>ผู้เช่าที่ต้องย้ายออกก่อนครบสัญญา หาคนมารับช่วงสัญญาและเงินประกันต่อ</span><em>ค่าบริการ 2% ของมูลค่าสัญญา จ่ายเมื่อมีผู้สนใจขอติดต่อ</em></button>
+          <button type="button" data-who="resale"><b>ฉันจะปล่อยต่อสัญญา</b><span>ผู้เช่าที่ต้องย้ายออกก่อนครบสัญญา หาคนมารับช่วงสัญญาและเงินประกันต่อ</span><em>ค่าบริการ 2% ของเงินประกัน จ่ายเมื่อมีผู้สนใจขอติดต่อ</em></button>
         </div>
         <form id="pf" noValidate className="hide">
           <div className="whobar"><span id="whoTxt"></span><button type="button" className="btn sec" id="whoChange">เปลี่ยนประเภท</button></div>

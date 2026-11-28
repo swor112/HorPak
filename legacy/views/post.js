@@ -39,11 +39,11 @@ export function renderPost(){
   $('#thumbs').innerHTML=P.photos.map(u=>`<img src="${u}" alt="">`).join('');
   $('#psubmit').textContent=rs?'ลงประกาศขายต่อสัญญา':P.paynow?`ลงประกาศและชำระ ${SELLER_FEE} บาท`:'ลงประกาศ (จ่ายทีหลัง)';
 }
-export function updFee(){const v=+$('#pask').value||0;
-  $('#feeBox').innerHTML=v?`ค่าบริการ <b>${baht(Math.round(v*RES_RATE))} บาท</b> (2% ของ ${baht(v)} บาท) · ชำระครั้งเดียว เมื่อมีผู้สนใจขอติดต่อ`:'ค่าบริการ 2% ของมูลค่าสัญญา · เช่น กรอก 3,000 บาท ค่าบริการ 60 บาท'}
+export function updFee(){const v=+$('#pdep').value||0;
+  $('#feeBox').innerHTML=v?`ค่าบริการ <b>${baht(Math.round(v*RES_RATE))} บาท</b> (2% ของเงินประกัน ${baht(v)} บาท) · ชำระครั้งเดียว เมื่อมีผู้สนใจขอติดต่อ`:'ค่าบริการ 2% ของเงินประกัน · เช่น เงินประกัน 3,000 บาท ค่าบริการ 60 บาท'}
 export function fillZones(){$('#pzone').innerHTML=AREAS[$('#parea').value].z.map(z=>`<option>${z}</option>`).join('')}
 export function bindPost(){
-  $('#pask').oninput=updFee;
+  $('#pdep').oninput=updFee;
   $('#who').onclick=e=>{const b=e.target.closest('[data-who]');if(b){P.kind=b.dataset.who;P.v.doc=false;renderPost();window.scrollTo(0,0)}};
   $('#whoChange').onclick=()=>{P.kind=null;renderPost()};
   $('#parea').innerHTML=Object.entries(AREAS).map(([k,a])=>`<option value="${k}">${a.n}</option>`).join('');fillZones();

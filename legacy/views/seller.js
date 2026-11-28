@@ -59,12 +59,12 @@ export function resaleTab(){
     ${o.st==='wait'?`<button class="btn" data-ppay="${p.id}">จ่าย ${baht(resFee(p))} บาท ยืนยันว่ายังว่าง</button>`:o.st==='stpay'?`<div class="demo" style="border:0;margin:0;padding:0">จำลอง: <button data-stu="${o.id}">ผู้สนใจชำระแล้ว</button></div>`:''}</div>`};
   return `<h1>ประกาศขายต่อสัญญา</h1><p class="note" style="margin-bottom:16px">บัญชี ${esc(me.name)} · ${posts.length} ประกาศ · ข้อมูลตัวอย่างสำหรับทดสอบ</p>
   ${hid.length?`<div class="alert red"><b>${hid.length} ประกาศถูกซ่อนชั่วคราว</b> เพราะไม่ได้ชำระภายใน ${WIN_H} ชม. หลังมีผู้สนใจ กด "ยืนยันประกาศ" เพื่อให้กลับมาแสดงตามปกติ</div>`:''}
-  <div class="box"><h2>ค่าบริการ 2% ของมูลค่าสัญญา</h2>
+  <div class="box"><h2>ค่าบริการ 2% ของเงินประกัน</h2>
     <p style="margin:0 0 8px">ลงประกาศฟรี ชำระครั้งเดียวต่อประกาศ เมื่อมีผู้สนใจขอติดต่อ ภายใน ${WIN_H} ชม. ระหว่างนั้นประกาศถูกล็อกไว้ให้ผู้สนใจ</p>
-    <table class="ex"><tr><th>มูลค่าสัญญา</th><th>ค่าบริการ</th></tr><tr><td>3,000 บาท</td><td>60 บาท</td></tr><tr><td>4,800 บาท</td><td>96 บาท</td></tr></table>
+    <table class="ex"><tr><th>เงินประกัน</th><th>ค่าบริการ</th></tr><tr><td>3,000 บาท</td><td>60 บาท</td></tr><tr><td>5,000 บาท</td><td>100 บาท</td></tr></table>
     <p class="note">ชำระแล้วครอบคลุมผู้สนใจทุกคนของประกาศนั้น จนกว่าจะปิดประกาศ</p></div>
   <div class="box"><h2>ประกาศของฉัน</h2>
-    ${posts.map(p=>`<div class="ord"><div><b>${esc(roomName(p))}</b> · มูลค่าสัญญา ${baht(p.ask)} บาท · สัญญาถึง ${esc(p.end||'-')}<br>
+    ${posts.map(p=>`<div class="ord"><div><b>${esc(roomName(p))}</b> · เงินประกัน ${baht(p.dep)} บาท · ราคาขายต่อ ${baht(p.ask)} บาท · สัญญาถึง ${esc(p.end||'-')}<br>
       <span class="note">ค่าบริการ ${baht(resFee(p))} บาท · ${p.paid?'ชำระแล้ว':'ยังไม่ชำระ (ชำระเมื่อมีผู้สนใจ)'}</span><br>${pstat(p)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${p.hidden?`<button class="btn" data-confirm="${p.id}">ยืนยันประกาศ (สัญญายังว่าง)</button>`:''}<button class="btn sec" data-close="${p.id}">มีคนรับช่วงแล้ว ปิดประกาศ</button></div></div>`).join('')||'<p class="note">ยังไม่มีประกาศ</p>'}
     <button class="btn sec" id="addPostR" style="margin-top:10px">+ ลงประกาศขายต่อสัญญา</button></div>
