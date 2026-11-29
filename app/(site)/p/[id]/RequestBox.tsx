@@ -8,7 +8,7 @@ import { CANCEL_REASONS, MONTHS } from '@/lib/config';
 import { baht, errText, fmtTime, type RequestRow } from '@/lib/db';
 
 type Props = {
-  loggedIn: boolean; isOwner: boolean; postId: number; roomId: number; roomNo: string;
+  loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string;
   roomAvailable: boolean; locked: boolean; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ownerWindowH: number; others: { id: number; label: string; price: number }[];
 };
@@ -56,6 +56,7 @@ export default function RequestBox(p: Props) {
   }
 
   const r = p.myReq;
+  const bannedNote = p.banned && <div className="alert red">บัญชีของคุณถูกระงับ ขอติดต่อหรือชำระเงินไม่ได้ · <Link href="/support">ติดต่อแอดมิน</Link></div>;
   if (r?.status === 'open' || (r?.status === 'expired' && r.discount_code)) return (
     <div className="lock open">
       <div style={{ fontWeight: 600, marginBottom: 6 }}>ติดต่อได้แล้ว</div>
@@ -107,6 +108,7 @@ export default function RequestBox(p: Props) {
   if (!p.roomAvailable) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>ห้องนี้ไม่ว่างแล้ว</button>{othersList}</>;
   if (p.locked) return <>{expiredNote}<div className="alert lock-a"><b>มีผู้สนใจกำลังติดต่อห้องนี้</b><br />ถ้าไม่ได้ข้อสรุป ห้องจะกลับมาให้ขอได้อีกครั้ง</div>{othersList}</>;
 
+  if (p.banned) return <>{expiredNote}{bannedNote}</>;
   const full = p.activeCount >= p.maxReq;
   if (!open) return (
     <>

@@ -22,7 +22,10 @@ export async function createClient() {
 export async function getMe() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return { sb, user: null, profile: null };
-  const { data: profile } = await sb.from('profiles').select('*').eq('id', user.id).single();
-  return { sb, user, profile };
+  if (!user) return { sb, user: null, profile: null, aal: null };
+  const [{ data: profile }, { data: aal }] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', user.id).single(),
+    sb.auth.mfa.getAuthenticatorAssuranceLevel(),
+  ]);
+  return { sb, user, profile, aal: aal?.currentLevel ?? 'aal1' };
 }

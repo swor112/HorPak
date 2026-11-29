@@ -17,6 +17,7 @@ function PostForm() {
   const sb = useMemo(() => createClient(), []);
   const [uid, setUid] = useState<string | null>(null);
   const [vst, setVst] = useState<string | null>(null);
+  const [banned, setBanned] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
   const [kind, setKind] = useState<'rent' | 'resale' | null>(sp.get('kind') === 'resale' ? 'resale' : sp.get('kind') === 'rent' ? 'rent' : null);
   const [f, setF] = useState(emptyPostFields());
@@ -34,15 +35,21 @@ function PostForm() {
       if (!user) return router.replace('/login?next=/post/new');
       setUid(user.id);
       const [{ data: p }, { data: st }] = await Promise.all([
-        sb.from('profiles').select('verify_status').eq('id', user.id).single(),
+        sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
         sb.from('app_settings').select('*').single(),
       ]);
       setVst(p?.verify_status ?? 'none');
+      setBanned(!!p?.banned_at);
       setS(st as Settings);
     })();
   }, [sb, router]);
 
   if (!uid || !vst || !s) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+
+  if (banned) return (
+    <div className="wrap form"><h1>ลงประกาศ</h1>
+      <div className="alert red"><b>บัญชีของคุณถูกระงับ</b> · ลงประกาศไม่ได้ · <Link href="/support">ติดต่อแอดมิน</Link></div></div>
+  );
 
   if (!kind) return (
     <div className="wrap form">

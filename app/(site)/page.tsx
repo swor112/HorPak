@@ -12,7 +12,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const f = await searchParams;
   const sb = await createClient();
 
-  let q = sb.from('posts').select(POST_SELECT).eq('status', 'active');
+  let q = sb.from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false);
   if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
   if (f.zone) q = q.eq('zone', f.zone);
   if (f.kind === 'rent' || f.kind === 'resale') q = q.eq('kind', f.kind);

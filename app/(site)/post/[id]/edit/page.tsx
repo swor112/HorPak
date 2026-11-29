@@ -28,6 +28,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [notFound, setNotFound] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -36,8 +37,11 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       setUid(user.id);
       const { data } = await sb.from('posts')
         .select('*,rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort)')
-        .eq('id', postId).eq('owner_id', user.id).maybeSingle();
-      if (!data) return setNotFound(true);
+        .eq('id', postId).maybeSingle();
+      const { data: admin } = await sb.rpc('is_admin');
+      // เจ้าของแก้ได้ · แอดมิน (ยืนยัน 2 ชั้นแล้ว) แก้ได้ทุกโพสต์ · ฐานข้อมูลตรวจสิทธิ์ซ้ำตอนบันทึก
+      if (!data || (data.owner_id !== user.id && !admin)) return setNotFound(true);
+      setIsAdmin(!!admin && data.owner_id !== user.id);
       const p = data as unknown as Post;
       const roomIds = p.rooms.map((r) => r.id);
       const { data: reqs } = roomIds.length
@@ -118,7 +122,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         const { error: pe } = await sb.from('post_photos').insert(rows);
         if (pe) throw pe;
       }
-      router.push('/seller?saved=1');
+      router.push(isAdmin ? '/admin?tab=posts' : '/seller?saved=1');
       router.refresh();
     } catch (e2) {
       setErr(errText(e2));
@@ -131,6 +135,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     <div className="wrap form">
       <div className="crumb"><Link href="/seller">จัดการประกาศ</Link> › แก้ไขประกาศ</div>
       <h1>แก้ไขประกาศ · {post.dorm_name}</h1>
+      {isAdmin && <div className="alert lock-a">คุณกำลังแก้ไขประกาศของผู้อื่นในฐานะแอดมิน · การแก้ไขมีผลทันที</div>}
       <form onSubmit={save} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} />
         <div className="sec"><h3><span>3</span>ห้อง</h3><div className="in">

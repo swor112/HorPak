@@ -210,3 +210,22 @@ a.item{color:inherit;text-decoration:none}
 .edit-thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumb-x{position:relative}.thumb-x img{width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
 .thumb-x button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:99px;border:0;background:#000a;color:#fff;cursor:pointer}
+/* บัญชีถูกระงับ / ข้อความช่วยเหลือ / แอดมิน */
+.ban-bar{background:light-dark(#fdecec,#3a1717);border-bottom:1px solid light-dark(#f3c2c2,#5c2525);color:light-dark(#8a1f1f,#ffb4b4);padding:10px 0;font-size:14px}
+.ban-bar a{color:inherit;font-weight:600}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;padding:4px}
+.bubble{max-width:80%;padding:8px 12px;border-radius:12px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
+.bubble.me{align-self:flex-end;background:var(--p);color:#fff}
+.bubble.them{align-self:flex-start;background:var(--soft);border:1px solid var(--line)}
+.bubble small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+.admtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.admtabs a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 14px;text-decoration:none;font-size:14px}
+.admtabs a.on{border-color:var(--p);color:var(--p);background:light-dark(#eef4fe,#16243a);font-weight:600}
+.admtabs .n{background:#d13c2f;color:#fff;border-radius:99px;padding:0 6px;margin-left:4px;font-size:12px}
+.adm-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.adm-row:last-child{border-bottom:0}
+.adm-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.diff{font-size:14px;margin:8px 0}.diff td,.diff th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
+.diff .chg{color:var(--p);font-weight:600}
+.mfa-qr{background:#fff;padding:8px;border-radius:8px;display:inline-block}

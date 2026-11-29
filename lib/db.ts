@@ -17,6 +17,7 @@ export type Post = {
   water_rate: number; elec_rate: number; perk: string | null; contract_end: string | null;
   has_document: boolean; resale_paid: boolean; status: 'active' | 'hidden' | 'closed'; created_at: string;
   description: string | null; amenities: string[]; gender: 'mixed' | 'female' | 'male';
+  admin_hidden: boolean; admin_reason: string | null;
   rooms: Room[]; post_photos: { path: string; sort: number }[]; reviews?: { stars: number }[];
 };
 
@@ -25,10 +26,11 @@ export type RequestRow = {
   status: 'wait' | 'stpay' | 'open' | 'expired' | 'cancelled';
   owner_deadline: string | null; student_deadline: string | null; expire_reason: string | null;
   cancel_reason: string | null; discount_code: string | null; created_at: string;
+  owner_fee: number | null; student_fee: number | null;
 };
 
 export const POST_SELECT =
-  'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,gender,' +
+  'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,gender,admin_hidden,admin_reason,' +
   'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort),reviews(stars)';
 
 export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');

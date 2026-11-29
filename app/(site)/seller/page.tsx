@@ -38,7 +38,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
 
   const billOn = profile.bill_until && new Date(profile.bill_until) > new Date();
   const billEnded = profile.bill_until && !billOn;
-  const hidden = posts.filter((p) => p.status === 'hidden');
+  const hidden = posts.filter((p) => p.status === 'hidden' && !p.admin_hidden);
+  const adminHidden = posts.filter((p) => p.admin_hidden);
   const waiting = reqs.filter((r) => r.status === 'wait');
   const hasRent = all.some((p) => p.kind === 'rent');
   const warnOwner = all.some((p) => p.kind === 'rent' && p.status === 'hidden') || (billEnded && hasRent);
@@ -61,6 +62,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
+      {adminHidden.length > 0 && (
+        <div className="alert red"><b>{adminHidden.length} ประกาศถูกแอดมินซ่อน</b> · ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว <Link href="/support">แจ้งแอดมินให้ตรวจอีกครั้ง</Link></div>
+      )}
       {tab === 'owner' && <>
         <h1>{profile.verified_name ?? 'ประกาศหอพักของฉัน'}</h1>
         {hidden.length > 0 && (
@@ -93,7 +97,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.status === 'hidden' ? <span className="pill red">ปิดชั่วคราว</span> : <span className="pill ok">แสดงอยู่</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.admin_hidden ? <span className="pill red">ถูกแอดมินซ่อน · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">ปิดชั่วคราว</span> : <span className="pill ok">แสดงอยู่</span>}
                 {p.kind === 'resale' && <span className="note"> · ค่าบริการ {baht(resaleFee(s, p.rooms[0]))} บาท · {p.resale_paid ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>แก้ไข</Link>
@@ -131,8 +135,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 {q.status === 'cancelled' && <span className="pill">ผู้สนใจยกเลิก · {q.cancel_reason}</span>}
               </div>
               {q.status === 'wait' && (x.p.kind === 'rent'
-                ? <PayBox kind="owner_cycle" target={null} uid={user.id} amount={s.seller_fee} label="จ่ายยืนยันห้องว่าง" pending={pendingCycle} />
-                : <PayBox kind="resale_fee" target={x.p.id} uid={user.id} amount={resaleFee(s, x.r)} label="จ่ายยืนยันว่ายังว่าง" pending={pendingResale.has(x.p.id)} />)}
+                ? <PayBox kind="owner_cycle" target={null} uid={user.id} amount={q.owner_fee ?? s.seller_fee} label="จ่ายยืนยันห้องว่าง" pending={pendingCycle} />
+                : <PayBox kind="resale_fee" target={x.p.id} uid={user.id} amount={q.owner_fee ?? resaleFee(s, x.r)} label="จ่ายยืนยันว่ายังว่าง" pending={pendingResale.has(x.p.id)} />)}
               {q.status === 'open' && <ContactReveal requestId={q.id} />}
             </div>
           );

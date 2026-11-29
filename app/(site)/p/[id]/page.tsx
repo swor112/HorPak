@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ room?: string }> }) {
   const { id } = await params;
   const { room: roomParam } = await searchParams;
-  const { sb, user } = await getMe();
+  const { sb, user, profile, aal } = await getMe();
+  const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
   const [{ data }, { data: locked }, { data: st }] = await Promise.all([
     sb.from('posts').select(POST_SELECT).eq('id', Number(id)).maybeSingle(),
     sb.rpc('locked_room_ids'),
@@ -47,7 +48,9 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   return (
     <div className="wrap" style={{ paddingTop: 16 }}>
       <div className="crumb"><Link href="/">หน้าแรก</Link> › มหาสารคาม › {AREAS[p.area].n} › โซน{p.zone}</div>
-      {p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner ? ' · ไปที่หน้าจัดการประกาศเพื่อยืนยันประกาศ' : ''}</div>}
+      {p.admin_hidden && <div className="alert red"><b>ประกาศนี้ถูกแอดมินซ่อน</b> · เหตุผล: {p.admin_reason}{isOwner && <> · แก้ไขแล้ว <Link href="/support">แจ้งแอดมิน</Link></>}</div>}
+      {!p.admin_hidden && p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner ? ' · ไปที่หน้าจัดการประกาศเพื่อยืนยันประกาศ' : ''}</div>}
+      {isAdmin && <div className="alert lock-a">โหมดแอดมิน · <Link href={`/post/${p.id}/edit`}>แก้ไขประกาศนี้</Link> · <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>ซ่อน / ลบ</Link></div>}
       <div className="gal">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {photos.slice(0, 3).map((ph) => <div className="photo" key={ph.path}><img src={photoUrl(ph.path)} alt="รูปห้อง" /></div>)}
@@ -108,10 +111,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <div className="note" style={{ margin: 0 }}>ห้อง {picked.room_no} · {picked.is_air ? 'แอร์' : 'พัดลม'} ชั้น {picked.floor} · ประกัน {baht(picked.deposit)} บาท</div>
           <div className="lock"><div style={{ fontWeight: 600 }}>เบอร์โทรและ LINE</div><div className="note" style={{ margin: 0 }}>แสดงเมื่อชำระค่าบริการครบทั้งสองฝ่าย</div></div>
           <RequestBox
-            loggedIn={!!user} isOwner={isOwner} postId={p.id} roomId={picked.id} roomNo={picked.room_no}
-            roomAvailable={picked.status === 'available' && p.status === 'active'} locked={lockedSet.has(picked.id)}
+            loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no}
+            roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests}
-            fee={studentFee(s, p, picked)} ownerWindowH={p.kind === 'rent' ? s.owner_window_h : s.pay_window_h}
+            fee={myReq?.student_fee ?? studentFee(s, p, picked)} ownerWindowH={p.kind === 'rent' ? s.owner_window_h : s.pay_window_h}
             others={others.map((r) => ({ id: r.id, label: `ห้อง ${r.room_no} · ${r.is_air ? 'แอร์' : 'พัดลม'}`, price: roomPrice(p, r) }))}
           />
         </>}

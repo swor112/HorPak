@@ -17,7 +17,7 @@ begin
   execute 'set local role authenticated';
   vid := public.submit_verification('rent', 'สมพร ใจดี', '0811111111', 'baansuan', 'HS-1234', o || '/selfie.jpg');
   execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
   perform public.admin_review_verification(vid, true);
   execute 'reset role';
@@ -71,7 +71,7 @@ begin
   pay := public.submit_payment('owner_cycle', null, o || '/slip1.jpg', 'HS000001');
   msg := msg || format(E'\n[11] ยอดที่ระบบคิดเจ้าของหอ: %s บาท (ต้องเป็น 79)', pay.amount);
   execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
   perform public.admin_review_payment(pay.id, true);
   execute 'reset role';
@@ -84,7 +84,7 @@ begin
   pay := public.submit_payment('student_fee', req.id, s1 || '/slip2.jpg', 'HS000002');
   msg := msg || format(E'\n[13] ยอดที่ระบบคิดนักศึกษา: %s บาท (ต้องเป็น 45 = 3,000 × 1.5%%)', pay.amount);
   execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
   perform public.admin_review_payment(pay.id, true);
   execute 'reset role';
