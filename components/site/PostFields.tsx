@@ -31,7 +31,7 @@ export function ContactWarn({ text }: { text: string }) {
     return () => clearTimeout(t);
   }, [text, sb]);
   if (!reason) return null;
-  return <div className="err">⚠️ {reason} · ผู้สนใจจะเห็นเบอร์และ LINE ของคุณหลังชำระค่าบริการผ่านเว็บ</div>;
+  return <div className="err">{reason} (ไม่ต้องใส่ช่องทางติดต่อ ผู้สนใจจะเห็นเบอร์และ LINE ของคุณเองหลังชำระผ่านเว็บ)</div>;
 }
 
 /** ช่องข้อมูลโพสต์ที่ใช้ร่วมกันระหว่าง "ลงประกาศ" และ "แก้ไขประกาศ" */
@@ -78,7 +78,7 @@ export default function PostFields({ v, onChange, rs }: { v: PostFieldsValue; on
         <div className="amen-pick">
           {AMENITIES.map((a) => (
             <label key={a.key} className={`chk amen ${v.amenities.includes(a.key) ? 'on' : ''}`}>
-              <input type="checkbox" checked={v.amenities.includes(a.key)} onChange={() => toggle(a.key)} /> {a.icon} {a.label}
+              <input type="checkbox" checked={v.amenities.includes(a.key)} onChange={() => toggle(a.key)} /> {a.label}
             </label>
           ))}
         </div>
@@ -86,7 +86,7 @@ export default function PostFields({ v, onChange, rs }: { v: PostFieldsValue; on
         <textarea id="pdesc" rows={7} maxLength={MAXLEN.description} value={v.description} onChange={(e) => set('description', e.target.value)}
           placeholder={rs ? 'เช่น เหลือสัญญา 6 เดือน ห้องมีตู้เย็นของหอ เพื่อนบ้านเงียบ เหตุผลที่ย้ายออก' : 'เช่น บรรยากาศหอ กฎหอ เวลาเข้าออก ร้านค้าใกล้เคียง การเดินทาง'} />
         <div className="note" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, margin: '4px 0 0' }}>
-          <span>ห้ามใส่เบอร์โทร LINE ลิงก์ หรือช่องทางติดต่ออื่น ระบบจะตรวจอัตโนมัติ</span>
+          <span>ไม่ต้องใส่เบอร์โทร LINE หรือลิงก์ ระบบจะไม่ให้บันทึก</span>
           <span style={{ whiteSpace: 'nowrap', color: v.description.length > MAXLEN.description - 100 ? '#d13c2f' : undefined }}>{v.description.length.toLocaleString('th-TH')}/{MAXLEN.description.toLocaleString('th-TH')}</span>
         </div>
         <ContactWarn text={v.description} />

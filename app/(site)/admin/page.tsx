@@ -137,7 +137,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {((users ?? []) as { id: string; email: string; role: string; verify_status: string; verified_name: string | null; banned_at: string | null; ban_reason: string | null; created_at: string; last_sign_in_at: string | null; posts: number; mfa: boolean }[]).map((u) => (
           <div className="adm-row" key={u.id}>
             <div>
-              <b>{u.email}</b> {u.role === 'admin' && <span className="pill ok">แอดมิน{u.mfa ? ' · 2FA ✓' : ' · ยังไม่ตั้ง 2FA'}</span>}
+              <b>{u.email}</b> {u.role === 'admin' && <span className="pill ok">แอดมิน{u.mfa ? ' · ตั้ง 2FA แล้ว' : ' · ยังไม่ตั้ง 2FA'}</span>}
               {u.banned_at && <span className="pill red">ถูกระงับ · {u.ban_reason}</span>}<br />
               <span className="note">
                 {u.verified_name ? `ชื่อตามบัตร ${u.verified_name} · ` : ''}ยืนยันตัวตน: {({ none: 'ยังไม่ยืนยัน', pending: 'รอตรวจ', approved: 'ผ่านแล้ว', rejected: 'ไม่ผ่าน' } as Record<string, string>)[u.verify_status]}

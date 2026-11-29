@@ -48,17 +48,16 @@ function PostForm() {
 
   if (banned) return (
     <div className="wrap form"><h1>ลงประกาศ</h1>
-      <div className="alert red"><b>บัญชีของคุณถูกระงับ</b> · ลงประกาศไม่ได้ · <Link href="/support">ติดต่อแอดมิน</Link></div></div>
+      <div className="alert red"><b>บัญชีถูกระงับ</b> ลงประกาศไม่ได้ <Link href="/support">คุยกับทีมงาน</Link></div></div>
   );
 
   if (!kind) return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › ลงประกาศ</div>
       <h1>ลงประกาศ</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ลงประกาศฟรี เลือกก่อนว่าคุณเป็นผู้ลงประกาศประเภทไหน</p>
+      <p className="note" style={{ marginBottom: 16 }}>ลงฟรี เลือกก่อนว่าจะลงแบบไหน</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>ฉันเป็นเจ้าของหอพัก</b><span>ลงได้หลายห้องในโพสต์เดียว แต่ละห้องตั้งราคาเองได้</span><em>ค่าบริการ {s.seller_fee} บาท/{s.bill_days} วัน ครอบคลุมทุกโพสต์ · จ่ายเมื่อมีคนขอติดต่อ หรือจ่ายก่อนก็ได้</em></button>
-        <button type="button" onClick={() => setKind('resale')}><b>ฉันจะปล่อยต่อสัญญา</b><span>ผู้เช่าที่ต้องย้ายออกก่อนครบสัญญา หาคนมารับช่วงสัญญาและเงินประกันต่อ</span><em>ค่าบริการ {Math.round(s.resale_rate * 100)}% ของเงินประกัน จ่ายเมื่อมีผู้สนใจขอติดต่อ</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>{s.seller_fee} บาท/{s.bill_days} วัน ทุกประกาศ จ่ายตอนมีคนขอติดต่อ</em></button>
+        <button type="button" onClick={() => setKind('resale')}><b>ขายต่อสัญญา</b><span>ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ</span><em>{Math.round(s.resale_rate * 100)}% ของเงินประกัน จ่ายตอนมีคนขอติดต่อ</em></button>
       </div>
     </div>
   );
@@ -67,8 +66,8 @@ function PostForm() {
     <div className="wrap form">
       <h1>ลงประกาศ</h1>
       {vst === 'pending'
-        ? <div className="alert lock-a"><b>รอทีมงานตรวจสอบตัวตน</b> · ผ่านแล้วจึงลงประกาศได้ (ภายใน 24 ชม.)</div>
-        : <div className="alert"><b>ต้องยืนยันตัวตน 1 ครั้งก่อนลงประกาศ</b><br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>ยืนยันตัวตน</Link></div>}
+        ? <div className="alert lock-a"><b>ทีมงานกำลังตรวจตัวตน</b> ปกติไม่เกิน 24 ชม. ผ่านแล้วลงประกาศได้เลย</div>
+        : <div className="alert"><b>ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน</b> ทำครั้งเดียว<br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>ยืนยันตัวตน</Link></div>}
     </div>
   );
 
@@ -83,7 +82,7 @@ function PostForm() {
     if (rs && !consent) miss.push('ความยินยอมจากหอพัก');
     if (!photos.length) miss.push('รูปห้อง');
     if (!real) miss.push('การยืนยันข้อมูล');
-    if (miss.length) return setErr('กรุณากรอกให้ครบ: ' + miss.join(', '));
+    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
 
     setBusy(true);
     let postId: number | null = null;
@@ -118,17 +117,16 @@ function PostForm() {
 
   return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › ลงประกาศ</div>
       <h1>ลงประกาศ{rs ? 'ขายต่อสัญญา' : 'หอพัก'}</h1>
-      <div className="whobar"><span>ประเภท: {rs ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'}</span><button type="button" className="btn sec" onClick={() => setKind(null)}>เปลี่ยนประเภท</button></div>
+      <p className="note" style={{ marginBottom: 14 }}>เลือกผิดแบบ? <button type="button" className="linkbtn" onClick={() => setKind(null)}>เปลี่ยน</button></p>
       <form onSubmit={submit} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} />
 
-        <div className="sec"><h3><span>3</span>{rs ? 'ห้องและสัญญา' : `ห้องในโพสต์นี้ (${rooms.length} ห้อง)`}</h3><div className="in">
-          {!rs && <p className="note" style={{ marginTop: 0 }}>ใส่ได้หลายห้องในโพสต์เดียว แต่ละห้องตั้งราคาเองได้ · มีคนขอห้องไหน ล็อกเฉพาะห้องนั้น ห้องอื่นยังขอได้</p>}
+        <div className="sec"><h3><span>3</span>{rs ? 'ห้องและสัญญา' : `ห้อง (${rooms.length})`}</h3><div className="in">
+          {!rs && <p className="note" style={{ marginTop: 0 }}>มีคนขอห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังขอได้ตามปกติ</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
           {rs && <>
-            <div className="fee">ค่าบริการ <b>{baht(Math.round(dep0 * s.resale_rate))} บาท</b> ({Math.round(s.resale_rate * 100)}% ของเงินประกัน {baht(dep0)} บาท) · ชำระครั้งเดียว เมื่อมีผู้สนใจขอติดต่อ</div>
+            <div className="fee">ค่าบริการ <b>{baht(Math.round(dep0 * s.resale_rate))} บาท</b> ({Math.round(s.resale_rate * 100)}% ของเงินประกัน {baht(dep0)} บาท) จ่ายครั้งเดียวตอนมีคนขอติดต่อ</div>
             <label htmlFor="pend" style={{ marginTop: 10 }}>สัญญาสิ้นสุด <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />
             <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> หอพักยินยอมให้โอนสัญญาให้ผู้เช่าคนใหม่แล้ว</label>
           </>}
@@ -137,11 +135,10 @@ function PostForm() {
         <div className="sec"><h3><span>4</span>รูปภาพ</h3><div className="in">
           <label htmlFor="pphotos">รูปห้องจริง (สูงสุด 8 รูป) <em>*</em></label>
           <input id="pphotos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setPhotos([...(e.target.files ?? [])].slice(0, 8))} />
-          <p className="note">เลือกแล้ว {photos.length} รูป · รูปแรกจะเป็นรูปหน้าปก · ห้ามมีเบอร์โทรหรือ QR ติดต่อในรูป</p>
-          <label className="chk"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} /> ข้าพเจ้ายืนยันว่ารูปและข้อมูลเป็นของห้องนี้จริง ไม่มีช่องทางติดต่อแอบแฝง หากฝ่าฝืน บัญชีจะถูกระงับถาวร</label>
+          <p className="note">เลือกแล้ว {photos.length} รูป รูปแรกเป็นรูปปก ในรูปห้ามมีเบอร์โทรหรือ QR</p>
+          <label className="chk"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} /> รูปและข้อมูลเป็นของห้องนี้จริง ไม่มีช่องทางติดต่อแฝงไว้ (ถ้าฝ่าฝืน บัญชีจะถูกระงับ)</label>
         </div></div>
 
-        {!rs && <p className="note">ลงประกาศฟรี · ค่าบริการ {s.seller_fee} บาท/{s.bill_days} วัน จ่ายเมื่อมีคนขอติดต่อ (ภายใน {s.owner_window_h} ชม.) หรือจ่ายล่วงหน้าในหน้าจัดการประกาศ</p>}
         {err && <div className="alert red">{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? 'กำลังลงประกาศ...' : 'ลงประกาศ'}</button>
       </form>

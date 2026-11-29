@@ -46,7 +46,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › จัดการประกาศ</div>
+      <h1>ประกาศของฉัน</h1>
+      {profile.verified_name && <p className="note" style={{ margin: '0 0 12px' }}>{profile.verified_name}</p>}
       {posted && <div className="alert ok">ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว</div>}
       {saved && <div className="alert ok">บันทึกการแก้ไขแล้ว</div>}
       <div className="dtabs">
@@ -66,34 +67,33 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         <div className="alert red"><b>{adminHidden.length} ประกาศถูกแอดมินซ่อน</b> · ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว <Link href="/support">แจ้งแอดมินให้ตรวจอีกครั้ง</Link></div>
       )}
       {tab === 'owner' && <>
-        <h1>{profile.verified_name ?? 'ประกาศหอพักของฉัน'}</h1>
         {hidden.length > 0 && (
-          <div className="alert red"><b>ประกาศทั้งหมด {hidden.length} โพสต์ถูกปิดชั่วคราว</b> เพราะไม่ได้ชำระ {s.seller_fee} บาทภายใน {s.owner_window_h} ชม. หลังมีผู้สนใจ
-            · ยืนยันว่าห้องยังว่างเพื่อเปิดประกาศทั้งหมดอีกครั้ง และชำระ {s.seller_fee} บาทเพื่อให้ผู้สนใจติดต่อคุณได้ทันที<br />
-            <div style={{ marginTop: 8 }}><RpcButton fn="confirm_posts" args={{ p_post_id: hidden[0].id }} label="ยืนยันประกาศทั้งหมด (ห้องยังว่าง)" className="btn" /></div>
+          <div className="alert red"><b>ประกาศ {hidden.length} รายการถูกปิดชั่วคราว</b><br />
+            มีคนขอติดต่อแต่ไม่ได้ชำระ {s.seller_fee} บาทภายใน {s.owner_window_h} ชม. ถ้าห้องยังว่างอยู่ กดเปิดประกาศกลับมาได้เลย
+            <div style={{ marginTop: 8 }}><RpcButton fn="confirm_posts" args={{ p_post_id: hidden[0].id }} label="ห้องยังว่าง เปิดประกาศอีกครั้ง" className="btn" /></div>
           </div>
         )}
         <div className="stats">
           <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>ห้องในประกาศ</span></div>
           <div><b>{reqs.length}</b><span>คำขอติดต่อ</span></div>
-          <div><b>{waiting.length}</b><span>คำขอรอคุณชำระ</span></div>
+          <div><b>{waiting.length}</b><span>รอคุณชำระ</span></div>
         </div>
-        <div className="box"><h2>บิลรอบ {s.bill_days} วัน</h2>
-          {billOn ? <div className="alert ok">รอบใช้งานอยู่ถึง <b>{fmtTime(profile.bill_until!)}</b> · ครอบคลุมทุกห้อง ผู้สนใจชำระแล้วติดต่อคุณได้ทันที</div>
-            : billEnded ? <div className="alert red"><b>⚠ ยังไม่ได้ชำระบิลรอบใหม่</b><br />ประกาศยังแสดงตามปกติ แต่คุณจะติดต่อผู้สนใจไม่ได้จนกว่าจะชำระ {s.seller_fee} บาท</div>
-            : <div className="alert">ยังไม่มีรอบ · ลงประกาศฟรี จ่าย {s.seller_fee} บาทเมื่อมีคนขอติดต่อ หรือจ่ายล่วงหน้าเพื่อให้ผู้สนใจไม่ต้องรอคุณยืนยัน</div>}
-          {!billOn && hasRent && <PayBox kind="owner_cycle" target={null} uid={user.id} amount={s.seller_fee} label={`ชำระ ${s.bill_days} วัน`} pending={pendingCycle} />}
+        <div className="box" id="bill"><h2>ค่าบริการรอบ {s.bill_days} วัน</h2>
+          {billOn ? <div className="alert ok">ชำระแล้ว ใช้ได้ถึง <b>{fmtTime(profile.bill_until!)}</b> ครอบคลุมทุกห้อง มีคนขอติดต่อเมื่อไหร่ไปต่อได้ทันที</div>
+            : billEnded ? <div className="alert red"><b>รอบเก่าหมดแล้ว</b><br />ประกาศยังขึ้นเว็บตามปกติ แต่ต้องชำระ {s.seller_fee} บาทก่อน ถึงจะได้ข้อมูลติดต่อของคนที่สนใจ</div>
+            : <p className="note" style={{ marginTop: 0 }}>ลงประกาศฟรี มีคนขอติดต่อเมื่อไหร่ค่อยชำระ {s.seller_fee} บาท หรือจะชำระไว้ก่อนเลยก็ได้ คนที่ขอจะได้ไม่ต้องรอ</p>}
+          {!billOn && hasRent && <PayBox kind="owner_cycle" target={null} uid={user.id} amount={s.seller_fee} label={waiting.length ? `ชำระเพื่อตอบรับ ${waiting.length} คำขอ` : `ชำระรอบ ${s.bill_days} วัน`} pending={pendingCycle} />}
         </div>
       </>}
       {tab === 'resale' && <>
         <h1>ประกาศขายต่อสัญญา</h1>
         <div className="box"><h2>ค่าบริการ {s.resale_rate * 100}% ของเงินประกัน</h2>
-          <p style={{ margin: 0 }}>ลงประกาศฟรี ชำระครั้งเดียวต่อประกาศ เมื่อมีผู้สนใจขอติดต่อ ภายใน {s.pay_window_h} ชม. · เช่น เงินประกัน 3,000 บาท → {baht(Math.round(3000 * s.resale_rate))} บาท</p>
+          <p style={{ margin: 0 }}>ลงฟรี ชำระครั้งเดียวต่อประกาศตอนมีคนขอติดต่อ (ภายใน {s.pay_window_h} ชม.) เช่น เงินประกัน 3,000 บาท ค่าบริการ {baht(Math.round(3000 * s.resale_rate))} บาท</p>
         </div>
       </>}
 
-      <div className="box"><h2>ประกาศของฉัน</h2>
-        {posts.length === 0 && <p className="note">ยังไม่มีประกาศ</p>}
+      <div className="box"><h2>{tab === 'resale' ? 'ประกาศขายต่อ' : 'ประกาศหอพัก'} ({posts.length})</h2>
+        {posts.length === 0 && <p className="note">ยังไม่มีประกาศ{profile.verify_status === 'approved' && <> · <Link href={`/post/new?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>ลงประกาศแรก</Link></>}</p>}
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -101,8 +101,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 {p.kind === 'resale' && <span className="note"> · ค่าบริการ {baht(resaleFee(s, p.rooms[0]))} บาท · {p.resale_paid ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>แก้ไข</Link>
-                {p.kind === 'resale' && p.status === 'hidden' && <RpcButton fn="confirm_posts" args={{ p_post_id: p.id }} label="ยืนยันประกาศ (สัญญายังว่าง)" className="btn" />}
-                <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? 'มีคนรับช่วงแล้ว ปิดประกาศ' : 'ปิดโพสต์นี้'} confirm="ปิดประกาศนี้? คำขอที่ค้างอยู่จะหมดอายุ" />
+                {p.kind === 'resale' && p.status === 'hidden' && <RpcButton fn="confirm_posts" args={{ p_post_id: p.id }} label="ยังว่าง เปิดประกาศอีกครั้ง" className="btn" />}
+                <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? 'มีคนรับช่วงแล้ว' : 'ปิดประกาศ'} confirm="ปิดประกาศนี้? คำขอที่ค้างอยู่จะหมดอายุ" />
               </div>
             </div>
             <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
@@ -110,17 +110,16 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <tr key={r.id}><td>ห้อง {r.room_no}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'} ชั้น {r.floor}</td><td>{baht(roomPrice(p, r))} บ.</td>
                   <td>{r.status === 'rented' ? <span className="pill">เช่าแล้ว</span> : openRooms.has(r.id) ? <span className="pill ok">มีผู้ติดต่อสำเร็จ</span> : lockedSet.has(r.id) ? <span className="pill lockp">ล็อกไว้ให้ผู้สนใจ</span> : <span className="pill ok">ว่าง</span>}</td>
                   <td>{p.kind === 'rent' && r.status === 'available' && (openRooms.has(r.id)
-                    ? <RpcButton fn="reopen_room" args={{ p_room_id: r.id }} label="ผู้เช่าไม่มา ปล่อยห้องคืน" confirm={`ปล่อยห้อง ${r.room_no} ให้คนอื่นขอได้อีก? ใช้เมื่อผู้ที่ติดต่อไว้ไม่เข้าพัก`} />
-                    : <RpcButton fn="mark_room_rented" args={{ p_room_id: r.id }} label="ปล่อยเช่าแล้ว" confirm={`ห้อง ${r.room_no} ปล่อยเช่าแล้ว?`} />)}</td></tr>
+                    ? <RpcButton fn="reopen_room" args={{ p_room_id: r.id }} label="คนนี้ไม่มา เปิดห้องให้คนอื่น" confirm={`ปล่อยห้อง ${r.room_no} ให้คนอื่นขอได้อีก? ใช้เมื่อผู้ที่ติดต่อไว้ไม่เข้าพัก`} />
+                    : <RpcButton fn="mark_room_rented" args={{ p_room_id: r.id }} label="ให้เช่าแล้ว" confirm={`ห้อง ${r.room_no} มีคนเช่าแล้ว?`} />)}</td></tr>
               ))}
             </tbody></table>
           </div>
         ))}
-        {profile.verify_status === 'approved' && <Link className="btn sec" href={`/post/new?kind=${tab === 'resale' ? 'resale' : 'rent'}`} style={{ marginTop: 10, display: 'inline-flex' }}>+ ลงประกาศเพิ่ม</Link>}
       </div>
 
       <div className="box"><h2>คำขอติดต่อ</h2>
-        <p className="note" style={{ marginTop: -6 }}>คุณชำระ + แนบสลิป → ระบบแจ้งผู้สนใจให้ชำระ {s.student_rate * 100}% → เห็นเบอร์และ LINE ของกันและกัน</p>
+        <p className="note" style={{ marginTop: -6 }}>คุณชำระก่อน แล้วผู้สนใจชำระ {s.student_rate * 100}% จากนั้นทั้งสองฝ่ายจะเห็นเบอร์และ LINE ของกัน</p>
         {reqs.length === 0 && <p className="note">ยังไม่มีคำขอ</p>}
         {reqs.map((q) => {
           const x = roomOf(q.room_id); if (!x) return null;
@@ -135,8 +134,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 {q.status === 'cancelled' && <span className="pill">ผู้สนใจยกเลิก · {q.cancel_reason}</span>}
               </div>
               {q.status === 'wait' && (x.p.kind === 'rent'
-                ? <PayBox kind="owner_cycle" target={null} uid={user.id} amount={q.owner_fee ?? s.seller_fee} label="จ่ายยืนยันห้องว่าง" pending={pendingCycle} />
-                : <PayBox kind="resale_fee" target={x.p.id} uid={user.id} amount={q.owner_fee ?? resaleFee(s, x.r)} label="จ่ายยืนยันว่ายังว่าง" pending={pendingResale.has(x.p.id)} />)}
+                ? <p className="note">{pendingCycle ? 'ส่งสลิปแล้ว รอทีมงานตรวจ' : <>ชำระค่าบริการรอบ {s.bill_days} วัน <a href="#bill">ด้านบน</a> ครั้งเดียว ทุกคำขอที่รออยู่จะไปต่อพร้อมกัน</>}</p>
+                : <PayBox kind="resale_fee" target={x.p.id} uid={user.id} amount={q.owner_fee ?? resaleFee(s, x.r)} label="ยังว่าง ชำระค่าบริการ" pending={pendingResale.has(x.p.id)} />)}
               {q.status === 'open' && <ContactReveal requestId={q.id} />}
             </div>
           );

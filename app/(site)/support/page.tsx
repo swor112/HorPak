@@ -51,16 +51,15 @@ export default function SupportPage() {
   if (!uid) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
   return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › ขอความช่วยเหลือ</div>
-      <h1>ขอความช่วยเหลือ</h1>
-      <p className="note" style={{ marginBottom: 12 }}>ส่งข้อความถึงทีมงานหอชัวร์ เช่น ปัญหาการชำระเงิน ขอเงินคืน แจ้งประกาศปลอม หรืออุทธรณ์การระงับบัญชี · ทีมงานตอบภายใน 24 ชม.</p>
-      {banned && <div className="alert red"><b>บัญชีของคุณถูกระงับ</b> · เหตุผล: {banned.reason}<br />หากคิดว่าเป็นความผิดพลาด อธิบายเหตุผลให้ทีมงานพิจารณาได้ที่นี่</div>}
+      <h1>ติดต่อทีมงาน</h1>
+      <p className="note" style={{ marginBottom: 12 }}>เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.</p>
+      {banned && <div className="alert red"><b>บัญชีถูกระงับ</b> ({banned.reason})<br />ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้</div>}
       <div className="box">
         <div className="chat">
-          {msgs.length === 0 && <p className="note">ยังไม่มีข้อความ พิมพ์คำถามของคุณด้านล่างได้เลย</p>}
+          {msgs.length === 0 && <p className="note">ยังไม่มีข้อความ</p>}
           {msgs.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
-              {m.from_admin && <b style={{ fontSize: 13 }}>ทีมงานหอชัวร์</b>}
+              {m.from_admin && <b style={{ fontSize: 13 }}>ทีมงาน</b>}
               <div>{m.body}</div>
               <small>{fmtTime(m.created_at)}</small>
             </div>
@@ -69,10 +68,10 @@ export default function SupportPage() {
         </div>
         <form onSubmit={send} style={{ marginTop: 12 }}>
           <label htmlFor="sbody">ข้อความ</label>
-          <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความถึงทีมงาน" />
+          <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความ" />
           <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{text.length}/2,000</div>
           {err && <div className="err">{err}</div>}
-          <button className="btn" disabled={busy || !text.trim()} style={{ width: '100%', marginTop: 6 }}>{busy ? 'กำลังส่ง...' : 'ส่งข้อความ'}</button>
+          <button className="btn" disabled={busy || !text.trim()} style={{ width: '100%', marginTop: 6 }}>{busy ? 'กำลังส่ง...' : 'ส่ง'}</button>
         </form>
       </div>
     </div>

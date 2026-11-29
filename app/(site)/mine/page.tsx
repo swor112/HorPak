@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
-import { baht, fmtTime, studentFee, type Post, type RequestRow, type Room, type Settings } from '@/lib/db';
+import { fmtTime, studentFee, type Post, type RequestRow, type Room, type Settings } from '@/lib/db';
 import PayBox from '@/components/site/PayBox';
 
 export const dynamic = 'force-dynamic';
@@ -23,35 +23,33 @@ export default async function MinePage() {
   const active = rows.filter((r) => r.status === 'wait' || r.status === 'stpay').length;
 
   const pill = (r: Row) => ({
-    wait: <span className="pill lockp">ล็อกไว้ให้คุณ · รอผู้ลงประกาศยืนยัน ถึง {r.owner_deadline && fmtTime(r.owner_deadline)}</span>,
-    stpay: <span className="pill ok">ยืนยันแล้ว · ชำระภายใน {r.student_deadline && fmtTime(r.student_deadline)}</span>,
+    wait: <span className="pill lockp">กันห้องไว้ให้แล้ว รอเจ้าของตอบถึง {r.owner_deadline && fmtTime(r.owner_deadline)}</span>,
+    stpay: <span className="pill ok">ห้องยังว่าง ชำระได้ถึง {r.student_deadline && fmtTime(r.student_deadline)}</span>,
     open: <span className="pill ok">ติดต่อได้แล้ว</span>,
-    expired: <span className="pill">{r.expire_reason === 'student' ? 'ไม่ได้ชำระในเวลา · หมดอายุ' : r.expire_reason === 'closed' ? 'ประกาศปิดแล้ว' : 'หมดเวลา · คืนสิทธิ์แล้ว'}</span>,
-    cancelled: <span className="pill">คุณยกเลิกแล้ว · {r.cancel_reason}</span>,
+    expired: <span className="pill">{r.expire_reason === 'student' ? 'ไม่ได้ชำระทันเวลา' : r.expire_reason === 'closed' ? 'ประกาศปิดแล้ว' : 'เจ้าของไม่ตอบ คืนสิทธิ์แล้ว'}</span>,
+    cancelled: <span className="pill">ยกเลิกแล้ว ({r.cancel_reason})</span>,
   })[r.status];
 
   return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › คำขอของฉัน</div>
       <h1>คำขอของฉัน</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ขอติดต่อได้พร้อมกันสูงสุด {s.max_active_requests} ห้อง · ตอนนี้ใช้ไป <b style={{ color: 'var(--ink)' }}>{active}/{s.max_active_requests}</b> · ชำระค่าบริการ {s.student_rate * 100}% หลังผู้ลงประกาศยืนยันเท่านั้น</p>
+      <p className="note" style={{ marginBottom: 16 }}>ขอค้างไว้ได้พร้อมกัน {s.max_active_requests} ห้อง ตอนนี้ใช้ไป <b style={{ color: 'var(--ink)' }}>{active}</b> ห้อง ค่าบริการ {s.student_rate * 100}% ของค่าห้อง จ่ายหลังเจ้าของยืนยันว่าห้องยังว่าง</p>
       <div className="box">
-        {rows.length === 0 && <p className="note">ยังไม่มีคำขอ เลือกห้องที่สนใจแล้วกด &quot;ขอติดต่อ&quot;</p>}
+        {rows.length === 0 && <p className="note">ยังไม่ได้ขอห้องไหน <Link href="/">ไปดูห้อง</Link></p>}
         {rows.map((r) => {
           const post = r.rooms.posts;
           return (
             <div className="ord" key={r.id} style={{ display: 'block' }}>
               <div><b>{post.dorm_name} ห้อง {r.rooms.room_no}</b> · {r.rooms.is_air ? 'แอร์' : 'พัดลม'}<br />
-                <span className="note">ส่งคำขอ {fmtTime(r.created_at)} · ย้ายเข้า {r.move_month}</span><br />{pill(r)}</div>
+                <span className="note">ขอเมื่อ {fmtTime(r.created_at)}, ย้ายเข้า {r.move_month}</span><br />{pill(r)}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {r.status === 'stpay' && <PayBox kind="student_fee" target={r.id} uid={user.id} amount={r.student_fee ?? studentFee(s, post, r.rooms)} label="ชำระค่าบริการ" pending={pendingReq.has(r.id)} />}
-                <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}`}>{r.discount_code ? 'ดูเบอร์และ LINE' : 'ดูประกาศ'}</Link>
+                <Link className={r.discount_code ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.discount_code ? 'ดูเบอร์และ LINE' : 'ดูห้อง'}</Link>
               </div>
             </div>
           );
         })}
       </div>
-      <p className="note">ค่าบริการ = {s.student_rate * 100}% ของ{' '}ค่าห้องต่อเดือน (หรือราคาขายต่อสัญญา) เช่น 3,000 บาท → {baht(Math.round(3000 * s.student_rate))} บาท</p>
     </div>
   );
 }

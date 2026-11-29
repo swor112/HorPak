@@ -50,9 +50,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <div className="hero">
         <div className="bg" aria-hidden="true"></div>
         <div className="wrap">
-          <h1>หาหอพักในมหาสารคาม ง่าย ชัด ปลอดภัย</h1>
-          <p className="sub">ห้องว่างจากเจ้าของหอ และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว เห็นค่าน้ำ ค่าไฟ ค่าประกัน ก่อนติดต่อ</p>
-          <div className="kpis"><div><b>{posts.length}</b>ประกาศ</div><div><b>7</b>โซนรอบมหาลัยและในเมือง</div><div><b>100%</b>ยืนยันตัวตนผู้ลงประกาศ</div></div>
+          <h1>หาหอแถว มมส. และในเมืองมหาสารคาม</h1>
+          <p className="sub">มีทั้งห้องว่างจากเจ้าของหอ และห้องที่รุ่นพี่ขายต่อสัญญา ดูค่าน้ำ ค่าไฟ เงินประกันได้เลยไม่ต้องทักถาม</p>
           <div style={{ height: 'clamp(120px,16vw,170px)' }}></div>
         </div>
       </div>
@@ -86,11 +85,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             <button className="btn">ค้นหา</button>
           </div>
           <details className="amen-filter" open={am.length > 0}>
-            <summary>สิ่งอำนวยความสะดวก{am.length ? ` (${am.length})` : ''}</summary>
+            <summary>ต้องมีสิ่งอำนวยความสะดวก{am.length ? ` (เลือกไว้ ${am.length})` : ''}</summary>
             <div className="amen-pick">
               {AMENITIES.map((a) => (
                 <label key={a.key} className={`chk amen ${am.includes(a.key) ? 'on' : ''}`}>
-                  <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {a.icon} {a.label}
+                  <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {a.label}
                 </label>
               ))}
             </div>
@@ -101,7 +100,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         <div className="bar"><div>พบ <b>{posts.length}</b> ประกาศ{f.kind && f.kind !== 'all' ? ` · ${KINDS[f.kind as keyof typeof KINDS] ?? ''}` : ''}</div></div>
         {error && <div className="alert red">โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>}
         <div className="list">
-          {posts.length === 0 && !error && <div className="empty">ยังไม่มีประกาศตามเงื่อนไขนี้ ลองเปลี่ยนโซนหรือเพิ่มงบประมาณ</div>}
+          {posts.length === 0 && !error && <div className="empty">ไม่เจอห้องที่ตรงเงื่อนไข ลองเปลี่ยนโซนหรือขยับงบขึ้นหน่อย · <Link href="/">ล้างตัวกรอง</Link></div>}
           {posts.map(({ p, rooms }) => {
             const photo = [...p.post_photos].sort((a, b) => a.sort - b.sort)[0];
             const free = rooms.filter((r) => !lockedSet.has(r.id));
@@ -121,12 +120,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                     {' · '}{[...new Set(rooms.map((r) => (r.is_air ? 'แอร์' : 'พัดลม')))].join('/')}
                   </div>
                   <div className="loc">โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
-                  {p.amenities?.length > 0 && <div className="amen-mini">{AMENITIES.filter((a) => p.amenities.includes(a.key)).slice(0, 6).map((a) => <span key={a.key} title={a.label}>{a.icon}</span>)}</div>}
+                  {p.amenities?.length > 0 && <div className="amen-mini">{AMENITIES.filter((a) => p.amenities.includes(a.key)).slice(0, 3).map((a) => a.label).join(', ')}{p.amenities.length > 3 ? ` และอีก ${p.amenities.length - 3} อย่าง` : ''}</div>}
                   <div className="facts"><span><i>ค่าน้ำ</i> {p.water_rate} บ./หน่วย</span><span><i>ค่าไฟ</i> {p.elec_rate} บ./หน่วย</span>{p.contract_end && <span><i>สัญญาถึง</i> {p.contract_end.slice(0, 7)}</span>}</div>
                   <div className="badges">
                     {free.length === 0 && <span className="pill lockp">มีผู้สนใจกำลังติดต่อ</span>}
                     {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
-                    <span className="vb">ยืนยันตัวตนผู้ลงประกาศแล้ว</span>
                     {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
                     {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} รีวิว)</span>}
                   </div>

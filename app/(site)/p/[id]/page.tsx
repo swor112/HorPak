@@ -48,9 +48,9 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   return (
     <div className="wrap" style={{ paddingTop: 16 }}>
       <div className="crumb"><Link href="/">หน้าแรก</Link> › มหาสารคาม › {AREAS[p.area].n} › โซน{p.zone}</div>
-      {p.admin_hidden && <div className="alert red"><b>ประกาศนี้ถูกแอดมินซ่อน</b> · เหตุผล: {p.admin_reason}{isOwner && <> · แก้ไขแล้ว <Link href="/support">แจ้งแอดมิน</Link></>}</div>}
-      {!p.admin_hidden && p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner ? ' · ไปที่หน้าจัดการประกาศเพื่อยืนยันประกาศ' : ''}</div>}
-      {isAdmin && <div className="alert lock-a">โหมดแอดมิน · <Link href={`/post/${p.id}/edit`}>แก้ไขประกาศนี้</Link> · <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>ซ่อน / ลบ</Link></div>}
+      {p.admin_hidden && <div className="alert red"><b>ประกาศนี้ถูกซ่อนโดยทีมงาน</b> เหตุผล: {p.admin_reason}{isOwner && <>. แก้แล้ว <Link href="/support">บอกทีมงาน</Link></>}</div>}
+      {!p.admin_hidden && p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner && <> เปิดกลับได้ที่ <Link href="/seller">ประกาศของฉัน</Link></>}</div>}
+      {isAdmin && <div className="alert lock-a">แอดมิน: <Link href={`/post/${p.id}/edit`}>แก้ไข</Link> หรือ <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>ซ่อน/ลบ</Link></div>}
       <div className="gal">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {photos.slice(0, 3).map((ph) => <div className="photo" key={ph.path}><img src={photoUrl(ph.path)} alt="รูปห้อง" /></div>)}
@@ -60,7 +60,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <h1>{p.dorm_name}</h1>
           <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{KINDS[p.kind]} · {p.kind === 'rent' ? `${available.length} ห้องว่าง` : `ห้อง ${rooms[0]?.room_no}`}</div>
           <div className="loc" style={{ marginBottom: 8 }}>โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
-          <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>ดูแผนที่ Google Maps</a>
+          <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>เปิดแผนที่</a>
           <div className="note" style={{ margin: '8px 0' }}>ผู้ลงประกาศ: <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
           <div className="badges" style={{ padding: 0 }}>
             {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
@@ -72,7 +72,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {(p.description || p.amenities?.length > 0) && (
           <div className="box"><h2>รายละเอียดหอ</h2>
             {p.amenities?.length > 0 && <div className="amen-list">
-              {AMENITIES.filter((a) => p.amenities.includes(a.key)).map((a) => <span key={a.key} className="amen-chip">{a.icon} {a.label}</span>)}
+              {AMENITIES.filter((a) => p.amenities.includes(a.key)).map((a) => <span key={a.key} className="amen-chip">{a.label}</span>)}
             </div>}
             {p.description && <p className="desc">{p.description}</p>}
           </div>
@@ -100,8 +100,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         </div>
 
         <div className="box"><h2>รีวิว {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> จาก {p.reviews!.length} รีวิว</span>}</h2>
-          <p className="note">รีวิวได้เฉพาะผู้ที่ติดต่อห้องนี้ผ่านเว็บไซต์แล้ว</p>
-          {!p.reviews?.length && <p className="note">ยังไม่มีรีวิว</p>}
+          {!p.reviews?.length && <p className="note">ยังไม่มีรีวิว คนที่ติดต่อห้องนี้ผ่านเว็บจะรีวิวได้</p>}
         </div>
       </div>
 
@@ -109,7 +108,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {picked && <>
           <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? 'บาท' : 'บาท/เดือน'}</small></div>
           <div className="note" style={{ margin: 0 }}>ห้อง {picked.room_no} · {picked.is_air ? 'แอร์' : 'พัดลม'} ชั้น {picked.floor} · ประกัน {baht(picked.deposit)} บาท</div>
-          <div className="lock"><div style={{ fontWeight: 600 }}>เบอร์โทรและ LINE</div><div className="note" style={{ margin: 0 }}>แสดงเมื่อชำระค่าบริการครบทั้งสองฝ่าย</div></div>
+          {!myReq?.discount_code && !isOwner && <div className="lock"><div style={{ fontWeight: 600 }}>เบอร์โทรและ LINE</div><div className="note" style={{ margin: 0 }}>เห็นหลังชำระค่าบริการครบทั้งสองฝ่าย</div></div>}
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
