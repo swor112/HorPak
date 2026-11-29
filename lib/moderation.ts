@@ -28,4 +28,8 @@ export const DISPUTE_STATUS = {
 export const PAY_KIND = { owner_cycle: 'ค่าบริการเจ้าของหอ', resale_fee: 'ค่าบริการขายต่อสัญญา', student_fee: 'ค่าบริการนักศึกษา' } as const;
 
 /** ระยะเวลาเก็บไฟล์ส่วนบุคคล (ต้องตรงกับ pdpa_due_files ในฐานข้อมูล) */
-export const RETENTION = { selfie: 'ลบทันทีที่ตรวจเสร็จ', doc: '30 วันหลังตรวจ', slip: '180 วันหลังตรวจ' } as const;
+export const RETENTION = {
+  verified: 'ผู้ที่ยืนยันผ่าน: เก็บไว้จนกว่าแอดมินจะลบ (ใช้เป็นหลักฐานเมื่อมีการโกง)',
+  rejected: 'ผู้ที่ไม่ผ่าน: รูปคู่บัตรลบทันที เอกสารแนบลบใน 30 วัน',
+  slip: '180 วันหลังตรวจ',
+} as const;

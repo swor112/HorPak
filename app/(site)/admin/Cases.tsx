@@ -144,3 +144,19 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
     </div>
   );
 }
+
+/** ลบไฟล์ยืนยันตัวตนที่เก็บไว้ (รูปคู่บัตร / เอกสารแนบ) · บันทึกในประวัติแอดมิน */
+export function DeleteVerifyFile({ id, path, which }: { id: number; path: string; which: 'selfie' | 'doc' }) {
+  const { sb, busy, err, setErr, rpc } = useAct();
+  const label = which === 'selfie' ? 'รูปคู่บัตร' : 'เอกสารแนบ';
+  const go = async () => {
+    if (!window.confirm(`ลบ${label}นี้ถาวร? กู้คืนไม่ได้`)) return;
+    setErr('');
+    const log = await sb.rpc('admin_open_file', { p_bucket: 'id-verification', p_path: path, p_purpose: `ลบ${label} #${id}` });
+    if (log.error) return setErr(errText(log.error));
+    const rm = await sb.storage.from('id-verification').remove([path]);
+    if (rm.error) return setErr(errText(rm.error));
+    await rpc('admin_clear_verification_file', { p_id: id, p_which: which });
+  };
+  return <span><button type="button" className="btn sec" disabled={busy} onClick={go}>ลบ{label}</button>{err && <span className="err">{err}</span>}</span>;
+}

@@ -7,7 +7,7 @@ import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
 import SecureFile from './SecureFile';
-import { DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
+import { DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Overview, { PERIODS, type Dash } from './Overview';
@@ -23,7 +23,7 @@ const ACTION_TH: Record<string, string> = {
   role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
   report_actioned: 'ซ่อนประกาศจากรายงาน', report_dismissed: 'ยกเลิกรายงาน',
   dispute_investigating: 'รับเรื่องข้อพิพาท', dispute_refunded: 'คืนเงิน', dispute_closed: 'ปิดข้อพิพาท',
-  pdpa_export: 'ส่งออกข้อมูลผู้ใช้', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
+  pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
 };
 const TABS = [
   ['overview', 'ภาพรวม'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
@@ -221,10 +221,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const BUCKET_TH: Record<string, string> = { 'id-verification': 'รูปบัตร/เอกสาร', slips: 'สลิป' };
     body = (
       <>
-        <div className="box"><h2>ลบไฟล์ส่วนบุคคลอัตโนมัติ</h2>
+        <div className="box"><h2>การเก็บและลบไฟล์ส่วนบุคคล</h2>
           <Rows3 rows={[
-            ['รูปถ่ายคู่บัตรประชาชน', RETENTION.selfie],
-            ['เอกสารแนบ (หลักฐานเจ้าของหอ / สัญญาเช่า)', RETENTION.doc],
+            ['รูปคู่บัตรและเอกสารแนบ', `${RETENTION.verified} · ${RETENTION.rejected}`],
             ['สลิปโอนเงิน', `${RETENTION.slip} (ถ้ามีข้อพิพาทค้าง จะรอจนปิดเรื่อง)`],
           ]} />
           <p className="note">ระบบตรวจทุกวันตอน 03:00 · ครั้งล่าสุด {last ? `${fmtTime(last.at)} ลบรูปบัตร ${last.detail.selfies}, เอกสาร ${last.detail.docs}, สลิป ${last.detail.slips} ไฟล์` : 'ยังไม่มีไฟล์ครบกำหนด'}</p>
@@ -242,7 +241,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="adm-row" key={u.id}>
               <div><b>{u.email}</b> {u.role === 'admin' && <span className="pill ok">แอดมิน</span>}<br />
                 <span className="note">{u.verified_name ? `${u.verified_name} · ` : ''}ประกาศ {u.posts} · สมัคร {fmtTime(u.created_at)}</span></div>
-              <PdpaUserTools userId={u.id} email={u.email} isAdmin={u.role === 'admin'} isSelf={u.id === user!.id} />
+              <div className="adm-act"><Link className="btn sec" href={`/admin?tab=users&u=${u.id}`}>ดูข้อมูลทั้งหมด</Link>
+                <PdpaUserTools userId={u.id} email={u.email} isAdmin={u.role === 'admin'} isSelf={u.id === user!.id} /></div>
             </div>
           ))}
         </div>
@@ -294,7 +294,72 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  if (tab === 'users') {
+  if (tab === 'users' && sp.u) {
+    // ดูข้อมูลทั้งหมดของผู้ใช้ 1 คน (ใช้ admin_export_user จึงถูกบันทึกในประวัติทุกครั้งที่เปิด)
+    const { data, error } = await sb.rpc('admin_export_user', { p_user: sp.u });
+    type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
+    type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
+    type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
+      profile: { role: string; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null };
+      verifications: V[]; posts: { id: number; dorm_name: string; status: string; kind: string; created_at: string }[];
+      requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
+    const x = data as X | null;
+    const VS: Record<string, string> = { pending: 'รอตรวจ', approved: 'ผ่าน', rejected: 'ไม่ผ่าน' };
+    body = error || !x ? <div className="alert red">เปิดข้อมูลไม่ได้: {error?.message ?? 'ไม่พบผู้ใช้'}</div> : (
+      <>
+        <p className="note" style={{ marginTop: 0 }}><Link href="/admin?tab=users">← กลับรายชื่อผู้ใช้</Link> · การเปิดหน้านี้ถูกบันทึกในประวัติแอดมิน</p>
+        <div className="box"><h2>{x.account?.email ?? 'ไม่พบบัญชี'}</h2>
+          <Rows3 rows={[
+            ['ชื่อตามบัตร', x.profile.verified_name ?? '-'],
+            ['ชื่อเล่น', x.profile.nickname ?? '-'],
+            ['เบอร์โทร', x.profile.phone ?? '-'],
+            ['LINE ID', x.profile.line_id ?? '-'],
+            ['ยืนยันตัวตน', VS[x.profile.verify_status] ?? 'ยังไม่ยืนยัน'],
+            ['สมัครเมื่อ', x.account ? fmtTime(x.account.created_at) : '-'],
+            ['เข้าใช้ล่าสุด', x.account?.last_sign_in_at ? fmtTime(x.account.last_sign_in_at) : '-'],
+            ['สถานะบัญชี', x.profile.banned_at ? `ถูกระงับ (${x.profile.ban_reason})` : 'ปกติ'],
+            ['จำนวน', `ประกาศ ${x.posts.length} · ขอติดต่อ ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
+          ]} />
+          <div style={{ marginTop: 10 }}><PdpaUserTools userId={sp.u} email={x.account?.email ?? ''} isAdmin={x.profile.role === 'admin'} isSelf={sp.u === user!.id} /></div>
+        </div>
+
+        <div className="box adm"><h2>หลักฐานยืนยันตัวตน</h2>
+          {x.verifications.length === 0 && <p className="note">ไม่เคยส่งยืนยันตัวตน</p>}
+          {x.verifications.map((v) => (
+            <div className="adm-row" key={v.id}><div style={{ flex: 1 }}>
+              <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
+              <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่ง {fmtTime(v.submitted_at)}{v.reviewed_at ? ` · ตรวจ ${fmtTime(v.reviewed_at)}` : ''}{v.reason ? ` · ${v.reason}` : ''}</span>
+              <div className="imgs">
+                <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
+                {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />}
+              </div>
+              {v.status !== 'pending' && <div className="adm-act">
+                {v.selfie_path && <DeleteVerifyFile id={v.id} path={v.selfie_path} which="selfie" />}
+                {v.doc_path && <DeleteVerifyFile id={v.id} path={v.doc_path} which="doc" />}
+              </div>}
+            </div></div>
+          ))}
+        </div>
+
+        {x.posts.length > 0 && <div className="box"><h2>ประกาศ</h2>
+          {x.posts.map((p) => <div className="adm-row" key={p.id}><div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as 'rent' | 'resale']} · {p.status === 'active' ? 'แสดงอยู่' : p.status === 'hidden' ? 'ปิดชั่วคราว' : 'ปิดแล้ว'} · <span className="note">{fmtTime(p.created_at)}</span></div></div>)}
+        </div>}
+
+        {x.payments.length > 0 && <div className="box adm"><h2>การชำระเงิน</h2>
+          {x.payments.map((p) => (
+            <div className="adm-row" key={p.id}><div>
+              <b>{baht(p.amount)} บาท</b> · {PAY_KIND[p.kind]} · {({ pending: 'รอตรวจ', approved: 'อนุมัติ', rejected: 'ไม่อนุมัติ' } as Record<string, string>)[p.status]} · อ้างอิง {p.ref}
+              {p.refunded_amount > 0 && ` · คืนแล้ว ${baht(p.refunded_amount)} บาท`}<br />
+              <span className="note">{fmtTime(p.created_at)}</span>
+              <div className="imgs"><SecureFile bucket="slips" path={p.slip_purged_at ? null : p.slip_path} label="สลิป" purpose={`ดูข้อมูลผู้ใช้ (สลิป #${p.id})`} /></div>
+            </div></div>
+          ))}
+        </div>}
+      </>
+    );
+  }
+
+  if (tab === 'users' && !sp.u) {
     const { data: users, error } = await sb.rpc('admin_list_users', { p_search: sp.q ?? '', p_limit: 100 });
     body = (
       <div className="box"><h2>ผู้ใช้</h2>
@@ -314,7 +379,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {' · '}ประกาศ {u.posts} · สมัคร {fmtTime(u.created_at)}{u.last_sign_in_at ? ` · ล็อกอินล่าสุด ${fmtTime(u.last_sign_in_at)}` : ''}
               </span>
             </div>
-            <UserActions userId={u.id} banned={!!u.banned_at} role={u.role} isSelf={u.id === user!.id} />
+            <div className="adm-act">
+              <Link className="btn sec" href={`/admin?tab=users&u=${u.id}`}>ดูข้อมูลทั้งหมด</Link>
+              <UserActions userId={u.id} banned={!!u.banned_at} role={u.role} isSelf={u.id === user!.id} />
+            </div>
           </div>
         ))}
       </div>
