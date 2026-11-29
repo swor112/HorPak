@@ -6,6 +6,8 @@ import { KINDS } from '@/lib/config';
 import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
+import ThemeForm from './ThemeForm';
+import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,11 +16,11 @@ const ACTION_TH: Record<string, string> = {
   verify_approve: 'อนุมัติตัวตน', verify_reject: 'ไม่อนุมัติตัวตน', payment_approve: 'อนุมัติสลิป', payment_reject: 'ไม่อนุมัติสลิป',
   settings_update: 'แก้ตั้งค่าระบบ', post_hide: 'ซ่อนประกาศ', post_unhide: 'เปิดประกาศคืน', post_delete: 'ลบประกาศ',
   review_hide: 'ซ่อนรีวิว', review_unhide: 'เปิดรีวิวคืน', user_ban: 'ระงับบัญชี', user_unban: 'ยกเลิกระงับ',
-  role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน',
+  role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
 };
 const TABS = [
   ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
-  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['log', 'ประวัติ'],
+  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['log', 'ประวัติ'],
 ] as const;
 
 type SP = { tab?: string; q?: string; u?: string; f?: string };
@@ -208,6 +210,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  if (tab === 'theme') {
+    const { data: t } = await sb.from('site_theme').select('primary_color,hero_title,hero_sub,hero_path').maybeSingle();
+    body = (
+      <div className="box"><h2>หน้าตาเว็บ</h2>
+        <p className="note" style={{ marginTop: -6 }}>เปลี่ยนสี รูปหน้าแรก และข้อความหน้าแรกได้เอง กดบันทึกแล้วเว็บเปลี่ยนทันที ทุกการแก้ไขเก็บไว้ในแท็บ &quot;ประวัติ&quot;</p>
+        <ThemeForm t={(t as SiteTheme | null) ?? { primary_color: DEFAULT_THEME.color, hero_title: null, hero_sub: null, hero_path: null }} />
+      </div>
+    );
+  }
+
   if (tab === 'log') {
     const { data: logs } = await sb.from('admin_log').select('*').order('at', { ascending: false }).limit(100);
     body = (
@@ -229,7 +241,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="wrap form" style={{ maxWidth: 1000 }}>
-      <div className="crumb">หน้าแรก › แอดมิน</div>
       <h1>หน้าแอดมิน</h1>
       <nav className="admtabs">
         {TABS.map(([k, n]) => (

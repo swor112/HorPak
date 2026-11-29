@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, photoUrl, roomPrice, type Post } from '@/lib/db';
 import { AMENITIES, GENDERS } from '@/lib/amenities';
+import { DEFAULT_THEME } from '@/lib/theme';
+import { getTheme } from '@/lib/theme-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
   const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => AMENITIES.some((x) => x.key === a));
   if (am.length) q = q.contains('amenities', am);
-  const [{ data, error }, { data: locked }] = await Promise.all([q, sb.rpc('locked_room_ids')]);
+  const [{ data, error }, { data: locked }, theme] = await Promise.all([q, sb.rpc('locked_room_ids'), getTheme()]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
 
   // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
@@ -50,8 +52,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <div className="hero">
         <div className="bg" aria-hidden="true"></div>
         <div className="wrap">
-          <h1>หาหอแถว มมส. และในเมืองมหาสารคาม</h1>
-          <p className="sub">มีทั้งห้องว่างจากเจ้าของหอ และห้องที่รุ่นพี่ขายต่อสัญญา ดูค่าน้ำ ค่าไฟ เงินประกันได้เลยไม่ต้องทักถาม</p>
+          <h1>{theme?.hero_title || DEFAULT_THEME.title}</h1>
+          <p className="sub">{theme?.hero_sub || DEFAULT_THEME.sub}</p>
           <div style={{ height: 'clamp(120px,16vw,170px)' }}></div>
         </div>
       </div>
