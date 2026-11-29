@@ -18,7 +18,11 @@ export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: strin
     if (!approve && !text) return setErr('เลือก "อื่นๆ" ต้องเขียนรายละเอียดด้วย');
     setBusy(true); setErr('');
     const sb = createClient();
-    if (selfiePath) await sb.storage.from('id-verification').remove([selfiePath]);
+    // ลบรูปคู่บัตรทันทีหลังตรวจ (ต้องบันทึกการเข้าถึงก่อน ระบบถึงยอมให้ลบ) · ถ้าลบไม่สำเร็จ ระบบลบให้เองภายในวันถัดไป
+    if (selfiePath) {
+      await sb.rpc('admin_open_file', { p_bucket: 'id-verification', p_path: selfiePath, p_purpose: `ลบรูปคู่บัตรหลังตรวจ #${id}` });
+      await sb.storage.from('id-verification').remove([selfiePath]);
+    }
     const { error } = await sb.rpc('admin_review_verification', { p_id: id, p_approve: approve, p_reason: text });
     setBusy(false);
     if (error) setErr(errText(error)); else router.refresh();

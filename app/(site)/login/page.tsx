@@ -54,7 +54,7 @@ function LoginForm() {
         {info && <div className="okmsg">{info}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%', marginTop: 14 }}>{busy ? 'กำลังดำเนินการ...' : mode === 'in' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button>
       </form>
-      <p className="note" style={{ marginTop: 12 }}>บัญชีเดียวใช้ได้ทั้งหาห้องและลงประกาศ</p>
+      <p className="note" style={{ marginTop: 12 }}>บัญชีเดียวใช้ได้ทั้งหาห้องและลงประกาศ{mode === 'up' && <> · การสมัครถือว่ายอมรับ <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></>}</p>
     </div></div>
   );
 }

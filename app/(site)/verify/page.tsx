@@ -109,7 +109,7 @@ function VerifyForm() {
         </label>
         <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
         <p className="note">ทีมงานดูเองภายใน 24 ชม. ตรวจเสร็จแล้วรูปบัตรจะถูกลบ เก็บไว้แค่ผลตรวจ</p>
-        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ให้หอชัวร์ใช้รูปคู่บัตรนี้เพื่อยืนยันตัวตนเท่านั้น</label>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ให้หอชัวร์ใช้รูปคู่บัตรนี้เพื่อยืนยันตัวตนเท่านั้น (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>
       </div>

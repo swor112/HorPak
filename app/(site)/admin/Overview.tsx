@@ -6,6 +6,9 @@ export type Dash = {
   days: N;
   revenue: { period: N; prev: N; all_time: N; owner_cycle: N; resale_fee: N; student_fee: N; count: N };
   payments: { pending: N; pending_amount: N; rejected: N };
+  refunds: { period: N; count: N };
+  reports_open: N;
+  disputes_open: N;
   users: { total: N; new: N; new_prev: N; verified: N; banned: N; admins: N; paying_owners: N };
   verifications: { pending: N; approved: N; rejected: N };
   posts: { active: N; active_rent: N; active_resale: N; system_hidden: N; admin_hidden: N; new: N; closed: N };
@@ -79,6 +82,8 @@ export default function Overview({ d }: { d: Dash }) {
   const todo = [
     { n: d.verifications.pending, label: 'ตัวตนรอตรวจ', href: '/admin?tab=verify' },
     { n: d.payments.pending, label: `สลิปรอตรวจ${d.payments.pending ? ` (${baht(d.payments.pending_amount)} บาท)` : ''}`, href: '/admin?tab=pay' },
+    { n: d.reports_open, label: 'ประกาศถูกรายงาน', href: '/admin?tab=reports' },
+    { n: d.disputes_open, label: 'ข้อพิพาท / ขอเงินคืน', href: '/admin?tab=disputes' },
     { n: d.support.unread_users, label: 'ข้อความยังไม่ได้ตอบ', href: '/admin?tab=support' },
     { n: d.posts.system_hidden, label: 'ประกาศถูกปิดชั่วคราว (หอไม่จ่าย)', href: '/admin?tab=posts' },
   ];
@@ -110,6 +115,8 @@ export default function Overview({ d }: { d: Dash }) {
             ['นักศึกษา', `${baht(d.revenue.student_fee)} บาท`],
             ['สลิปที่อนุมัติในช่วงนี้', `${d.revenue.count} ใบ`],
             ['สลิปที่ไม่อนุมัติในช่วงนี้', `${d.payments.rejected} ใบ`],
+            ['คืนเงินในช่วงนี้', d.refunds.period ? `${baht(d.refunds.period)} บาท (${d.refunds.count} รายการ)` : '-'],
+            ['รายได้สุทธิหลังหักคืนเงิน', `${baht(d.revenue.period - d.refunds.period)} บาท`],
             ['รายได้ทั้งหมดตั้งแต่เปิดเว็บ', `${baht(d.revenue.all_time)} บาท`],
           ]} />
         </div>

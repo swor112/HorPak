@@ -290,3 +290,12 @@ nav.menu .acct-menu a,nav.menu .acct-menu button{justify-content:flex-start;text
 .fl{display:flex;justify-content:space-between;gap:8px;font-size:14px}.fl small{color:var(--mute);font-weight:400}
 .ft{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:3px}.ft div{height:100%;background:var(--p);border-radius:4px}
 .dash2 table.kv th,.dash3 table.kv th{width:auto;white-space:normal}.dash2 table.kv td,.dash3 table.kv td{padding-left:10px}
+/* รายงาน / ข้อพิพาท / PDPA */
+.report-box{border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px;background:var(--soft)}
+.report-reasons{display:grid;gap:6px}
+.rep-list{margin:6px 0 0;padding-left:18px;font-size:14px}
+.case-act{display:grid;gap:8px;min-width:240px;max-width:380px;flex:1}
+.case-form{border-top:1px dashed var(--line);padding-top:8px}
+.sfile img{width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.sfile-btn{display:inline-flex;flex-direction:column;gap:4px}
+.privacy ul{margin:0;padding-left:20px;display:grid;gap:6px}.privacy table.kv th{width:38%;white-space:normal;vertical-align:top}.privacy table.kv td{text-align:left;white-space:normal;font-weight:400}
