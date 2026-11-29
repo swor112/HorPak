@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { baht, errText } from '@/lib/db';
+import PromptPayQR from './PromptPayQR';
 
 type Props = { kind: 'owner_cycle' | 'resale_fee' | 'student_fee'; target: number | null; amount: number; label: string; uid: string; pending?: boolean };
 
@@ -48,8 +49,9 @@ export default function PayBox({ kind, target, amount, label, uid, pending }: Pr
     <div className="box" style={{ marginTop: 8 }}>
       <h3>{label}</h3>
       <div className="amt">{baht(amount)} บาท</div>
-      <p className="note">
-        {PROMPTPAY ? <>โอนพร้อมเพย์ <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (หอชัวร์)</> : 'เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)'} · เลขอ้างอิง {ref}
+      <PromptPayQR amount={amount} />
+      <p className="note" style={{ textAlign: 'center' }}>
+        {PROMPTPAY ? <>พร้อมเพย์ <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (หอชัวร์) · สแกน QR ยอดจะขึ้นอัตโนมัติ</> : 'เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)'}<br />เลขอ้างอิง {ref}
       </p>
       <label htmlFor={`slip-${kind}-${target}`}>แนบสลิปการโอนเงิน</label>
       <input id={`slip-${kind}-${target}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSlip(e.target.files?.[0] ?? null)} />

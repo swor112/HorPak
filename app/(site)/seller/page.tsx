@@ -30,6 +30,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
     : { data: [] };
   const reqs = (reqData ?? []) as RequestRow[];
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
+  // ห้องที่มีดีลจ่ายครบแล้ว (open) — เจ้าของปล่อยคืนได้ถ้าผู้เช่าไม่มา
+  const openRooms = new Set(reqs.filter((r) => r.status === 'open').map((r) => r.room_id));
   const roomOf = (id: number) => { for (const p of posts) { const r = p.rooms.find((x) => x.id === id); if (r) return { p, r }; } return null; };
   const pendingCycle = (pays ?? []).some((x) => x.kind === 'owner_cycle');
   const pendingResale = new Set((pays ?? []).filter((x) => x.kind === 'resale_fee').map((x) => x.post_id));
@@ -100,8 +102,10 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
             <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
               {p.rooms.map((r) => (
                 <tr key={r.id}><td>ห้อง {r.room_no}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'} ชั้น {r.floor}</td><td>{baht(roomPrice(p, r))} บ.</td>
-                  <td>{r.status === 'rented' ? <span className="pill">เช่าแล้ว</span> : lockedSet.has(r.id) ? <span className="pill lockp">ล็อกไว้ให้ผู้สนใจ</span> : <span className="pill ok">ว่าง</span>}</td>
-                  <td>{p.kind === 'rent' && r.status === 'available' && <RpcButton fn="mark_room_rented" args={{ p_room_id: r.id }} label="ปล่อยเช่าแล้ว" confirm={`ห้อง ${r.room_no} ปล่อยเช่าแล้ว?`} />}</td></tr>
+                  <td>{r.status === 'rented' ? <span className="pill">เช่าแล้ว</span> : openRooms.has(r.id) ? <span className="pill ok">มีผู้ติดต่อสำเร็จ</span> : lockedSet.has(r.id) ? <span className="pill lockp">ล็อกไว้ให้ผู้สนใจ</span> : <span className="pill ok">ว่าง</span>}</td>
+                  <td>{p.kind === 'rent' && r.status === 'available' && (openRooms.has(r.id)
+                    ? <RpcButton fn="reopen_room" args={{ p_room_id: r.id }} label="ผู้เช่าไม่มา ปล่อยห้องคืน" confirm={`ปล่อยห้อง ${r.room_no} ให้คนอื่นขอได้อีก? ใช้เมื่อผู้ที่ติดต่อไว้ไม่เข้าพัก`} />
+                    : <RpcButton fn="mark_room_rented" args={{ p_room_id: r.id }} label="ปล่อยเช่าแล้ว" confirm={`ห้อง ${r.room_no} ปล่อยเช่าแล้ว?`} />)}</td></tr>
               ))}
             </tbody></table>
           </div>
