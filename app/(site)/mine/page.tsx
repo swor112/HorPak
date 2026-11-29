@@ -45,7 +45,7 @@ export default async function MinePage() {
                 <span className="note">ส่งคำขอ {fmtTime(r.created_at)} · ย้ายเข้า {r.move_month}</span><br />{pill(r)}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {r.status === 'stpay' && <PayBox kind="student_fee" target={r.id} uid={user.id} amount={studentFee(s, post, r.rooms)} label="ชำระค่าบริการ" pending={pendingReq.has(r.id)} />}
-                <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? 'ดูเบอร์และ LINE' : 'ดูประกาศ'}</Link>
+                <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}`}>{r.discount_code ? 'ดูเบอร์และ LINE' : 'ดูประกาศ'}</Link>
               </div>
             </div>
           );

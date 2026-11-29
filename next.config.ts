@@ -10,6 +10,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false, // ไม่บอกว่าเว็บใช้เทคโนโลยีอะไร
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

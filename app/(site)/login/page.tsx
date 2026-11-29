@@ -8,7 +8,9 @@ import { errText } from '@/lib/db';
 /** เข้าสู่ระบบ / สมัครสมาชิก ด้วยอีเมลและรหัสผ่าน (ใช้บัญชีเดียวกันทั้งนักศึกษาและผู้ลงประกาศ) */
 function LoginForm() {
   const router = useRouter();
-  const next = useSearchParams().get('next') || '/';
+  // รับเฉพาะ path ภายในเว็บ (ขึ้นต้นด้วย / ตัวเดียว) กันลิงก์หลอกพาไปเว็บปลอมหลังล็อกอิน
+  const raw = useSearchParams().get('next') || '/';
+  const next = /^\/(?![\/\\])/.test(raw) ? raw : '/';
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');

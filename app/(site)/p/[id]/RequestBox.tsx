@@ -30,7 +30,7 @@ export default function RequestBox(p: Props) {
   }, []);
 
   useEffect(() => {
-    if (p.myReq?.status !== 'open') return;
+    if (!p.myReq?.discount_code) return;
     sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setContact((data as typeof contact[] | null)?.[0] ?? null));
   }, [sb, p.myReq]);
 
@@ -56,7 +56,7 @@ export default function RequestBox(p: Props) {
   }
 
   const r = p.myReq;
-  if (r?.status === 'open') return (
+  if (r?.status === 'open' || (r?.status === 'expired' && r.discount_code)) return (
     <div className="lock open">
       <div style={{ fontWeight: 600, marginBottom: 6 }}>ติดต่อได้แล้ว</div>
       {contact ? <>

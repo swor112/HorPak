@@ -87,6 +87,7 @@ function PostForm() {
     rooms.forEach((r, i) => {
       if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`);
       if (rs && !r.ask_price) miss.push('ราคาขายต่อสัญญา');
+      if (rs && !(Number(r.deposit) > 0)) miss.push('เงินประกันต้องมากกว่า 0');
     });
     if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push('เลขห้องห้ามซ้ำ');
     if (rs && !end) miss.push('วันสิ้นสุดสัญญา');

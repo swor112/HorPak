@@ -15,7 +15,8 @@ function VerifyForm() {
   const router = useRouter();
   const kind = useSearchParams().get('kind') === 'resale' ? 'resale' : 'rent';
   const sb = useMemo(() => createClient(), []);
-  const code = useMemo(() => 'HS-' + Math.floor(1000 + Math.random() * 9000), []);
+  // รหัสออกโดยเซิร์ฟเวอร์ (ผู้ใช้เลือกเองไม่ได้) กันการใช้รูปคู่บัตรที่ขโมยมา
+  const [code, setCode] = useState('');
   const [me, setMe] = useState<Profile | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -32,6 +33,10 @@ function VerifyForm() {
       if (!user) return router.replace(`/login?next=/verify?kind=${kind}`);
       const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name').eq('id', user.id).single();
       setMe(data as Profile);
+      if (data && (data.verify_status === 'none' || data.verify_status === 'rejected')) {
+        const { data: c } = await sb.rpc('get_verify_code');
+        setCode((c as string) ?? '');
+      }
     })();
   }, [sb, router, kind]);
 
@@ -54,6 +59,7 @@ function VerifyForm() {
     if (!selfie) miss.push('รูปถ่ายคู่บัตรประชาชน');
     if (kind === 'resale' && !doc) miss.push('สัญญาเช่า');
     if (!ok) miss.push('ความยินยอม');
+    if (!code) miss.push('รหัสยืนยัน (ลองโหลดหน้าใหม่)');
     if (miss.length) return setErr('กรุณากรอกให้ครบ: ' + miss.join(', '));
     setBusy(true);
     try {
@@ -95,7 +101,7 @@ function VerifyForm() {
         </div>
         <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol>
           <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
-          <li>ถือกระดาษเขียนรหัส <b className="vcode">{code}</b> ไว้ในรูปด้วย</li>
+          <li>ถือกระดาษเขียนรหัส <b className="vcode">{code || 'กำลังโหลด...'}</b> ไว้ในรูปด้วย</li>
           <li>ปิดช่องศาสนาบนบัตรได้</li></ol></div>
         <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
         <input id="vselfie" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
@@ -106,7 +112,7 @@ function VerifyForm() {
         <p className="note">ทีมงานตรวจด้วยตนเองภายใน 24 ชม. · รูปบัตรถูกลบหลังตรวจเสร็จ เก็บไว้เฉพาะผลการตรวจ</p>
         <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
         {err && <div className="err">{err}</div>}
-        <button className="btn" disabled={busy} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : 'ส่งข้อมูลให้ทีมงานตรวจ'}</button>
+        <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งข้อมูลให้ทีมงานตรวจ'}</button>
       </div>
     </div>
   );
