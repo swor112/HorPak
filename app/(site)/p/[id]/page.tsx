@@ -4,6 +4,7 @@ import { getMe } from '@/lib/supabase/server';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, photoUrl, roomPrice, studentFee, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RequestBox from './RequestBox';
+import { AMENITIES, GENDERS } from '@/lib/amenities';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,10 +60,20 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>ดูแผนที่ Google Maps</a>
           <div className="note" style={{ margin: '8px 0' }}>ผู้ลงประกาศ: <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
           <div className="badges" style={{ padding: 0 }}>
+            {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
             <span className="vb">ยืนยันตัวตนผู้ลงประกาศแล้ว</span>
             {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
           </div>
         </div>
+
+        {(p.description || p.amenities?.length > 0) && (
+          <div className="box"><h2>รายละเอียดหอ</h2>
+            {p.amenities?.length > 0 && <div className="amen-list">
+              {AMENITIES.filter((a) => p.amenities.includes(a.key)).map((a) => <span key={a.key} className="amen-chip">{a.icon} {a.label}</span>)}
+            </div>}
+            {p.description && <p className="desc">{p.description}</p>}
+          </div>
+        )}
 
         <div className="box"><h2>{p.kind === 'rent' ? 'เลือกห้อง' : 'รายละเอียดห้องและสัญญา'}</h2>
           <table className="rooms-t"><thead><tr><th>ห้อง</th><th>ชั้น</th><th>ประเภท</th><th>{p.kind === 'resale' ? 'ราคาขายต่อ' : 'ค่าห้อง/เดือน'}</th><th>ประกัน</th><th>สถานะ</th></tr></thead>

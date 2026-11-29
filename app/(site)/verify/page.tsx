@@ -94,10 +94,10 @@ function VerifyForm() {
       {me.verify_status === 'rejected' && <div className="alert red"><b>ไม่ผ่านการตรวจสอบตัวตน</b><br />เหตุผล: {me.verify_reason}<br />แก้ไขตามเหตุผลแล้วส่งใหม่ด้านล่าง</div>}
       <div className="box">
         <label htmlFor="vname">ชื่อ-นามสกุล ตามบัตรประชาชน <em>*</em></label>
-        <input id="vname" value={name} onChange={(e) => setName(e.target.value)} placeholder="ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน" />
+        <input id="vname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน" />
         <div className="grid2" style={{ marginTop: 10 }}>
-          <div><label htmlFor="vphone">เบอร์โทรศัพท์ <em>*</em></label><input id="vphone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-          <div><label htmlFor="vline">LINE ID <em>*</em></label><input id="vline" value={line} onChange={(e) => setLine(e.target.value)} /></div>
+          <div><label htmlFor="vphone">เบอร์โทรศัพท์ <em>*</em></label><input id="vphone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div><label htmlFor="vline">LINE ID <em>*</em></label><input id="vline" maxLength={50} value={line} onChange={(e) => setLine(e.target.value)} /></div>
         </div>
         <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol>
           <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>

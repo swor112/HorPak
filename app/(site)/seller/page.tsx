@@ -9,8 +9,8 @@ import ContactReveal from '@/components/site/ContactReveal';
 export const dynamic = 'force-dynamic';
 
 /** จัดการประกาศ: แท็บเจ้าของหอพัก / ปล่อยต่อสัญญา */
-export default async function SellerPage({ searchParams }: { searchParams: Promise<{ tab?: string; posted?: string }> }) {
-  const { tab: tabParam, posted } = await searchParams;
+export default async function SellerPage({ searchParams }: { searchParams: Promise<{ tab?: string; posted?: string; saved?: string }> }) {
+  const { tab: tabParam, posted, saved } = await searchParams;
   const { sb, user, profile } = await getMe();
   if (!user || !profile) redirect('/login?next=/seller');
 
@@ -47,6 +47,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
     <div className="wrap form">
       <div className="crumb">หน้าแรก › จัดการประกาศ</div>
       {posted && <div className="alert ok">ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว</div>}
+      {saved && <div className="alert ok">บันทึกการแก้ไขแล้ว</div>}
       <div className="dtabs">
         <Link href="/seller?tab=owner" className={tab === 'owner' ? 'on' : undefined}>เจ้าของหอพัก{warnOwner && <span className="cnt-b red">!</span>}</Link>
         <Link href="/seller?tab=resale" className={tab === 'resale' ? 'on' : undefined}>ปล่อยต่อสัญญา</Link>
@@ -95,6 +96,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
               <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.status === 'hidden' ? <span className="pill red">ปิดชั่วคราว</span> : <span className="pill ok">แสดงอยู่</span>}
                 {p.kind === 'resale' && <span className="note"> · ค่าบริการ {baht(resaleFee(s, p.rooms[0]))} บาท · {p.resale_paid ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <Link className="btn sec" href={`/post/${p.id}/edit`}>แก้ไข</Link>
                 {p.kind === 'resale' && p.status === 'hidden' && <RpcButton fn="confirm_posts" args={{ p_post_id: p.id }} label="ยืนยันประกาศ (สัญญายังว่าง)" className="btn" />}
                 <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? 'มีคนรับช่วงแล้ว ปิดประกาศ' : 'ปิดโพสต์นี้'} confirm="ปิดประกาศนี้? คำขอที่ค้างอยู่จะหมดอายุ" />
               </div>

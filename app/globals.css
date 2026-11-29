@@ -198,3 +198,15 @@ a.item{color:inherit;text-decoration:none}
 .sug a b{color:var(--p);white-space:nowrap}
 .dtabs a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 16px;min-height:40px;display:inline-flex;align-items:center;gap:4px;text-decoration:none}
 .dtabs a.on{border-color:var(--p);color:var(--p);background:light-dark(#eef4fe,#16243a);font-weight:600}
+/* สิ่งอำนวยความสะดวก / รายละเอียดหอ */
+.amen-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:6px}
+.chk.amen{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0;background:var(--card);cursor:pointer;font-size:14px}
+.chk.amen.on{border-color:var(--p);background:light-dark(#eef4fe,#16243a)}
+.amen-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.amen-chip{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:14px;background:var(--soft)}
+.amen-mini{display:flex;gap:4px;font-size:15px;margin:2px 0}
+.desc{white-space:pre-line;margin:0;line-height:1.7;overflow-wrap:anywhere}
+.amen-filter{margin-top:10px}.amen-filter summary{cursor:pointer;font-weight:500;color:var(--mute)}
+.edit-thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumb-x{position:relative}.thumb-x img{width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
+.thumb-x button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:99px;border:0;background:#000a;color:#fff;cursor:pointer}

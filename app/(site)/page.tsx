@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, photoUrl, roomPrice, type Post } from '@/lib/db';
+import { AMENITIES, GENDERS } from '@/lib/amenities';
 
 export const dynamic = 'force-dynamic';
 
-type SP = { area?: string; zone?: string; kind?: string; ac?: string; max?: string; sort?: string };
+type SP = { area?: string; zone?: string; kind?: string; ac?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const f = await searchParams;
@@ -15,6 +16,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
   if (f.zone) q = q.eq('zone', f.zone);
   if (f.kind === 'rent' || f.kind === 'resale') q = q.eq('kind', f.kind);
+  if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
+  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => AMENITIES.some((x) => x.key === a));
+  if (am.length) q = q.contains('amenities', am);
   const [{ data, error }, { data: locked }] = await Promise.all([q, sb.rpc('locked_room_ids')]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
 
@@ -35,7 +39,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   else posts.sort((a, b) => +new Date(b.p.created_at) - +new Date(a.p.created_at));
 
   const kindTab = (k: string) => {
-    const sp = new URLSearchParams({ ...f, kind: k } as Record<string, string>);
+    const sp = new URLSearchParams();
+    Object.entries({ ...f, kind: k }).forEach(([key, v]) => (Array.isArray(v) ? v : [v]).forEach((x) => x && sp.append(key, x)));
     if (k === 'all') sp.delete('kind');
     return `/?${sp}`;
   };
@@ -76,8 +81,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">ทั้งหมด</option><option value="air">ห้องแอร์</option><option value="fan">ห้องพัดลม</option></select></div>
             <div><label htmlFor="sMax">งบต่อเดือน</label>
               <select id="sMax" name="max" defaultValue={f.max ?? ''}><option value="">ไม่จำกัด</option>{[2000, 2500, 3000, 3500, 4000].map((v) => <option key={v} value={v}>{baht(v)}</option>)}</select></div>
+            <div><label htmlFor="sG">ประเภทหอ</label>
+              <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">ทั้งหมด</option><option value="female">รับผู้หญิง</option><option value="male">รับผู้ชาย</option></select></div>
             <button className="btn">ค้นหา</button>
           </div>
+          <details className="amen-filter" open={am.length > 0}>
+            <summary>สิ่งอำนวยความสะดวก{am.length ? ` (${am.length})` : ''}</summary>
+            <div className="amen-pick">
+              {AMENITIES.map((a) => (
+                <label key={a.key} className={`chk amen ${am.includes(a.key) ? 'on' : ''}`}>
+                  <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {a.icon} {a.label}
+                </label>
+              ))}
+            </div>
+          </details>
         </form>
       </div>
       <div className="wrap">
@@ -104,9 +121,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                     {' · '}{[...new Set(rooms.map((r) => (r.is_air ? 'แอร์' : 'พัดลม')))].join('/')}
                   </div>
                   <div className="loc">โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
+                  {p.amenities?.length > 0 && <div className="amen-mini">{AMENITIES.filter((a) => p.amenities.includes(a.key)).slice(0, 6).map((a) => <span key={a.key} title={a.label}>{a.icon}</span>)}</div>}
                   <div className="facts"><span><i>ค่าน้ำ</i> {p.water_rate} บ./หน่วย</span><span><i>ค่าไฟ</i> {p.elec_rate} บ./หน่วย</span>{p.contract_end && <span><i>สัญญาถึง</i> {p.contract_end.slice(0, 7)}</span>}</div>
                   <div className="badges">
                     {free.length === 0 && <span className="pill lockp">มีผู้สนใจกำลังติดต่อ</span>}
+                    {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
                     <span className="vb">ยืนยันตัวตนผู้ลงประกาศแล้ว</span>
                     {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
                     {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} รีวิว)</span>}

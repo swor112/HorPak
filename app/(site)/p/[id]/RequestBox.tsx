@@ -126,10 +126,10 @@ export default function RequestBox(p: Props) {
   return (
     <div>
       <h3>ขอติดต่อห้อง {p.roomNo}</h3>
-      <label htmlFor="mNick">ชื่อเล่น <em>*</em></label><input id="mNick" value={f.nick} onChange={set('nick')} />
+      <label htmlFor="mNick">ชื่อเล่น <em>*</em></label><input id="mNick" maxLength={40} value={f.nick} onChange={set('nick')} />
       <div className="grid2" style={{ margin: '10px 0' }}>
-        <div><label htmlFor="mPhone">เบอร์โทร <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" value={f.phone} onChange={set('phone')} /></div>
-        <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" value={f.line} onChange={set('line')} /></div>
+        <div><label htmlFor="mPhone">เบอร์โทร <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" maxLength={20} value={f.phone} onChange={set('phone')} /></div>
+        <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
         <div><label htmlFor="mMove">ย้ายเข้าเดือน</label><select id="mMove" value={f.move} onChange={set('move')}>{months.map((m) => <option key={m}>{m}</option>)}</select></div>
         <div><label htmlFor="mBud">งบต่อเดือน</label><select id="mBud" value={f.budget} onChange={set('budget')}>{['ไม่ระบุ', 'ไม่เกิน 2,500', '2,500–3,000', '3,000–3,500', '3,500 ขึ้นไป'].map((b) => <option key={b}>{b}</option>)}</select></div>
       </div>

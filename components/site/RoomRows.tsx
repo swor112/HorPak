@@ -1,0 +1,58 @@
+'use client';
+
+import { MAXLEN } from '@/lib/amenities';
+import { ContactWarn } from './PostFields';
+
+export type RoomIn = {
+  id?: number; locked?: boolean;
+  room_no: string; floor: string; is_air: boolean; month_price: string; term_price: string; deposit: string; ask_price: string;
+};
+export const blankRoom = (): RoomIn => ({ room_no: '', floor: '1', is_air: true, month_price: '', term_price: '', deposit: '', ask_price: '' });
+const num = (s: string) => (s.trim() === '' ? null : Number(s));
+
+/** แปลงแถวห้องในฟอร์มเป็นแถวในตาราง rooms */
+export const roomToRow = (r: RoomIn, rs: boolean) => ({
+  room_no: r.room_no.trim(), floor: Number(r.floor), is_air: r.is_air,
+  month_price: Number(r.month_price), term_price: rs ? null : num(r.term_price), deposit: Number(r.deposit),
+  ask_price: rs ? num(r.ask_price) : null,
+});
+
+/** ตรวจช่องบังคับของห้อง คืนรายการที่ขาด */
+export const roomsMissing = (rooms: RoomIn[], rs: boolean) => {
+  const miss: string[] = [];
+  rooms.forEach((r, i) => {
+    if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`);
+    if (rs && !r.ask_price) miss.push('ราคาขายต่อสัญญา');
+    if (rs && !(Number(r.deposit) > 0)) miss.push('เงินประกันต้องมากกว่า 0');
+  });
+  if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push('เลขห้องห้ามซ้ำ');
+  return miss;
+};
+
+/** แถวกรอกข้อมูลห้อง · ห้องที่มีผู้สนใจอยู่ (locked) แก้ราคาไม่ได้ */
+export default function RoomRows({ rooms, onChange, rs }: { rooms: RoomIn[]; onChange: (r: RoomIn[]) => void; rs: boolean }) {
+  const setRoom = (i: number, k: keyof RoomIn, v: string | boolean) => onChange(rooms.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <>
+      {rooms.map((r, i) => (
+        <div key={r.id ?? `new-${i}`}>
+          <div className="roomrow">
+            <div><label>เลขห้อง <em>*</em></label><input maxLength={MAXLEN.room_no} value={r.room_no} disabled={!!r.id} onChange={(e) => setRoom(i, 'room_no', e.target.value)} placeholder="เช่น 204" /></div>
+            <div><label>ชั้น</label><select value={r.floor} onChange={(e) => setRoom(i, 'floor', e.target.value)}>{Array.from({ length: 10 }, (_, k) => <option key={k + 1}>{k + 1}</option>)}</select></div>
+            <div><label>ประเภท</label><select value={r.is_air ? 'air' : 'fan'} onChange={(e) => setRoom(i, 'is_air', e.target.value === 'air')}><option value="air">แอร์</option><option value="fan">พัดลม</option></select></div>
+            <div><label>ค่าห้อง/เดือน <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.month_price} onChange={(e) => setRoom(i, 'month_price', e.target.value)} /></div>
+            <div><label>{rs ? 'เงินประกันที่ได้ต่อ' : 'ค่าประกัน'} <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.deposit} onChange={(e) => setRoom(i, 'deposit', e.target.value)} /></div>
+            {rs
+              ? <div><label>ราคาขายต่อ <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.ask_price} onChange={(e) => setRoom(i, 'ask_price', e.target.value)} /></div>
+              : <div><label>ค่าห้อง/เทอม</label><input type="number" inputMode="numeric" min={0} max={10000000} disabled={r.locked} value={r.term_price} onChange={(e) => setRoom(i, 'term_price', e.target.value)} placeholder="ถ้ามี" /></div>}
+            {!rs && !r.id && rooms.length > 1 ? <button type="button" className="btn sec" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>ลบ</button> : <span />}
+          </div>
+          {r.locked && <div className="note">🔒 ห้องนี้มีผู้สนใจกำลังติดต่อ แก้ราคาไม่ได้ชั่วคราว</div>}
+          {!r.id && <ContactWarn text={r.room_no} />}
+        </div>
+      ))}
+      {!rs && <button type="button" className="btn sec" style={{ marginTop: 10 }}
+        onClick={() => onChange([...rooms, { ...blankRoom(), floor: rooms[rooms.length - 1]?.floor ?? '1', is_air: rooms[rooms.length - 1]?.is_air ?? true }])}>+ เพิ่มห้อง</button>}
+    </>
+  );
+}
