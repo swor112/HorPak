@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import Disputes from './Disputes';
 import { createClient } from '@/lib/supabase/client';
 import { errText, fmtTime } from '@/lib/db';
 
 type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
 /** ขอความช่วยเหลือ: แชทกับแอดมิน · บัญชีที่ถูกระงับก็ใช้ได้ */
-export default function SupportPage() {
+function SupportInner() {
   const router = useRouter();
+  const payParam = Number(useSearchParams().get('pay')) || null;
   const sb = useMemo(() => createClient(), []);
   const [uid, setUid] = useState<string | null>(null);
   const [banned, setBanned] = useState<{ reason: string | null } | null>(null);
@@ -54,7 +57,9 @@ export default function SupportPage() {
       <h1>ติดต่อทีมงาน</h1>
       <p className="note" style={{ marginBottom: 12 }}>เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.</p>
       {banned && <div className="alert red"><b>บัญชีถูกระงับ</b> ({banned.reason})<br />ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้</div>}
+      <Disputes uid={uid} preselect={payParam} />
       <div className="box">
+        <h2>ข้อความ</h2>
         <div className="chat">
           {msgs.length === 0 && <p className="note">ยังไม่มีข้อความ</p>}
           {msgs.map((m) => (
@@ -76,4 +81,8 @@ export default function SupportPage() {
       </div>
     </div>
   );
+}
+
+export default function SupportPage() {
+  return <Suspense><SupportInner /></Suspense>;
 }

@@ -1,0 +1,162 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { errText } from '@/lib/db';
+
+function useAct() {
+  const router = useRouter();
+  const sb = useMemo(() => createClient(), []);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc(fn, args);
+    setBusy(false);
+    if (error) { setErr(errText(error)); return false; }
+    router.refresh();
+    return true;
+  };
+  return { sb, busy, err, setErr, rpc };
+}
+
+/** คิวรายงาน: ซ่อนประกาศ (ปิดทุกรายงานของประกาศนี้) หรือยกเลิกรายงาน */
+export function ReportResolve({ postId, hidden }: { postId: number; hidden: boolean }) {
+  const { busy, err, rpc } = useAct();
+  const [note, setNote] = useState('');
+  return (
+    <div className="case-act">
+      <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)}
+        placeholder={hidden ? 'บันทึกสั้นๆ (ถ้ามี)' : 'เหตุผลที่ซ่อน (เจ้าของประกาศจะเห็น)'} />
+      <div className="adm-act">
+        {!hidden && <button className="btn" disabled={busy || !note.trim()} onClick={() => rpc('admin_resolve_reports', { p_post_id: postId, p_action: 'hide', p_note: note })}>ซ่อนประกาศ</button>}
+        <button className="btn sec" disabled={busy} onClick={() => rpc('admin_resolve_reports', { p_post_id: postId, p_action: 'dismiss', p_note: note })}>
+          {hidden ? 'ปิดรายงาน (ซ่อนไว้แล้ว)' : 'ไม่มีปัญหา ยกเลิกรายงาน'}
+        </button>
+      </div>
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
+/** ข้อพิพาท: รับเรื่อง / คืนเงิน (บันทึกยอดและเลขอ้างอิงการโอน) / ปิดเรื่องไม่คืนเงิน */
+export function DisputeActions({ id, status, maxRefund }: { id: number; status: string; maxRefund: number }) {
+  const { busy, err, setErr, rpc } = useAct();
+  const [mode, setMode] = useState<'' | 'refund' | 'close'>('');
+  const [note, setNote] = useState('');
+  const [amount, setAmount] = useState(String(maxRefund));
+  const [ref, setRef] = useState('');
+
+  const refund = () => {
+    const n = Number(amount);
+    if (!(n > 0) || n > maxRefund) return setErr(`ยอดคืนต้องอยู่ระหว่าง 1–${maxRefund} บาท`);
+    if (!window.confirm(`ยืนยันว่าโอนคืน ${n} บาทแล้ว? ผู้ใช้จะได้รับข้อความแจ้งทันที`)) return;
+    rpc('admin_update_dispute', { p_id: id, p_status: 'refunded', p_note: note, p_refund_amount: n, p_refund_ref: ref });
+  };
+
+  return (
+    <div className="case-act">
+      <div className="adm-act">
+        {status === 'open' && <button className="btn sec" disabled={busy} onClick={() => rpc('admin_update_dispute', { p_id: id, p_status: 'investigating', p_note: '' })}>รับเรื่อง</button>}
+        {maxRefund > 0 && <button className={`btn ${mode === 'refund' ? '' : 'sec'}`} onClick={() => { setMode('refund'); setErr(''); }}>คืนเงิน</button>}
+        <button className={`btn ${mode === 'close' ? '' : 'sec'}`} onClick={() => { setMode('close'); setErr(''); }}>ปิดเรื่อง ไม่คืนเงิน</button>
+      </div>
+      {mode === 'refund' && (
+        <div className="case-form">
+          <p className="note" style={{ marginTop: 0 }}>โอนคืนผ่านแอปธนาคารก่อน แล้วกรอกยอดกับเลขอ้างอิงการโอนที่นี่</p>
+          <div className="grid2" style={{ marginBottom: 0 }}>
+            <div><label htmlFor={`ra${id}`}>ยอดที่คืน (บาท)</label><input id={`ra${id}`} type="number" min={1} max={maxRefund} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+            <div><label htmlFor={`rr${id}`}>เลขอ้างอิงการโอน</label><input id={`rr${id}`} maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} /></div>
+          </div>
+          <label htmlFor={`rn${id}`} style={{ marginTop: 8 }}>ข้อความถึงผู้ใช้ (ถ้ามี)</label>
+          <input id={`rn${id}`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn" style={{ marginTop: 8 }} disabled={busy || !ref.trim()} onClick={refund}>บันทึกว่าคืนเงินแล้ว</button>
+        </div>
+      )}
+      {mode === 'close' && (
+        <div className="case-form">
+          <label htmlFor={`cn${id}`}>เหตุผล (ผู้ใช้จะเห็น)</label>
+          <input id={`cn${id}`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ตรวจแล้วเจ้าของหอติดต่อกลับแล้วตามเวลา" />
+          <button className="btn" style={{ marginTop: 8 }} disabled={busy || !note.trim()} onClick={() => rpc('admin_update_dispute', { p_id: id, p_status: 'closed', p_note: note })}>ปิดเรื่อง</button>
+        </div>
+      )}
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
+/** PDPA: ส่งออกข้อมูลทั้งหมดของผู้ใช้เป็นไฟล์ / ลบข้อมูลทั้งหมดตามคำขอเจ้าของ */
+export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: string; email: string; isAdmin: boolean; isSelf: boolean }) {
+  const { sb, busy, err, setErr } = useAct();
+  const router = useRouter();
+  const [working, setWorking] = useState(false);
+  const [del, setDel] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  const [done, setDone] = useState('');
+
+  const exportData = async () => {
+    setWorking(true); setErr('');
+    const { data, error } = await sb.rpc('admin_export_user', { p_user: userId });
+    setWorking(false);
+    if (error) return setErr(errText(error));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `horpak-data-${email.replace(/[^a-z0-9]+/gi, '_')}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setDone('ดาวน์โหลดไฟล์แล้ว ส่งให้เจ้าของข้อมูลทางอีเมลที่เขาใช้สมัคร');
+  };
+
+  const deleteAll = async () => {
+    setWorking(true); setErr('');
+    const { data, error } = await sb.functions.invoke('pdpa', { body: { action: 'delete_user', user_id: userId, confirm_email: confirm } });
+    setWorking(false);
+    if (error) {
+      let msg = error.message;
+      try { msg = (await (error as { context?: Response }).context?.json())?.error ?? msg; } catch { /* ใช้ข้อความเดิม */ }
+      return setErr(msg);
+    }
+    setDone(`ลบแล้ว: ไฟล์ ${data.files} ไฟล์, ประกาศ ${data.posts}, คำขอ ${data.requests} · รายการเงิน ${data.payments_kept_anonymous} รายการเก็บไว้ทำบัญชีโดยไม่ระบุตัวตน`);
+    router.refresh();
+  };
+
+  if (done) return <div className="okmsg">{done}</div>;
+  return (
+    <div className="case-act">
+      <div className="adm-act">
+        <button className="btn sec" disabled={busy || working} onClick={exportData}>{working && !del ? 'กำลังเตรียมไฟล์...' : 'ส่งออกข้อมูล (JSON)'}</button>
+        {!isAdmin && !isSelf && <button className="btn sec" onClick={() => setDel(!del)}>ลบข้อมูลทั้งหมด</button>}
+      </div>
+      {del && (
+        <div className="case-form alert red">
+          <b>ลบถาวร กู้คืนไม่ได้</b><br />
+          จะลบบัญชี โปรไฟล์ ประกาศ รูป คำขอ รีวิว ข้อความ และไฟล์ยืนยันตัวตน · รายการเงินเก็บไว้ทำบัญชีแต่ไม่ระบุตัวตน
+          <label htmlFor={`dc${userId}`} style={{ marginTop: 8, color: 'inherit' }}>พิมพ์อีเมล <b>{email}</b> เพื่อยืนยัน</label>
+          <input id={`dc${userId}`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          <button className="btn" style={{ marginTop: 8, background: '#c62828' }} disabled={working || confirm.trim().toLowerCase() !== email.toLowerCase()} onClick={deleteAll}>
+            {working ? 'กำลังลบ...' : 'ลบข้อมูลทั้งหมดของผู้ใช้นี้'}
+          </button>
+        </div>
+      )}
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
+/** ลบไฟล์ยืนยันตัวตนที่เก็บไว้ (รูปคู่บัตร / เอกสารแนบ) · บันทึกในประวัติแอดมิน */
+export function DeleteVerifyFile({ id, path, which }: { id: number; path: string; which: 'selfie' | 'doc' }) {
+  const { sb, busy, err, setErr, rpc } = useAct();
+  const label = which === 'selfie' ? 'รูปคู่บัตร' : 'เอกสารแนบ';
+  const go = async () => {
+    if (!window.confirm(`ลบ${label}นี้ถาวร? กู้คืนไม่ได้`)) return;
+    setErr('');
+    const log = await sb.rpc('admin_open_file', { p_bucket: 'id-verification', p_path: path, p_purpose: `ลบ${label} #${id}` });
+    if (log.error) return setErr(errText(log.error));
+    const rm = await sb.storage.from('id-verification').remove([path]);
+    if (rm.error) return setErr(errText(rm.error));
+    await rpc('admin_clear_verification_file', { p_id: id, p_which: which });
+  };
+  return <span><button type="button" className="btn sec" disabled={busy} onClick={go}>ลบ{label}</button>{err && <span className="err">{err}</span>}</span>;
+}

@@ -101,15 +101,15 @@ function VerifyForm() {
         <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol>
           <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
           <li>ถือกระดาษเขียนรหัส <b className="vcode">{code || 'กำลังโหลด...'}</b> ไว้ในรูปด้วย</li>
-          <li>ปิดช่องศาสนาบนบัตรได้</li></ol></div>
+          <li>ควรปิดช่องศาสนาและหมู่เลือดบนบัตร (ไม่จำเป็นต่อการตรวจ)</li></ol></div>
         <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
         <input id="vselfie" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
         <label htmlFor="vdoc" style={{ marginTop: 10 }}>
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
         <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
-        <p className="note">ทีมงานดูเองภายใน 24 ชม. ตรวจเสร็จแล้วรูปบัตรจะถูกลบ เก็บไว้แค่ผลตรวจ</p>
-        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ให้หอชัวร์ใช้รูปคู่บัตรนี้เพื่อยืนยันตัวตนเท่านั้น</label>
+        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ถ้าผ่าน ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก · ถ้าไม่ผ่าน รูปถูกลบทันที</p>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปคู่บัตรและข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>
       </div>

@@ -1,0 +1,199 @@
+import Link from 'next/link';
+import { baht } from '@/lib/db';
+
+type N = number;
+export type Dash = {
+  days: N;
+  revenue: { period: N; prev: N; all_time: N; owner_cycle: N; resale_fee: N; student_fee: N; count: N };
+  payments: { pending: N; pending_amount: N; rejected: N };
+  refunds: { period: N; count: N };
+  reports_open: N;
+  disputes_open: N;
+  users: { total: N; new: N; new_prev: N; verified: N; banned: N; admins: N; paying_owners: N };
+  verifications: { pending: N; approved: N; rejected: N };
+  posts: { active: N; active_rent: N; active_resale: N; system_hidden: N; admin_hidden: N; new: N; closed: N };
+  rooms: { listed: N; available: N; rented: N; locked: N; avg_rent: N | null };
+  requests: { new: N; new_prev: N; wait: N; stpay: N; open: N; expired_owner: N; expired_student: N; expired_closed: N; cancelled: N; owner_confirmed: N };
+  support: { unread_users: N; messages: N };
+  reviews: { count: N; avg: N | null; hidden: N };
+  top_zones: { zone: string; requests: N }[];
+  daily: { day: string; revenue: N; requests: N; users: N }[];
+};
+
+export const PERIODS = [7, 30, 90] as const;
+
+const pct = (a: N, b: N) => (b > 0 ? Math.round((a / b) * 100) : null);
+
+/** เทียบกับช่วงก่อนหน้าที่ยาวเท่ากัน */
+function Delta({ now, prev }: { now: N; prev: N }) {
+  if (prev === 0) return <span className="kd">{now > 0 ? 'ช่วงก่อนหน้าเป็น 0' : 'เท่าช่วงก่อนหน้า'}</span>;
+  const d = Math.round(((now - prev) / prev) * 100);
+  if (d === 0) return <span className="kd">เท่าช่วงก่อนหน้า</span>;
+  return <span className={`kd ${d > 0 ? 'up' : 'down'}`}>{d > 0 ? 'เพิ่มขึ้น' : 'ลดลง'} {Math.abs(d)}% จากช่วงก่อนหน้า</span>;
+}
+
+const dayLabel = (s: string) => {
+  const [, m, d] = s.split('-').map(Number);
+  return `${d}/${m}`;
+};
+
+/** กราฟแท่งรายวัน (ชุดข้อมูลเดียว) · ชี้หรือแตะแท่งเพื่อดูค่า */
+function DailyBars({ rows, field, unit, money }: { rows: Dash['daily']; field: 'revenue' | 'requests'; unit: string; money?: boolean }) {
+  const max = Math.max(1, ...rows.map((r) => r[field]));
+  const total = rows.reduce((s, r) => s + r[field], 0);
+  const step = Math.ceil(rows.length / 7);
+  const fmt = (v: N) => (money ? `${baht(v)} บาท` : `${v} ${unit}`);
+  return (
+    <div>
+      <div className="bars" role="img" aria-label={`รวม ${fmt(total)} ใน ${rows.length} วัน`}>
+        {rows.map((r) => (
+          <div key={r.day} className="bar-c" tabIndex={0} data-tip={`${dayLabel(r.day)}: ${fmt(r[field])}`}>
+            <div className="bar" style={{ height: `${(r[field] / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="bars-x">
+        {rows.map((r, i) => <span key={r.day}>{i % step === 0 || i === rows.length - 1 ? dayLabel(r.day) : ''}</span>)}
+      </div>
+      <div className="note" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>สูงสุดต่อวัน {fmt(Math.max(...rows.map((r) => r[field])))}</span>
+        <span>รวม {fmt(total)}</span>
+      </div>
+      <details className="tbl-view"><summary>ดูเป็นตาราง</summary>
+        <table className="rooms-t"><thead><tr><th>วันที่</th><th>{money ? 'รายได้ (บาท)' : unit}</th></tr></thead>
+          <tbody>{[...rows].reverse().map((r) => <tr key={r.day}><td>{dayLabel(r.day)}</td><td>{money ? baht(r[field]) : r[field]}</td></tr>)}</tbody></table>
+      </details>
+    </div>
+  );
+}
+
+function Tile({ label, value, sub, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href?: string }) {
+  const body = <><span className="kl">{label}</span><b className="kv">{value}</b>{sub}</>;
+  return href ? <Link href={href} className="kt link">{body}</Link> : <div className="kt">{body}</div>;
+}
+
+/** แถวตัวเลขแบบรายการ (ป้าย ... ค่า) */
+function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
+  return <table className="kv"><tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>;
+}
+
+export default function Overview({ d }: { d: Dash }) {
+  const rq = d.requests;
+  const todo = [
+    { n: d.verifications.pending, label: 'ตัวตนรอตรวจ', href: '/admin?tab=verify' },
+    { n: d.payments.pending, label: `สลิปรอตรวจ${d.payments.pending ? ` (${baht(d.payments.pending_amount)} บาท)` : ''}`, href: '/admin?tab=pay' },
+    { n: d.reports_open, label: 'ประกาศถูกรายงาน', href: '/admin?tab=reports' },
+    { n: d.disputes_open, label: 'ข้อพิพาท / ขอเงินคืน', href: '/admin?tab=disputes' },
+    { n: d.support.unread_users, label: 'ข้อความยังไม่ได้ตอบ', href: '/admin?tab=support' },
+    { n: d.posts.system_hidden, label: 'ประกาศถูกปิดชั่วคราว (หอไม่จ่าย)', href: '/admin?tab=posts' },
+  ];
+  const lost = rq.expired_owner + rq.expired_student + rq.cancelled + rq.expired_closed;
+  const zoneMax = Math.max(1, ...d.top_zones.map((z) => z.requests));
+
+  return (
+    <>
+      <div className="box">
+        <h2>งานที่รอแอดมิน</h2>
+        {todo.every((t) => t.n === 0)
+          ? <p className="note" style={{ marginTop: -6 }}>ไม่มีงานค้าง</p>
+          : <div className="todo">{todo.filter((t) => t.n > 0).map((t) => <Link key={t.href + t.label} href={t.href}><b>{t.n}</b>{t.label}</Link>)}</div>}
+      </div>
+
+      <div className="ktiles">
+        <Tile label={`รายได้ ${d.days} วัน`} value={`${baht(d.revenue.period)} ฿`} sub={<Delta now={d.revenue.period} prev={d.revenue.prev} />} />
+        <Tile label={`คำขอติดต่อใหม่ ${d.days} วัน`} value={rq.new} sub={<Delta now={rq.new} prev={rq.new_prev} />} />
+        <Tile label={`ผู้ใช้ใหม่ ${d.days} วัน`} value={d.users.new} sub={<Delta now={d.users.new} prev={d.users.new_prev} />} />
+        <Tile label="ประกาศที่แสดงอยู่" value={d.posts.active} sub={<span className="kd">หอ {d.posts.active_rent} · ขายต่อ {d.posts.active_resale}</span>} href="/admin?tab=posts" />
+      </div>
+
+      <div className="dash2">
+        <div className="box"><h2>รายได้รายวัน</h2><DailyBars rows={d.daily} field="revenue" unit="บาท" money /></div>
+        <div className="box"><h2>รายได้แยกตามประเภท</h2>
+          <Rows rows={[
+            ['เจ้าของหอ (รอบ 30 วัน)', `${baht(d.revenue.owner_cycle)} บาท`],
+            ['ขายต่อสัญญา', `${baht(d.revenue.resale_fee)} บาท`],
+            ['นักศึกษา', `${baht(d.revenue.student_fee)} บาท`],
+            ['สลิปที่อนุมัติในช่วงนี้', `${d.revenue.count} ใบ`],
+            ['สลิปที่ไม่อนุมัติในช่วงนี้', `${d.payments.rejected} ใบ`],
+            ['คืนเงินในช่วงนี้', d.refunds.period ? `${baht(d.refunds.period)} บาท (${d.refunds.count} รายการ)` : '-'],
+            ['รายได้สุทธิหลังหักคืนเงิน', `${baht(d.revenue.period - d.refunds.period)} บาท`],
+            ['รายได้ทั้งหมดตั้งแต่เปิดเว็บ', `${baht(d.revenue.all_time)} บาท`],
+          ]} />
+        </div>
+      </div>
+
+      <div className="dash2">
+        <div className="box"><h2>คำขอติดต่อรายวัน</h2><DailyBars rows={d.daily} field="requests" unit="คำขอ" /></div>
+        <div className="box"><h2>คำขอไปถึงไหน ({d.days} วัน)</h2>
+          {rq.new === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีคำขอในช่วงนี้</p> : <>
+            <div className="funnel">
+              {[
+                ['ส่งคำขอ', rq.new],
+                ['เจ้าของยืนยันว่าว่าง', rq.owner_confirmed],
+                ['ติดต่อกันได้สำเร็จ', rq.open],
+              ].map(([k, v]) => (
+                <div key={k as string}>
+                  <div className="fl"><span>{k}</span><b>{v} <small>({pct(v as N, rq.new)}%)</small></b></div>
+                  <div className="ft"><div style={{ width: `${pct(v as N, rq.new)}%` }} /></div>
+                </div>
+              ))}
+            </div>
+            <p className="note">ไม่สำเร็จ {lost} คำขอ</p>
+          </>}
+          <Rows rows={[
+            ['เจ้าของไม่ตอบทันเวลา', rq.expired_owner],
+            ['นักศึกษาไม่จ่ายทันเวลา', rq.expired_student],
+            ['นักศึกษายกเลิกเอง', rq.cancelled],
+            ['ประกาศปิดระหว่างรอ', rq.expired_closed],
+            ['ตอนนี้กำลังรอเจ้าของ', rq.wait],
+            ['ตอนนี้กำลังรอนักศึกษาจ่าย', rq.stpay],
+          ]} />
+        </div>
+      </div>
+
+      <div className="dash3">
+        <div className="box"><h2>ห้องพัก</h2>
+          <Rows rows={[
+            ['ห้องในประกาศที่แสดงอยู่', d.rooms.listed],
+            ['ยังว่าง', d.rooms.available],
+            ['มีคนกำลังติดต่อ', d.rooms.locked],
+            ['ให้เช่าแล้ว (ทั้งหมด)', d.rooms.rented],
+            ['ค่าห้องเฉลี่ย (หอให้เช่า)', d.rooms.avg_rent ? `${baht(d.rooms.avg_rent)} บาท` : '-'],
+            [`ประกาศใหม่ ${d.days} วัน`, d.posts.new],
+            ['ประกาศที่แอดมินซ่อน', d.posts.admin_hidden],
+          ]} />
+        </div>
+        <div className="box"><h2>ผู้ใช้</h2>
+          <Rows rows={[
+            ['ผู้ใช้ทั้งหมด', d.users.total],
+            ['ผู้ลงประกาศที่ยืนยันตัวตนแล้ว', d.users.verified],
+            ['เจ้าของหอที่รอบบิลยังไม่หมด', d.users.paying_owners],
+            [`ยืนยันตัวตนผ่าน ${d.days} วัน`, d.verifications.approved],
+            [`ยืนยันตัวตนไม่ผ่าน ${d.days} วัน`, d.verifications.rejected],
+            ['บัญชีที่ถูกระงับ', d.users.banned],
+            ['แอดมิน', d.users.admins],
+          ]} />
+        </div>
+        <div className="box"><h2>โซนที่มีคนขอมากสุด</h2>
+          {d.top_zones.length === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีคำขอในช่วงนี้</p> : (
+            <div className="funnel">
+              {d.top_zones.map((z) => (
+                <div key={z.zone}>
+                  <div className="fl"><span>{z.zone}</span><b>{z.requests}</b></div>
+                  <div className="ft"><div style={{ width: `${(z.requests / zoneMax) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          )}
+          <h3 style={{ marginTop: 16 }}>รีวิว</h3>
+          <Rows rows={[
+            ['คะแนนเฉลี่ย', d.reviews.avg ? `${d.reviews.avg} / 5` : '-'],
+            ['รีวิวที่แสดงอยู่', d.reviews.count],
+            ['รีวิวที่ซ่อน', d.reviews.hidden],
+            [`ข้อความถึงทีมงาน ${d.days} วัน`, d.support.messages],
+          ]} />
+        </div>
+      </div>
+    </>
+  );
+}

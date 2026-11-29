@@ -45,6 +45,7 @@ export default async function MinePage() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {r.status === 'stpay' && <PayBox kind="student_fee" target={r.id} uid={user.id} amount={r.student_fee ?? studentFee(s, post, r.rooms)} label="ชำระค่าบริการ" pending={pendingReq.has(r.id)} />}
                 <Link className={r.discount_code ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.discount_code ? 'ดูเบอร์และ LINE' : 'ดูห้อง'}</Link>
+                {r.discount_code && <Link className="btn sec" href="/support">มีปัญหา / ขอเงินคืน</Link>}
               </div>
             </div>
           );

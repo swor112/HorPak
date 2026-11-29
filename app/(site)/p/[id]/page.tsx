@@ -4,6 +4,7 @@ import { getMe } from '@/lib/supabase/server';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, photoUrl, roomPrice, studentFee, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RequestBox from './RequestBox';
+import ReportPost from './ReportPost';
 import { AMENITIES, GENDERS } from '@/lib/amenities';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             <span className="vb">ยืนยันตัวตนผู้ลงประกาศแล้ว</span>
             {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
           </div>
+          {!isOwner && !isAdmin && <ReportPost postId={p.id} loggedIn={!!user} />}
         </div>
 
         {(p.description || p.amenities?.length > 0) && (
