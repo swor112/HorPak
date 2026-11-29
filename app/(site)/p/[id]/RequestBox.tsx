@@ -48,6 +48,17 @@ export default function RequestBox(p: Props) {
     return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); return `${MONTHS[d.getMonth()]} ${(d.getFullYear() + 543) % 100}`; });
   }, []);
 
+  // เปิดฟอร์มขอติดต่อ: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
+  useEffect(() => {
+    if (!open || !p.loggedIn) return;
+    (async () => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return;
+      const { data } = await sb.from('profiles').select('nickname,phone,line_id').eq('id', user.id).single();
+      if (data) setF((v) => ({ ...v, nick: v.nick || (data.nickname ?? '').slice(0, 40), phone: v.phone || (data.phone ?? ''), line: v.line || (data.line_id ?? '') }));
+    })();
+  }, [open, p.loggedIn, sb]);
+
   useEffect(() => {
     if (!p.myReq?.discount_code) return;
     sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setContact((data as typeof contact[] | null)?.[0] ?? null));

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 
-type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null };
+type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null };
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -31,8 +31,10 @@ function VerifyForm() {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return router.replace(`/login?next=/verify?kind=${kind}`);
-      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name').eq('id', user.id).single();
+      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single();
       setMe(data as Profile);
+      // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
+      if (data) { setName(data.nickname ?? ''); setPhone(data.phone ?? ''); setLine(data.line_id ?? ''); }
       if (data && (data.verify_status === 'none' || data.verify_status === 'rejected')) {
         const { data: c } = await sb.rpc('get_verify_code');
         setCode((c as string) ?? '');

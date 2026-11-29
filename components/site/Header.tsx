@@ -15,7 +15,7 @@ export default async function Header() {
         <Link href="/" className="logo"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></Link>
         <nav className="menu">
           {user && <Link href="/mine">คำขอของฉัน</Link>}
-          {user && <Link href="/seller">ประกาศของฉัน</Link>}
+          {user && profile?.account_type !== 'seeker' && <Link href="/seller">ประกาศของฉัน</Link>}
           {!banned && <Link href="/post/new" className="cta">ลงประกาศ</Link>}
           {user ? (
             <details className="acct">
