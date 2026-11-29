@@ -2,7 +2,7 @@
 
 export type Settings = {
   seller_fee: number; bill_days: number; student_rate: number; resale_rate: number;
-  owner_window_h: number; pay_window_h: number; open_hour: number; close_hour: number; max_active_requests: number;
+  owner_window_h: number; pay_window_h: number; open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
 };
 
 export type Room = {

@@ -137,6 +137,7 @@ const FIELDS: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'open_hour', label: 'เริ่มนับเวลา', unit: 'นาฬิกา', min: 0, max: 23, step: 1 },
   { key: 'close_hour', label: 'หยุดนับเวลา', unit: 'นาฬิกา', min: 1, max: 24, step: 1 },
   { key: 'max_active_requests', label: 'นักศึกษาขอพร้อมกันได้', unit: 'ห้อง', min: 1, max: 10, step: 1 },
+  { key: 'rerequest_cooldown_h', label: 'ขอห้องเดิมซ้ำได้อีกหลัง', unit: 'ชั่วโมง (0 = ไม่จำกัด)', min: 0, max: 168, step: 0.5 },
 ];
 const show = (f: (typeof FIELDS)[number], v: number) => (f.pct ? +(v * 100).toFixed(2) : +v);
 
