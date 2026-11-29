@@ -11,7 +11,25 @@ type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string;
   roomAvailable: boolean; locked: boolean; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ownerWindowH: number; others: { id: number; label: string; price: number }[];
+  againAt: string | null;
 };
+
+const left = (ms: number) => {
+  const m = Math.max(1, Math.ceil(ms / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)} ชม.${m % 60 ? ` ${m % 60} นาที` : ''}` : `${m} นาที`;
+};
+
+/** นับถอยหลังเวลาที่ขอห้องเดิมซ้ำได้ (อัปเดตทุก 30 วินาที) */
+function useCountdown(until: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!until) return;
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, [until]);
+  const ms = until ? +new Date(until) - now : 0;
+  return ms > 0 ? ms : 0;
+}
 
 /** กล่องขอติดต่อ (นักศึกษา): ขอ → ล็อกห้อง → รอผู้ลงประกาศจ่าย → นักศึกษาจ่าย → เห็นข้อมูลติดต่อ */
 export default function RequestBox(p: Props) {
@@ -23,6 +41,7 @@ export default function RequestBox(p: Props) {
   const [f, setF] = useState({ nick: '', phone: '', line: '', move: '', budget: 'ไม่ระบุ', ok: false });
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
+  const waitMs = useCountdown(p.againAt);
 
   const months = useMemo(() => {
     const now = new Date();
@@ -113,8 +132,14 @@ export default function RequestBox(p: Props) {
   if (!open) return (
     <>
       {expiredNote}
+      {waitMs > 0 ? <>
+        <button className="btn" style={{ width: '100%' }} disabled>ขอห้องนี้ซ้ำได้อีกใน {left(waitMs)}</button>
+        <p className="note">คุณเพิ่งขอห้องนี้ไป เพื่อให้คนอื่นมีโอกาสขอด้วย ห้องเดิมขอซ้ำได้เมื่อครบเวลา ระหว่างนี้ขอห้องอื่นได้ตามปกติ</p>
+        {othersList}
+      </> : <>
       <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => setOpen(true)}>{full ? `ขอค้างไว้ครบ ${p.maxReq} ห้องแล้ว` : `ขอติดต่อห้อง ${p.roomNo}`}</button>
       <p className="note">กดขอฟรี ค่าบริการ {baht(p.fee)} บาท จ่ายหลังเจ้าของยืนยันว่าห้องว่าง เจ้าของมีเวลาตอบ {p.ownerWindowH} ชม. (นับเฉพาะ 08:00–20:00)</p>
+      </>}
     </>
   );
 

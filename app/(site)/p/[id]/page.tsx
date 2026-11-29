@@ -42,6 +42,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     ?? rooms.find((r) => r.id === myActive?.room_id)
     ?? available.find((r) => !lockedSet.has(r.id)) ?? available[0] ?? rooms[0];
   const myReq = mine.find((r) => r.room_id === picked?.id);
+  // ขอห้องเดิมซ้ำต้องเว้นระยะ (ฐานข้อมูลบังคับซ้ำ) · ส่งเวลาที่ขอได้อีกไปให้ปุ่มนับถอยหลัง
+  const lastAsk = mine.filter((r) => r.room_id === picked?.id).reduce((m, r) => Math.max(m, +new Date(r.created_at)), 0);
+  const againAtMs = lastAsk ? lastAsk + (Number(s.rerequest_cooldown_h) || 0) * 3600e3 : 0;
+  const againAt = againAtMs > Date.now() ? new Date(againAtMs).toISOString() : null;
   const others = available.filter((r) => r.id !== picked?.id && !lockedSet.has(r.id));
   const stars = p.reviews?.length ? (p.reviews.reduce((a, r) => a + r.stars, 0) / p.reviews.length).toFixed(1) : null;
   const mapUrl = p.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
@@ -114,7 +118,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
-            myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests}
+            myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? studentFee(s, p, picked)} ownerWindowH={p.kind === 'rent' ? s.owner_window_h : s.pay_window_h}
             others={others.map((r) => ({ id: r.id, label: `ห้อง ${r.room_no} · ${r.is_air ? 'แอร์' : 'พัดลม'}`, price: roomPrice(p, r) }))}
           />
