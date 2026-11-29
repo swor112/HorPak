@@ -63,7 +63,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     })();
   }, [sb, router, postId]);
 
-  if (notFound) return <div className="wrap form"><div className="alert red">ไม่พบประกาศนี้ หรือคุณไม่ใช่เจ้าของประกาศ</div><Link href="/seller">กลับหน้าจัดการประกาศ</Link></div>;
+  if (notFound) return <div className="wrap form"><div className="alert red">ไม่พบประกาศนี้ หรือคุณไม่ใช่เจ้าของประกาศ</div><Link href="/seller">กลับไปประกาศของฉัน</Link></div>;
   if (!post || !f || !uid) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
   const rs = post.kind === 'resale';
 
@@ -81,7 +81,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     setErr('');
     const miss = [...postFieldsMissing(f), ...roomsMissing(rooms, rs)];
     if (photos.length + newPhotos.length === 0) miss.push('รูปห้องอย่างน้อย 1 รูป');
-    if (miss.length) return setErr('กรุณากรอกให้ครบ: ' + miss.join(', '));
+    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
     setBusy(true);
     try {
       const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', postId);
@@ -133,9 +133,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const room = MAX_PHOTOS - photos.length;
   return (
     <div className="wrap form">
-      <div className="crumb"><Link href="/seller">จัดการประกาศ</Link> › แก้ไขประกาศ</div>
-      <h1>แก้ไขประกาศ · {post.dorm_name}</h1>
-      {isAdmin && <div className="alert lock-a">คุณกำลังแก้ไขประกาศของผู้อื่นในฐานะแอดมิน · การแก้ไขมีผลทันที</div>}
+      <div className="crumb"><Link href="/seller">ประกาศของฉัน</Link> › แก้ไข</div>
+      <h1>{post.dorm_name}</h1>
+      {isAdmin && <div className="alert lock-a">กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที</div>}
       <form onSubmit={save} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} />
         <div className="sec"><h3><span>3</span>ห้อง</h3><div className="in">
@@ -161,7 +161,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         {err && <div className="alert red">{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
           <Link className="btn sec" href="/seller" style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>ยกเลิก</Link>
-          <button className="btn" disabled={busy} style={{ flex: 2 }}>{busy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}</button>
+          <button className="btn" disabled={busy} style={{ flex: 2 }}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
         </div>
       </form>
     </div>

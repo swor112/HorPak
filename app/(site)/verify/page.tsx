@@ -43,11 +43,11 @@ function VerifyForm() {
   if (!me) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
 
   if (me.verify_status === 'approved') return (
-    <div className="wrap form"><div className="alert ok">ยืนยันตัวตนแล้ว · {me.verified_name}</div>
+    <div className="wrap form"><div className="alert ok">ยืนยันตัวตนแล้ว ({me.verified_name})</div>
       <Link className="btn" href={`/post/new?kind=${kind}`}>ไปลงประกาศ</Link></div>
   );
   if (me.verify_status === 'pending') return (
-    <div className="wrap form"><div className="alert lock-a"><b>รอทีมงานตรวจสอบตัวตน</b><br />ทีมงานตรวจภายใน 24 ชม. ผ่านแล้วจึงลงประกาศได้</div></div>
+    <div className="wrap form"><div className="alert lock-a"><b>ได้รับข้อมูลแล้ว</b><br />ทีมงานตรวจให้ภายใน 24 ชม. ผ่านแล้วลงประกาศได้เลย</div></div>
   );
 
   const submit = async () => {
@@ -60,7 +60,7 @@ function VerifyForm() {
     if (kind === 'resale' && !doc) miss.push('สัญญาเช่า');
     if (!ok) miss.push('ความยินยอม');
     if (!code) miss.push('รหัสยืนยัน (ลองโหลดหน้าใหม่)');
-    if (miss.length) return setErr('กรุณากรอกให้ครบ: ' + miss.join(', '));
+    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
     setBusy(true);
     try {
       const t = Date.now();
@@ -88,10 +88,9 @@ function VerifyForm() {
 
   return (
     <div className="wrap form">
-      <div className="crumb">หน้าแรก › ยืนยันตัวตน</div>
-      <h1>ยืนยันตัวตนผู้ลงประกาศ</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ประเภท: {kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'} · ยืนยันครั้งเดียวต่อบัญชี</p>
-      {me.verify_status === 'rejected' && <div className="alert red"><b>ไม่ผ่านการตรวจสอบตัวตน</b><br />เหตุผล: {me.verify_reason}<br />แก้ไขตามเหตุผลแล้วส่งใหม่ด้านล่าง</div>}
+      <h1>ยืนยันตัวตน</h1>
+      <p className="note" style={{ marginBottom: 16 }}>ทำครั้งเดียวต่อบัญชี คนหาห้องจะได้มั่นใจว่าไม่ใช่ประกาศปลอม</p>
+      {me.verify_status === 'rejected' && <div className="alert red"><b>รอบที่แล้วไม่ผ่าน</b> เพราะ {me.verify_reason}<br />แก้ตามนี้แล้วส่งใหม่ด้านล่างได้เลย</div>}
       <div className="box">
         <label htmlFor="vname">ชื่อ-นามสกุล ตามบัตรประชาชน <em>*</em></label>
         <input id="vname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน" />
@@ -109,10 +108,10 @@ function VerifyForm() {
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
         <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
-        <p className="note">ทีมงานตรวจด้วยตนเองภายใน 24 ชม. · รูปบัตรถูกลบหลังตรวจเสร็จ เก็บไว้เฉพาะผลการตรวจ</p>
-        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
+        <p className="note">ทีมงานดูเองภายใน 24 ชม. ตรวจเสร็จแล้วรูปบัตรจะถูกลบ เก็บไว้แค่ผลตรวจ</p>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ให้หอชัวร์ใช้รูปคู่บัตรนี้เพื่อยืนยันตัวตนเท่านั้น</label>
         {err && <div className="err">{err}</div>}
-        <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งข้อมูลให้ทีมงานตรวจ'}</button>
+        <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>
       </div>
     </div>
   );

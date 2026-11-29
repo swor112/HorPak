@@ -1,16 +1,16 @@
 /** สิ่งอำนวยความสะดวก (ต้องตรงกับรายการที่ฐานข้อมูลอนุญาตใน posts_amenities_ok) */
 export const AMENITIES = [
-  { key: 'wifi', label: 'Wi-Fi', icon: '📶' },
-  { key: 'car_park', label: 'ที่จอดรถยนต์', icon: '🅿️' },
-  { key: 'moto_park', label: 'ที่จอดมอเตอร์ไซค์', icon: '🛵' },
-  { key: 'laundry', label: 'เครื่องซักผ้าหยอดเหรียญ', icon: '🧺' },
-  { key: 'cctv', label: 'กล้องวงจรปิด', icon: '📹' },
-  { key: 'keycard', label: 'คีย์การ์ด', icon: '🔑' },
-  { key: 'water_heater', label: 'เครื่องทำน้ำอุ่น', icon: '🚿' },
-  { key: 'furniture', label: 'เฟอร์นิเจอร์ครบ', icon: '🛏️' },
-  { key: 'fridge', label: 'ตู้เย็น', icon: '❄️' },
-  { key: 'pets', label: 'เลี้ยงสัตว์ได้', icon: '🐶' },
-  { key: 'no_curfew', label: 'ไม่มีเวลาปิดหอ', icon: '🚪' },
+  { key: 'wifi', label: 'Wi-Fi' },
+  { key: 'car_park', label: 'ที่จอดรถยนต์' },
+  { key: 'moto_park', label: 'ที่จอดมอเตอร์ไซค์' },
+  { key: 'laundry', label: 'เครื่องซักผ้าหยอดเหรียญ' },
+  { key: 'cctv', label: 'กล้องวงจรปิด' },
+  { key: 'keycard', label: 'คีย์การ์ด' },
+  { key: 'water_heater', label: 'เครื่องทำน้ำอุ่น' },
+  { key: 'furniture', label: 'เฟอร์นิเจอร์ครบ' },
+  { key: 'fridge', label: 'ตู้เย็น' },
+  { key: 'pets', label: 'เลี้ยงสัตว์ได้' },
+  { key: 'no_curfew', label: 'ไม่มีเวลาปิดหอ' },
 ] as const;
 export type AmenityKey = (typeof AMENITIES)[number]['key'];
 

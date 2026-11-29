@@ -47,7 +47,7 @@ export default function RoomRows({ rooms, onChange, rs }: { rooms: RoomIn[]; onC
               : <div><label>ค่าห้อง/เทอม</label><input type="number" inputMode="numeric" min={0} max={10000000} disabled={r.locked} value={r.term_price} onChange={(e) => setRoom(i, 'term_price', e.target.value)} placeholder="ถ้ามี" /></div>}
             {!rs && !r.id && rooms.length > 1 ? <button type="button" className="btn sec" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>ลบ</button> : <span />}
           </div>
-          {r.locked && <div className="note">🔒 ห้องนี้มีผู้สนใจกำลังติดต่อ แก้ราคาไม่ได้ชั่วคราว</div>}
+          {r.locked && <div className="note">ห้องนี้มีคนกำลังติดต่ออยู่ เลยแก้ราคาไม่ได้ชั่วคราว</div>}
           {!r.id && <ContactWarn text={r.room_no} />}
         </div>
       ))}

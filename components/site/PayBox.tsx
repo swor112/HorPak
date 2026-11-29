@@ -24,11 +24,11 @@ export default function PayBox({ kind, target, amount, label, uid, pending }: Pr
   const [err, setErr] = useState('');
   const [sent, setSent] = useState(false);
 
-  if (pending || sent) return <div className="alert lock-a">ส่งสลิปแล้ว · รอทีมงานตรวจสอบ (ยอดเงิน บัญชีผู้รับ และสลิปซ้ำ)</div>;
-  if (!open) return <button className="btn" onClick={() => setOpen(true)}>{label} · {baht(amount)} บาท</button>;
+  if (pending || sent) return <div className="alert lock-a">ส่งสลิปแล้ว รอทีมงานตรวจ</div>;
+  if (!open) return <button className="btn" onClick={() => setOpen(true)}>{label} ({baht(amount)} บาท)</button>;
 
   const send = async () => {
-    if (!slip) return setErr('กรุณาแนบสลิป');
+    if (!slip) return setErr('ยังไม่ได้แนบสลิป');
     setErr(''); setBusy(true);
     try {
       const path = `${uid}/${kind}-${Date.now()}.${(slip.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
@@ -51,9 +51,9 @@ export default function PayBox({ kind, target, amount, label, uid, pending }: Pr
       <div className="amt">{baht(amount)} บาท</div>
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>
-        {PROMPTPAY ? <>พร้อมเพย์ <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (หอชัวร์) · สแกน QR ยอดจะขึ้นอัตโนมัติ</> : 'เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)'}<br />เลขอ้างอิง {ref}
+        {PROMPTPAY ? <>สแกน QR หรือโอนพร้อมเพย์ <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (หอชัวร์)</> : 'เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)'}<br />เลขอ้างอิง {ref}
       </p>
-      <label htmlFor={`slip-${kind}-${target}`}>แนบสลิปการโอนเงิน</label>
+      <label htmlFor={`slip-${kind}-${target}`}>โอนแล้วแนบสลิปตรงนี้</label>
       <input id={`slip-${kind}-${target}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSlip(e.target.files?.[0] ?? null)} />
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

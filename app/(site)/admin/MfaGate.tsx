@@ -64,7 +64,7 @@ export default function MfaGate() {
 
   return (
     <div className="box" style={{ maxWidth: 560 }}>
-      <h2>🔐 ยืนยัน 2 ชั้นก่อนใช้สิทธิ์แอดมิน</h2>
+      <h2>ยืนยัน 2 ชั้นก่อนใช้สิทธิ์แอดมิน</h2>
       {factorId && !enroll ? (
         <>
           <p className="note">เปิดแอป Google Authenticator (หรือแอปยืนยันตัวตนที่ตั้งไว้) แล้วใส่รหัส 6 หลักของ &quot;หอชัวร์&quot;</p>
