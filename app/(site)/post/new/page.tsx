@@ -32,7 +32,8 @@ function PostForm() {
   useEffect(() => {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace('/login?next=/post/new');
+      // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
+      if (!user) { const k = sp.get('kind'); return router.replace(`/login?mode=up${k === 'resale' ? '&type=resale' : k === 'rent' ? '&type=owner' : ''}&next=/post/new`); }
       setUid(user.id);
       const [{ data: p }, { data: st }] = await Promise.all([
         sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
@@ -42,7 +43,7 @@ function PostForm() {
       setBanned(!!p?.banned_at);
       setS(st as Settings);
     })();
-  }, [sb, router]);
+  }, [sb, router, sp]);
 
   if (!uid || !vst || !s) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
 
