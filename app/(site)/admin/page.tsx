@@ -7,6 +7,7 @@ import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
 import ThemeForm from './ThemeForm';
+import Overview, { PERIODS, type Dash } from './Overview';
 import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
 export const dynamic = 'force-dynamic';
@@ -19,11 +20,11 @@ const ACTION_TH: Record<string, string> = {
   role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
 };
 const TABS = [
-  ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
+  ['overview', 'ภาพรวม'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
   ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['log', 'ประวัติ'],
 ] as const;
 
-type SP = { tab?: string; q?: string; u?: string; f?: string };
+type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string };
 
 /** หน้าแอดมิน: ใช้ได้เฉพาะ role = admin และต้องยืนยัน 2 ชั้นแล้ว (ฐานข้อมูลบังคับซ้ำทุกคำสั่ง) */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -35,7 +36,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div className="wrap form"><div className="crumb">หน้าแรก › แอดมิน</div><h1>หน้าแอดมิน</h1><MfaGate /></div>
   );
 
-  const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'verify';
+  const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'overview';
   const sign = async (bucket: string, path: string | null) =>
     path ? (await sb.storage.from(bucket).createSignedUrl(path, 600)).data?.signedUrl ?? null : null;
 
@@ -49,6 +50,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread };
 
   let body: React.ReactNode = null;
+
+  if (tab === 'overview') {
+    const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
+    const { data, error } = await sb.rpc('admin_dashboard', { p_days: days });
+    body = (
+      <>
+        <div className="periods">
+          <span className="note" style={{ margin: 0 }}>ดูย้อนหลัง</span>
+          {PERIODS.map((p) => <Link key={p} href={`/admin?tab=overview&days=${p}`} className={p === days ? 'on' : undefined}>{p} วัน</Link>)}
+        </div>
+        {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {error.message}</div> : <Overview d={data as Dash} />}
+      </>
+    );
+  }
 
   if (tab === 'verify') {
     const { data: vs } = await sb.from('verifications').select('*').eq('status', 'pending').order('submitted_at');
