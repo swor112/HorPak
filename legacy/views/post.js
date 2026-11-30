@@ -1,6 +1,6 @@
 /* หน้าลงประกาศ: เลือกประเภท, ยืนยันตัวตน, กรอกประกาศ */
-import { SELLER_FEE, RES_RATE, DAY, AREAS } from '@/lib/config';
-import { resFee } from '@/lib/fees';
+import { DAY, AREAS } from '@/lib/config';
+import { SELLER_FEE, RES_RATE, resFee } from '../demo-fees.js';
 import { SELF, SELF_R } from '@/lib/mock-data';
 import { $, esc, baht, IC, fmtTime, payModal, toast } from '../dom.js';
 import { OWN, L, owner, ownerPay, P, S } from '../store.js';

@@ -1,8 +1,11 @@
 /* รูปแบบข้อมูลจากฐานข้อมูล (เฉพาะที่หน้าเว็บใช้) + ตัวช่วยแสดงผล */
 
 export type Settings = {
-  seller_fee: number; bill_days: number; student_rate: number; resale_rate: number;
-  owner_window_h: number; pay_window_h: number; open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
+  /** ค่าจองห้อง (สัดส่วน เช่น 0.03 = 3%) */
+  booking_rate: number;
+  /** เวลาที่ผู้จองมีให้ชำระค่าจอง (นาที) */
+  booking_pay_min: number;
+  open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
 };
 
 export type Room = {
@@ -21,6 +24,12 @@ export type Post = {
   rooms: Room[]; post_photos: { path: string; sort: number }[]; reviews?: { stars: number }[];
 };
 
+/**
+ * คำขอ = การจองห้อง
+ * stpay = จองแล้ว รอชำระค่าจอง (ห้องล็อก) · open = ชำระค่าจองแล้ว รอเจ้าของหอ/ทีมงานติดต่อกลับ
+ * wait = สถานะแบบเก่า (รอเจ้าของหอจ่าย) ไม่มีการสร้างใหม่แล้ว
+ * student_fee = ค่าจองที่ล็อกไว้ตอนกดจอง
+ */
 export type RequestRow = {
   id: number; room_id: number; student_id: string; nickname: string; move_month: string | null; budget: string | null;
   status: 'wait' | 'stpay' | 'open' | 'expired' | 'cancelled';
@@ -42,8 +51,9 @@ export const photoUrl = (path: string) =>
 
 /** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
 export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
-export const studentFee = (s: Settings, p: Pick<Post, 'kind'>, r: Room) => Math.round(roomPrice(p, r) * s.student_rate);
-export const resaleFee = (s: Settings, r: Room) => Math.round(r.deposit * s.resale_rate);
+/** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของค่าห้อง/เดือน หรือมูลค่าสัญญา */
+export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Room) => Math.max(Math.round(roomPrice(p, r) * s.booking_rate), 1);
+export const pct = (rate: number) => +(rate * 100).toFixed(2);
 
 /** แปลง error จากฐานข้อมูลเป็นข้อความที่อ่านได้ */
 export const errText = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String((e as { message: string }).message) : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');

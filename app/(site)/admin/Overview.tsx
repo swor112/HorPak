@@ -4,16 +4,16 @@ import { baht } from '@/lib/db';
 type N = number;
 export type Dash = {
   days: N;
-  revenue: { period: N; prev: N; all_time: N; owner_cycle: N; resale_fee: N; student_fee: N; count: N };
+  revenue: { period: N; prev: N; all_time: N; booking_fee: N; legacy: N; auto: N; count: N };
   payments: { pending: N; pending_amount: N; rejected: N };
   refunds: { period: N; count: N };
   reports_open: N;
   disputes_open: N;
-  users: { total: N; new: N; new_prev: N; verified: N; banned: N; admins: N; paying_owners: N };
+  users: { total: N; new: N; new_prev: N; verified: N; banned: N; admins: N };
   verifications: { pending: N; approved: N; rejected: N };
   posts: { active: N; active_rent: N; active_resale: N; system_hidden: N; admin_hidden: N; new: N; closed: N };
   rooms: { listed: N; available: N; rented: N; locked: N; avg_rent: N | null };
-  requests: { new: N; new_prev: N; wait: N; stpay: N; open: N; expired_owner: N; expired_student: N; expired_closed: N; cancelled: N; owner_confirmed: N };
+  requests: { new: N; new_prev: N; stpay: N; paid: N; open: N; expired_student: N; expired_closed: N; cancelled: N };
   support: { unread_users: N; messages: N };
   reviews: { count: N; avg: N | null; hidden: N };
   top_zones: { zone: string; requests: N }[];
@@ -85,9 +85,8 @@ export default function Overview({ d }: { d: Dash }) {
     { n: d.reports_open, label: 'ประกาศถูกรายงาน', href: '/admin?tab=reports' },
     { n: d.disputes_open, label: 'ข้อพิพาท / ขอเงินคืน', href: '/admin?tab=disputes' },
     { n: d.support.unread_users, label: 'ข้อความยังไม่ได้ตอบ', href: '/admin?tab=support' },
-    { n: d.posts.system_hidden, label: 'ประกาศถูกปิดชั่วคราว (หอไม่จ่าย)', href: '/admin?tab=posts' },
   ];
-  const lost = rq.expired_owner + rq.expired_student + rq.cancelled + rq.expired_closed;
+  const lost = rq.expired_student + rq.cancelled + rq.expired_closed;
   const zoneMax = Math.max(1, ...d.top_zones.map((z) => z.requests));
 
   return (
@@ -101,7 +100,7 @@ export default function Overview({ d }: { d: Dash }) {
 
       <div className="ktiles">
         <Tile label={`รายได้ ${d.days} วัน`} value={`${baht(d.revenue.period)} ฿`} sub={<Delta now={d.revenue.period} prev={d.revenue.prev} />} />
-        <Tile label={`คำขอติดต่อใหม่ ${d.days} วัน`} value={rq.new} sub={<Delta now={rq.new} prev={rq.new_prev} />} />
+        <Tile label={`การจองใหม่ ${d.days} วัน`} value={rq.new} sub={<Delta now={rq.new} prev={rq.new_prev} />} href="/admin?tab=bookings" />
         <Tile label={`ผู้ใช้ใหม่ ${d.days} วัน`} value={d.users.new} sub={<Delta now={d.users.new} prev={d.users.new_prev} />} />
         <Tile label="ประกาศที่แสดงอยู่" value={d.posts.active} sub={<span className="kd">หอ {d.posts.active_rent} · ขายต่อ {d.posts.active_resale}</span>} href="/admin?tab=posts" />
       </div>
@@ -110,10 +109,9 @@ export default function Overview({ d }: { d: Dash }) {
         <div className="box"><h2>รายได้รายวัน</h2><DailyBars rows={d.daily} field="revenue" unit="บาท" money /></div>
         <div className="box"><h2>รายได้แยกตามประเภท</h2>
           <Rows rows={[
-            ['เจ้าของหอ (รอบ 30 วัน)', `${baht(d.revenue.owner_cycle)} บาท`],
-            ['ขายต่อสัญญา', `${baht(d.revenue.resale_fee)} บาท`],
-            ['นักศึกษา', `${baht(d.revenue.student_fee)} บาท`],
-            ['สลิปที่อนุมัติในช่วงนี้', `${d.revenue.count} ใบ`],
+            ['ค่าจองห้อง 3%', `${baht(d.revenue.booking_fee)} บาท`],
+            ...(d.revenue.legacy ? [['ค่าบริการแบบเก่า (ยกเลิกแล้ว)', `${baht(d.revenue.legacy)} บาท`] as [string, string]] : []),
+            ['สลิปที่อนุมัติในช่วงนี้', `${d.revenue.count} ใบ (ระบบตรวจอัตโนมัติ ${d.revenue.auto} ใบ)`],
             ['สลิปที่ไม่อนุมัติในช่วงนี้', `${d.payments.rejected} ใบ`],
             ['คืนเงินในช่วงนี้', d.refunds.period ? `${baht(d.refunds.period)} บาท (${d.refunds.count} รายการ)` : '-'],
             ['รายได้สุทธิหลังหักคืนเงิน', `${baht(d.revenue.period - d.refunds.period)} บาท`],
@@ -123,14 +121,14 @@ export default function Overview({ d }: { d: Dash }) {
       </div>
 
       <div className="dash2">
-        <div className="box"><h2>คำขอติดต่อรายวัน</h2><DailyBars rows={d.daily} field="requests" unit="คำขอ" /></div>
-        <div className="box"><h2>คำขอไปถึงไหน ({d.days} วัน)</h2>
-          {rq.new === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีคำขอในช่วงนี้</p> : <>
+        <div className="box"><h2>การจองรายวัน</h2><DailyBars rows={d.daily} field="requests" unit="การจอง" /></div>
+        <div className="box"><h2>การจองไปถึงไหน ({d.days} วัน)</h2>
+          {rq.new === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีการจองในช่วงนี้</p> : <>
             <div className="funnel">
               {[
-                ['ส่งคำขอ', rq.new],
-                ['เจ้าของยืนยันว่าว่าง', rq.owner_confirmed],
-                ['ติดต่อกันได้สำเร็จ', rq.open],
+                ['กดจอง', rq.new],
+                ['ชำระค่าจองแล้ว', rq.paid],
+                ['ยังจองอยู่ (ไม่ถูกยกเลิก)', rq.open],
               ].map(([k, v]) => (
                 <div key={k as string}>
                   <div className="fl"><span>{k}</span><b>{v} <small>({pct(v as N, rq.new)}%)</small></b></div>
@@ -138,15 +136,13 @@ export default function Overview({ d }: { d: Dash }) {
                 </div>
               ))}
             </div>
-            <p className="note">ไม่สำเร็จ {lost} คำขอ</p>
+            <p className="note">ไม่สำเร็จ {lost} การจอง</p>
           </>}
           <Rows rows={[
-            ['เจ้าของไม่ตอบทันเวลา', rq.expired_owner],
-            ['นักศึกษาไม่จ่ายทันเวลา', rq.expired_student],
-            ['นักศึกษายกเลิกเอง', rq.cancelled],
-            ['ประกาศปิดระหว่างรอ', rq.expired_closed],
-            ['ตอนนี้กำลังรอเจ้าของ', rq.wait],
-            ['ตอนนี้กำลังรอนักศึกษาจ่าย', rq.stpay],
+            ['ไม่ชำระค่าจองทันเวลา', rq.expired_student],
+            ['ผู้จองยกเลิกก่อนชำระ', rq.cancelled],
+            ['ห้องไม่ว่าง / ประกาศปิด', rq.expired_closed],
+            ['ตอนนี้กำลังรอชำระค่าจอง', rq.stpay],
           ]} />
         </div>
       </div>
@@ -156,7 +152,7 @@ export default function Overview({ d }: { d: Dash }) {
           <Rows rows={[
             ['ห้องในประกาศที่แสดงอยู่', d.rooms.listed],
             ['ยังว่าง', d.rooms.available],
-            ['มีคนกำลังติดต่อ', d.rooms.locked],
+            ['มีคนกำลังชำระค่าจอง', d.rooms.locked],
             ['ให้เช่าแล้ว (ทั้งหมด)', d.rooms.rented],
             ['ค่าห้องเฉลี่ย (หอให้เช่า)', d.rooms.avg_rent ? `${baht(d.rooms.avg_rent)} บาท` : '-'],
             [`ประกาศใหม่ ${d.days} วัน`, d.posts.new],
@@ -167,15 +163,14 @@ export default function Overview({ d }: { d: Dash }) {
           <Rows rows={[
             ['ผู้ใช้ทั้งหมด', d.users.total],
             ['ผู้ลงประกาศที่ยืนยันตัวตนแล้ว', d.users.verified],
-            ['เจ้าของหอที่รอบบิลยังไม่หมด', d.users.paying_owners],
             [`ยืนยันตัวตนผ่าน ${d.days} วัน`, d.verifications.approved],
             [`ยืนยันตัวตนไม่ผ่าน ${d.days} วัน`, d.verifications.rejected],
             ['บัญชีที่ถูกระงับ', d.users.banned],
             ['แอดมิน', d.users.admins],
           ]} />
         </div>
-        <div className="box"><h2>โซนที่มีคนขอมากสุด</h2>
-          {d.top_zones.length === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีคำขอในช่วงนี้</p> : (
+        <div className="box"><h2>โซนที่มีคนจองมากสุด</h2>
+          {d.top_zones.length === 0 ? <p className="note" style={{ marginTop: -6 }}>ยังไม่มีการจองในช่วงนี้</p> : (
             <div className="funnel">
               {d.top_zones.map((z) => (
                 <div key={z.zone}>

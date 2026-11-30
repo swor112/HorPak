@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deadline } from '@/lib/deadline';
-import { resFee, stuFee } from '@/lib/fees';
+import { bookingFee } from '@/lib/fees';
 
 /* ตัวอย่างตัวเลขทั้งหมดมาจากเอกสาร "ระบบการทำงานของเว็บ" */
 
@@ -19,7 +19,7 @@ describe('deadline: 3 ชม. นับเฉพาะ 08:00–20:00', () => {
   it('ขอหลัง 20:00 → เริ่มนับ 08:00 วันถัดไป', () => {
     expect(deadline(at(27, 22, 45))).toBe(at(28, 11, 0));
   });
-  it('เจ้าของหอมี 2 ชม.: ขอ 19:00 → หมดเวลา 09:00 วันถัดไป', () => {
+  it('กรอบ 2 ชม.: ขอ 19:00 → หมดเวลา 09:00 วันถัดไป', () => {
     expect(deadline(at(27, 19, 0), 2)).toBe(at(28, 9, 0));
   });
   it('ข้ามสิ้นเดือน', () => {
@@ -27,17 +27,20 @@ describe('deadline: 3 ชม. นับเฉพาะ 08:00–20:00', () => {
   });
 });
 
-describe('ค่าบริการ', () => {
-  it('คนปล่อยต่อสัญญา 2% ของเงินประกัน: 3,000 → 60, 5,000 → 100', () => {
-    expect(resFee({ dep: 3000 })).toBe(60);
-    expect(resFee({ dep: 5000 })).toBe(100);
+describe('ค่าจองห้อง 3%', () => {
+  it('ห้องเช่า 3% ของค่าห้องต่อเดือน: 3,000 → 90, 2,300 → 69, 3,250 → 98', () => {
+    expect(bookingFee({ kind: 'rent', month: 3000 })).toBe(90);
+    expect(bookingFee({ kind: 'rent', month: 2300 })).toBe(69);
+    expect(bookingFee({ kind: 'rent', month: 3250 })).toBe(98);
   });
-  it('นักศึกษา 1.5% ของค่าห้อง: 3,200 → 48, 1,800 → 27, 3,400 → 51', () => {
-    expect(stuFee({ kind: 'rent', month: 3200 })).toBe(48);
-    expect(stuFee({ kind: 'rent', month: 1800 })).toBe(27);
-    expect(stuFee({ kind: 'rent', month: 3400 })).toBe(51);
+  it('ขายต่อสัญญา 3% ของมูลค่าสัญญา ไม่ใช่ค่าห้องรายเดือน: 9,000 → 270', () => {
+    expect(bookingFee({ kind: 'resale', month: 2900, ask: 9000 })).toBe(270);
   });
-  it('นักศึกษา 1.5% ของราคาขายต่อ เมื่อเป็นประกาศขายต่อสัญญา', () => {
-    expect(stuFee({ kind: 'resale', month: 2900, ask: 3500 })).toBe(53);
+  it('ขายต่อสัญญาที่ไม่มีมูลค่าสัญญา ใช้ค่าห้องแทน', () => {
+    expect(bookingFee({ kind: 'resale', month: 2900, ask: null })).toBe(87);
+  });
+  it('ขั้นต่ำ 1 บาท และใช้อัตราที่แอดมินตั้งได้', () => {
+    expect(bookingFee({ kind: 'rent', month: 10 })).toBe(1);
+    expect(bookingFee({ kind: 'rent', month: 3000 }, 0.05)).toBe(150);
   });
 });

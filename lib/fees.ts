@@ -1,10 +1,10 @@
-import { RES_RATE, STU_RATE } from './config';
+import { BOOKING_RATE } from './config';
 import type { ListingKind } from './config';
 
-type Priced = { kind: ListingKind; month: number; ask?: number };
+type Priced = { kind: ListingKind; month: number; ask?: number | null };
 
-/** ค่าบริการคนปล่อยต่อสัญญา: 2% ของเงินประกันที่ผู้ลงประกาศกรอก (ปัดเป็นบาท) */
-export const resFee = (l: { dep?: number }) => Math.round((l.dep || 0) * RES_RATE);
+/** ฐานที่ใช้คิดค่าจอง: ห้องเช่า = ค่าห้องต่อเดือน · ขายต่อสัญญา = มูลค่าสัญญา (ราคาขายต่อ) */
+export const bookingBase = (l: Priced) => (l.kind === 'resale' ? l.ask ?? l.month : l.month);
 
-/** ค่าบริการนักศึกษา: 1.5% ของค่าห้องต่อเดือน หรือราคาขายต่อสัญญา ไม่มีขั้นต่ำ */
-export const stuFee = (l: Priced) => Math.round((l.kind === 'resale' ? l.ask || 0 : l.month) * STU_RATE);
+/** ค่าจองห้อง: 3% ของฐาน ปัดเป็นบาท ขั้นต่ำ 1 บาท (ต้องตรงกับ create_request ในฐานข้อมูล) */
+export const bookingFee = (l: Priced, rate = BOOKING_RATE) => Math.max(Math.round(bookingBase(l) * rate), 1);

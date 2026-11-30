@@ -1,115 +1,146 @@
--- ทดสอบกติกาและสิทธิ์ในฐานข้อมูลจริงแบบไม่ทิ้งข้อมูล
+-- ทดสอบกติกาค่าจอง 3% และสิทธิ์ในฐานข้อมูลแบบไม่ทิ้งข้อมูล
 -- รันใน Supabase SQL Editor: ผลจะออกมาเป็น error "ROLLBACK-TEST-RESULT ..." (ตั้งใจให้ error เพื่อยกเลิกข้อมูลทดสอบทั้งหมด)
 -- ทุกบรรทัดต้องมี ✓ หรือค่าตามที่วงเล็บบอก · ถ้าเห็น FAIL แปลว่ามีช่องโหว่
 do $$
 declare
   a uuid := gen_random_uuid(); o uuid := gen_random_uuid(); s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid();
-  vid bigint; pid bigint; r1 bigint; r2 bigint; req public.requests; req2 public.requests; pay public.payments;
-  n int; msg text := ''; c record;
+  pid bigint; rpid bigint; r1 bigint; r2 bigint; r3 bigint; req public.requests; req2 public.requests; req3 public.requests;
+  pay public.payments; res jsonb; n int; msg text := ''; c record; calls0 int;
+  as_user text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'')::text, true)';
 begin
   insert into auth.users (id, email, aud, role) values
     (a, 't-admin@example.test', 'authenticated', 'authenticated'), (o, 't-owner@example.test', 'authenticated', 'authenticated'),
     (s1, 't-s1@example.test', 'authenticated', 'authenticated'), (s2, 't-s2@example.test', 'authenticated', 'authenticated');
   update public.profiles set role = 'admin' where id = a;
+  -- เจ้าของหอผ่านการยืนยันตัวตนแล้ว (ขั้นตอนยืนยันตัวตนทดสอบแยก)
+  update public.profiles set verify_status = 'approved', verified_name = 'สมพร ใจดี', phone = '0811111111', line_id = 'baansuan' where id = o;
 
-  -- เจ้าของหอส่งยืนยันตัวตน → แอดมินอนุมัติ
-  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  vid := public.submit_verification('rent', 'สมพร ใจดี', '0811111111', 'baansuan', 'HS-1234', o || '/selfie.jpg');
-  execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
-  execute 'set local role authenticated';
-  perform public.admin_review_verification(vid, true);
-  execute 'reset role';
-
-  -- เจ้าของหอโพสต์ 1 โพสต์ 2 ห้อง ราคาต่างกัน (ผ่าน RLS จริง)
-  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, status)
-    values (o, 'rent', 'mu', 'ขามเรียง', 'บ้านสวนแสงจันทร์', 'ปลอม', 18, 7, 'active') returning id into pid;
+  -- เจ้าของหอโพสต์ 1 โพสต์ 2 ห้อง + ประกาศขายต่อสัญญา 1 ห้อง (ผ่าน RLS จริง)
+  execute format(as_user, o); execute 'set local role authenticated';
+  insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
+    values (o, 'rent', 'mu', 'ขามเรียง', 'บ้านสวนแสงจันทร์', 'x', 18, 7) returning id into pid;
   insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, '204', 2, true, 3000, 3000) returning id into r1;
   insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, '110', 1, false, 2300, 2000) returning id into r2;
-  select poster_name into c from public.posts where id = pid;
-  msg := msg || format(E'\n[1] ชื่อผู้ลงประกาศถูกตั้งจากบัตร (พิมพ์ปลอมไม่ได้): %s', c.poster_name);
-  begin update public.profiles set bill_until = now() + interval '1 year' where id = o; msg := msg || E'\n[2] FAIL แก้รอบบิลเองได้';
-  exception when others then msg := msg || E'\n[2] เจ้าของหอแก้รอบบิลเองไม่ได้ ✓'; end;
+  insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+    values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ', 'x', 18, 7, current_date + 120, true) returning id into rpid;
+  insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (rpid, '301', 3, true, 2900, 0, 9000) returning id into r3;
+  msg := msg || E'\n[1] ขายต่อสัญญาลงได้โดยไม่ต้องมีเงินประกัน (ไม่มีค่าบริการ 2% แล้ว) ✓';
   execute 'reset role';
 
-  -- คนที่ยังไม่ยืนยันตัวตนลงประกาศไม่ได้
-  perform set_config('request.jwt.claims', json_build_object('sub', s1, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  begin insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate) values (s1, 'rent', 'mu', 'x', 'x', 'x', 1, 1);
-    msg := msg || E'\n[3] FAIL คนไม่ยืนยันตัวตนลงประกาศได้';
-  exception when others then msg := msg || E'\n[3] คนที่ยังไม่ยืนยันตัวตนลงประกาศไม่ได้ ✓'; end;
-
-  -- นักศึกษา 1 ขอห้อง 204
+  -- [2] นักศึกษา 1 จองห้อง 204 → รอชำระค่าจอง 3% ของ 3,000 = 90 บาท
+  execute format(as_user, s1); execute 'set local role authenticated';
   req := public.create_request(r1, 'มายด์', '0899999999', 'mind', 'ม.ค. 70', '3,000–3,500');
-  msg := msg || format(E'\n[4] ขอห้อง 204: สถานะ %s (ต้องเป็น wait)', req.status);
-  select count(*) into n from public.profiles where id = o;
-  msg := msg || format(E'\n[5] นักศึกษาอ่านเบอร์/LINE ของหอจากตาราง profiles ได้ %s แถว (ต้องเป็น 0)', n);
-  begin perform public.get_request_contact(req.id); msg := msg || E'\n[6] FAIL เห็นข้อมูลติดต่อก่อนจ่าย';
-  exception when others then msg := msg || E'\n[6] ดูข้อมูลติดต่อก่อนจ่ายครบไม่ได้ ✓'; end;
+  msg := msg || format(E'\n[2] จองห้อง 204: สถานะ %s ค่าจอง %s บาท หมดเวลาใน %s นาที (ต้องเป็น stpay / 90 / 30)',
+    req.status, req.student_fee, round(extract(epoch from req.student_deadline - now()) / 60));
+  begin perform public.get_request_contact(req.id); msg := msg || E'\n[3] FAIL เห็นข้อมูลติดต่อก่อนชำระ';
+  exception when others then msg := msg || E'\n[3] ดูข้อมูลติดต่อก่อนชำระไม่ได้ ✓'; end;
+  begin perform public.submit_payment('owner_cycle', null, s1 || '/x.jpg', 'X'); msg := msg || E'\n[4] FAIL ยังจ่ายค่าบริการแบบเก่าได้';
+  exception when others then msg := msg || E'\n[4] ค่าบริการแบบเก่า (79 บาท / 2% / 1.5%) จ่ายไม่ได้แล้ว ✓'; end;
+  begin perform public.booking_record_slip(s1, req.id, s1 || '/x.jpg', true, 'FAKE', 90, null); msg := msg || E'\n[5] FAIL ผู้ใช้อนุมัติสลิปตัวเองได้';
+  exception when others then msg := msg || E'\n[5] ผู้ใช้เรียกฟังก์ชันอนุมัติสลิปเองไม่ได้ (เฉพาะระบบตรวจสลิป) ✓'; end;
   update public.requests set status = 'open' where id = req.id;
   get diagnostics n = row_count;
-  msg := msg || format(E'\n[7] นักศึกษาแก้สถานะคำขอเองเป็น open ได้ %s แถว (ต้องเป็น 0)', n);
-  begin perform public.admin_review_payment(1, true); msg := msg || E'\n[8] FAIL คนทั่วไปเรียกฟังก์ชันแอดมินได้';
-  exception when others then msg := msg || E'\n[8] คนทั่วไปเรียกฟังก์ชันแอดมินไม่ได้ ✓'; end;
+  msg := msg || format(E'\n[6] นักศึกษาแก้สถานะเป็นจองสำเร็จเองได้ %s แถว (ต้องเป็น 0)', n);
   execute 'reset role';
 
-  -- นักศึกษา 2 ขอห้องเดียวกัน → ไม่ได้ (ล็อก)
-  perform set_config('request.jwt.claims', json_build_object('sub', s2, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  begin perform public.create_request(r1, 'บอส', '0877777777', 'boss'); msg := msg || E'\n[9] FAIL ขอห้องที่ล็อกอยู่ได้';
-  exception when others then msg := msg || E'\n[9] ห้องล็อกอยู่ คนอื่นขอไม่ได้ ✓'; end;
-  select count(*) into n from public.locked_room_ids() x where x = r1;
-  msg := msg || format(E'\n[10] หน้าเว็บเห็นว่าห้อง 204 ถูกล็อก: %s (ต้องเป็น true)', n = 1);
+  -- [7] คนอื่นจองห้องที่ล็อกอยู่ไม่ได้
+  execute format(as_user, s2); execute 'set local role authenticated';
+  begin perform public.create_request(r1, 'บอส', '0877777777', 'boss'); msg := msg || E'\n[7] FAIL จองห้องที่ล็อกอยู่ได้';
+  exception when others then msg := msg || E'\n[7] ห้องล็อกอยู่ คนอื่นจองไม่ได้ ✓'; end;
   execute 'reset role';
 
-  -- เจ้าของหอจ่าย 79 → แอดมินอนุมัติสลิป → คำขอไปขั้นนักศึกษาจ่าย
-  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  pay := public.submit_payment('owner_cycle', null, o || '/slip1.jpg', 'HS000001');
-  msg := msg || format(E'\n[11] ยอดที่ระบบคิดเจ้าของหอ: %s บาท (ต้องเป็น 79)', pay.amount);
-  execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
-  execute 'set local role authenticated';
-  perform public.admin_review_payment(pay.id, true);
+  -- [8–10] ระบบตรวจสลิป (service_role) : ยอดไม่ตรง → ไม่ผ่าน · ยอดตรง → จองสำเร็จ
+  select count(*) into calls0 from net.calls;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+  begin perform public.booking_record_slip(s1, req.id, s1 || '/slip1.jpg', true, 'TX-1', 89, null); msg := msg || E'\n[8] FAIL ยอดไม่ตรงก็ผ่าน';
+  exception when others then msg := msg || E'\n[8] ยอดในสลิปไม่ตรงค่าจอง ไม่ผ่าน ✓'; end;
+  res := public.booking_record_slip(s1, req.id, s1 || '/slip1.jpg', true, 'TX-1', 90, '{"amount":90}');
   execute 'reset role';
   select * into req from public.requests where id = req.id;
-  msg := msg || format(E'\n[12] หลังหอจ่าย: คำขอ = %s (ต้องเป็น stpay)', req.status);
+  select * into pay from public.payments where id = (res ->> 'payment_id')::bigint;
+  msg := msg || format(E'\n[9] สลิปผ่าน: %s · คำขอ %s · สลิป %s ตรวจโดย %s (ต้องเป็น open/open/approved/slipok)', res ->> 'status', req.status, pay.status, pay.verified_by);
+  msg := msg || format(E'\n[10] แจ้งเจ้าของหอทาง LINE ตอนชำระแล้ว: %s ครั้ง (ต้องเป็น 1)', (select count(*) from net.calls) - calls0);
 
-  -- นักศึกษาจ่าย 1.5% → เปิดข้อมูลติดต่อ
-  perform set_config('request.jwt.claims', json_build_object('sub', s1, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  pay := public.submit_payment('student_fee', req.id, s1 || '/slip2.jpg', 'HS000002');
-  msg := msg || format(E'\n[13] ยอดที่ระบบคิดนักศึกษา: %s บาท (ต้องเป็น 45 = 3,000 × 1.5%%)', pay.amount);
+  -- [11] เจ้าของหอเห็นเบอร์ผู้จอง · ผู้จองเห็นแค่ชื่อผู้ลงประกาศ + รหัสการจอง
+  execute format(as_user, o); execute 'set local role authenticated';
+  select * into c from public.get_request_contact(req.id);
+  msg := msg || format(E'\n[11] เจ้าของหอเห็นผู้จอง: %s · %s · LINE %s', c.name, c.phone, c.line_id);
   execute 'reset role';
+  execute format(as_user, s1); execute 'set local role authenticated';
+  select * into c from public.get_request_contact(req.id);
+  msg := msg || format(E'\n[12] ผู้จองเห็น: %s · เบอร์ %s · รหัส %s (เบอร์ต้องเป็นค่าว่าง)', c.name, coalesce(c.phone, '-'), c.discount_code);
+  execute 'reset role';
+
+  -- [13] สลิปเดิม (เลขอ้างอิงเดิม) ใช้จองห้องอื่นไม่ได้
+  execute format(as_user, s1); execute 'set local role authenticated';
+  req2 := public.create_request(r2, 'มายด์', '0899999999', 'mind');
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+  begin perform public.booking_record_slip(s1, req2.id, s1 || '/slip1-copy.jpg', true, 'TX-1', req2.student_fee, null); msg := msg || E'\n[13] FAIL สลิปซ้ำใช้ได้';
+  exception when others then msg := msg || E'\n[13] สลิปเดิมใช้ซ้ำไม่ได้ ✓'; end;
+  execute 'reset role';
+
+  -- [14] ไม่ชำระทันเวลา → ห้องกลับมาให้จองได้ · โอนช้าแต่ห้องยังว่าง → ฟื้นการจอง
+  update public.requests set student_deadline = now() - interval '1 minute' where id = req2.id;
+  perform public.expire_due();
+  select status, expire_reason into c from public.requests where id = req2.id;
+  msg := msg || format(E'\n[14] หมดเวลาชำระ: %s/%s · ห้อง 110 ถูกล็อก %s (ต้องเป็น expired/student/false)', c.status, c.expire_reason,
+    exists (select 1 from public.locked_room_ids() x where x = r2));
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+  res := public.booking_record_slip(s1, req2.id, s1 || '/slip2.jpg', true, 'TX-2', req2.student_fee, null);
+  execute 'reset role';
+  msg := msg || format(E'\n[15] โอนช้าแต่ห้องยังว่าง: %s · คำขอ %s (ต้องเป็น open/open) · ค่าจอง %s บาท (ต้องเป็น 69)', res ->> 'status',
+    (select status from public.requests where id = req2.id), req2.student_fee);
+
+  -- [16] ขายต่อสัญญา: 3% ของมูลค่าสัญญา 9,000 = 270 · ส่งให้แอดมินตรวจเอง → ไม่หมดเวลาระหว่างรอ → อนุมัติแล้วจองสำเร็จ
+  execute format(as_user, s2); execute 'set local role authenticated';
+  req3 := public.create_request(r3, 'บอส', '0877777777', 'boss');
+  pay := public.submit_payment('booking_fee', req3.id, s2 || '/slip3.jpg', 'HS3');
+  execute 'reset role';
+  msg := msg || format(E'\n[16] ขายต่อสัญญา: ค่าจอง %s บาท · สลิปรอแอดมิน %s บาท (ต้องเป็น 270/270)', req3.student_fee, pay.amount);
+  update public.payments set created_at = now() - interval '2 minutes' where id = pay.id; -- ส่งสลิปก่อนหมดเวลา
+  update public.requests set student_deadline = now() - interval '1 minute' where id = req3.id;
+  perform public.expire_due();
+  msg := msg || format(E'\n[17] ส่งสลิปก่อนหมดเวลา ระหว่างรอตรวจ: %s (ต้องเป็น stpay)', (select status from public.requests where id = req3.id));
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
   perform public.admin_review_payment(pay.id, true);
   execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub', s1, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  select * into c from public.get_request_contact(req.id);
-  msg := msg || format(E'\n[14] จ่ายครบแล้วนักศึกษาเห็น: %s · %s · LINE %s · รหัสส่วนลด %s', c.name, c.phone, c.line_id, c.discount_code);
-  execute 'reset role';
+  msg := msg || format(E'\n[18] แอดมินอนุมัติ: คำขอ %s สลิป %s (ต้องเป็น open/admin)', (select status from public.requests where id = req3.id),
+    (select verified_by from public.payments where id = pay.id));
 
-  -- กติกา 2 ชม.: รอบบิลหมด → นักศึกษา 2 ขอห้อง 110 → หอไม่จ่ายทัน → ปิดทุกประกาศ
-  update public.profiles set bill_until = now() - interval '1 minute' where id = o;
-  perform set_config('request.jwt.claims', json_build_object('sub', s2, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  req2 := public.create_request(r2, 'บอส', '0877777777', 'boss');
+  -- [19] เจ้าของหอแจ้งห้อง 204 ไม่ว่าง → ปล่อยห้อง + เปิดเรื่องคืนเงินเต็มจำนวนให้ผู้จอง
+  execute format(as_user, o); execute 'set local role authenticated';
+  perform public.reopen_room(r1);
   execute 'reset role';
-  msg := msg || format(E'\n[15] รอบบิลหมด แล้วมีคนขอห้อง 110: สถานะ %s (ต้องเป็น wait)', req2.status);
-  update public.requests set owner_deadline = now() - interval '1 minute' where id = req2.id;
-  perform public.expire_due();
-  select status, expire_reason into c from public.requests where id = req2.id;
-  msg := msg || format(E'\n[16] หลังครบเวลา: คำขอ %s (%s) · ประกาศ %s (ต้องเป็น expired/owner/hidden)', c.status, c.expire_reason, (select status from public.posts where id = pid));
-  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
-  execute 'set local role authenticated';
-  perform public.confirm_posts(pid);
+  select d.kind, d.status, pa.amount into c from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req.id;
+  msg := msg || format(E'\n[19] ห้องไม่ว่าง: คำขอ %s · เรื่อง %s/%s ยอด %s บาท (ต้องเป็น expired · refund/open · 90)',
+    (select status from public.requests where id = req.id), c.kind, c.status, c.amount);
+
+  -- [20] จองซ้อน: s2 จอง 204 ที่ว่างแล้ว · s1 โอนช้าของการจองที่หมดเวลา → ห้องไม่ว่าง → คืนเงินอัตโนมัติ
+  update public.requests set created_at = now() - interval '1 day' where student_id = s2;
+  execute format(as_user, s2); execute 'set local role authenticated';
+  req3 := public.create_request(r1, 'บอส', '0877777777', 'boss');
   execute 'reset role';
-  msg := msg || format(E'\n[17] เจ้าของกดยืนยันประกาศ: ประกาศ %s (ต้องเป็น active)', (select status from public.posts where id = pid));
+  update public.requests set status = 'expired', expire_reason = 'student' where id = req2.id; -- จำลองการจองที่หมดเวลาของ s1
+  delete from public.payments where request_id = req2.id;
+  update public.requests set room_id = r1 where id = req2.id;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+  res := public.booking_record_slip(s1, req2.id, s1 || '/slip4.jpg', true, 'TX-4', req2.student_fee, null);
+  execute 'reset role';
+  msg := msg || format(E'\n[20] โอนช้าแต่ห้องมีคนจองแล้ว: %s · มีเรื่องคืนเงิน %s (ต้องเป็น refund/true)', res ->> 'status',
+    exists (select 1 from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req2.id and d.kind = 'refund'));
+
+  -- [21] ตั้งค่าและภาพรวมแอดมิน
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  begin perform public.admin_update_settings('{"booking_rate": 0.5}'); msg := msg || E'\n[21] FAIL ตั้งค่าจอง 50% ได้';
+  exception when others then msg := msg || E'\n[21] ตั้งค่าจองเกิน 20% ไม่ได้ ✓'; end;
+  perform public.admin_update_settings('{"booking_rate": 0.05, "booking_pay_min": 45}');
+  res := public.admin_dashboard(30);
+  execute 'reset role';
+  msg := msg || format(E'\n[22] ตั้งค่าใหม่ %s%% / %s นาที · รายได้ค่าจองในภาพรวม %s บาท (ต้องเป็น 5/45/429 = 90 + 270 + 69)',
+    (select booking_rate * 100 from public.app_settings), (select booking_pay_min from public.app_settings), res -> 'revenue' ->> 'booking_fee');
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

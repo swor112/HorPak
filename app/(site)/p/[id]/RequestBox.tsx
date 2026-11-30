@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { CANCEL_REASONS, MONTHS } from '@/lib/config';
-import { baht, errText, fmtTime, type RequestRow } from '@/lib/db';
+import { baht, errText, type RequestRow } from '@/lib/db';
+import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
 
 type Props = {
-  loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string;
-  roomAvailable: boolean; locked: boolean; myReq: RequestRow | null; activeCount: number; maxReq: number;
-  fee: number; ownerWindowH: number; others: { id: number; label: string; price: number }[];
-  againAt: string | null;
+  loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean;
+  roomAvailable: boolean; locked: boolean; booked: boolean; myReq: RequestRow | null; activeCount: number; maxReq: number;
+  fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean;
+  others: { id: number; label: string; price: number }[]; againAt: string | null;
 };
 
 const left = (ms: number) => {
@@ -19,7 +20,7 @@ const left = (ms: number) => {
   return m >= 60 ? `${Math.floor(m / 60)} ชม.${m % 60 ? ` ${m % 60} นาที` : ''}` : `${m} นาที`;
 };
 
-/** นับถอยหลังเวลาที่ขอห้องเดิมซ้ำได้ (อัปเดตทุก 30 วินาที) */
+/** นับถอยหลังเวลาที่จองห้องเดิมซ้ำได้ (อัปเดตทุก 30 วินาที) */
 function useCountdown(until: string | null) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -31,7 +32,10 @@ function useCountdown(until: string | null) {
   return ms > 0 ? ms : 0;
 }
 
-/** กล่องขอติดต่อ (นักศึกษา): ขอ → ล็อกห้อง → รอผู้ลงประกาศจ่าย → นักศึกษาจ่าย → เห็นข้อมูลติดต่อ */
+/**
+ * กล่องจองห้อง: กดจอง → แจ้งยอดค่าจอง 3% + ข้อความกำกับ → ดำเนินการต่อ (ล็อกห้อง)
+ * → หน้า QR ยอดที่ล็อกไว้ → แนบสลิป (ตรวจด้วย SlipOK) → จองสำเร็จ รอเจ้าของหอและทีมงานติดต่อกลับ
+ */
 export default function RequestBox(p: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
@@ -40,15 +44,16 @@ export default function RequestBox(p: Props) {
   const [err, setErr] = useState('');
   const [f, setF] = useState({ nick: '', phone: '', line: '', move: '', budget: 'ไม่ระบุ', ok: false });
   const [cancelReason, setCancelReason] = useState('');
-  const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const waitMs = useCountdown(p.againAt);
+  const what = p.resale ? 'สัญญา' : 'ห้อง';
 
   const months = useMemo(() => {
     const now = new Date();
     return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); return `${MONTHS[d.getMonth()]} ${(d.getFullYear() + 543) % 100}`; });
   }, []);
 
-  // เปิดฟอร์มขอติดต่อ: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
+  // เปิดหน้าแจ้งยอด: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
   useEffect(() => {
     if (!open || !p.loggedIn) return;
     (async () => {
@@ -61,121 +66,132 @@ export default function RequestBox(p: Props) {
 
   useEffect(() => {
     if (!p.myReq?.discount_code) return;
-    sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setContact((data as typeof contact[] | null)?.[0] ?? null));
+    sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setCode((data as { discount_code: string }[] | null)?.[0]?.discount_code ?? null));
   }, [sb, p.myReq]);
 
-  const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
-    setErr(''); setBusy(true);
-    const { error } = await fn();
-    setBusy(false);
-    if (error) return setErr(errText(error));
-    setOpen(false);
-    router.refresh();
-  };
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]);
 
   const othersList = p.others.length > 0 && (
     <div className="sug"><div className="note" style={{ margin: 0 }}>ห้องอื่นในหอนี้ที่ยังว่าง</div>
       {p.others.map((o) => <Link key={o.id} href={`/p/${p.postId}?room=${o.id}`}><span>{o.label}</span><b>{baht(o.price)} บ.</b></Link>)}</div>
   );
+  const lockedNote = <div className="alert lock-a"><b>มีผู้สนใจกำลังจองห้องนี้</b><br />ถ้าไม่ได้ชำระค่าจอง ห้องจะกลับมาให้จองได้อีกครั้ง</div>;
 
   if (p.isOwner) return <div className="alert">ประกาศนี้เป็นของคุณ <Link href="/seller">จัดการประกาศ</Link></div>;
   if (!p.loggedIn) {
-    if (!p.roomAvailable) return <><button className="btn" disabled style={{ width: '100%' }}>ห้องนี้ไม่ว่างแล้ว</button>{othersList}</>;
-    if (p.locked) return <><div className="alert lock-a"><b>มีผู้สนใจกำลังติดต่อห้องนี้</b><br />ถ้าไม่ได้ข้อสรุป ห้องจะกลับมาให้ขอได้อีกครั้ง</div>{othersList}</>;
-    return <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>เข้าสู่ระบบเพื่อขอติดต่อ</Link>;
+    if (!p.roomAvailable || p.booked) return <><button className="btn" disabled style={{ width: '100%' }}>{p.booked ? `${what}นี้มีผู้จองแล้ว` : `${what}นี้ไม่ว่างแล้ว`}</button>{othersList}</>;
+    if (p.locked) return <>{lockedNote}{othersList}</>;
+    return <>
+      <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>เข้าสู่ระบบเพื่อจอง{what}</Link>
+      <p className="note">ค่าจอง {p.ratePct}% = {baht(p.fee)} บาท ใช้ลด{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ห้องเต็มคืนเงินเต็มจำนวน</p>
+    </>;
   }
 
   const r = p.myReq;
-  const bannedNote = p.banned && <div className="alert red">บัญชีถูกระงับ ขอติดต่อไม่ได้ <Link href="/support">คุยกับทีมงาน</Link></div>;
-  if (r?.status === 'open' || (r?.status === 'expired' && r.discount_code)) return (
+  if (r?.status === 'open') return (
     <div className="lock open">
-      <div style={{ fontWeight: 600, marginBottom: 6 }}>ติดต่อได้แล้ว</div>
-      {contact ? <>
-        <div className="row"><span>ผู้ลงประกาศ</span><span>{contact.name}</span></div>
-        <div className="row"><span>โทรศัพท์</span><span>{contact.phone}</span></div>
-        <div className="row"><span>LINE</span><span>{contact.line_id}</span></div>
-        <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>รหัสส่วนลด</div><code>{contact.discount_code}</code></div>
-        <div className="alert" style={{ marginTop: 8 }}>ตอนโอนค่าห้อง ชื่อบัญชีปลายทางต้องเป็น <b>{contact.name}</b> ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว<Link href="/support">แจ้งทีมงาน</Link></div>
-      </> : <p className="note">กำลังโหลด...</p>}
+      <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>จองสำเร็จ</div>
+      <div>รอเจ้าของหอและทีมงานติดต่อกลับโดยเร็ว ทางเบอร์และ LINE ที่คุณให้ไว้</div>
+      <div className="row" style={{ marginTop: 8 }}><span>ค่าจองที่ชำระแล้ว</span><span>{baht(r.student_fee)} บาท</span></div>
+      <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>รหัสการจอง</div><code>{code ?? r.discount_code}</code>
+        <div className="note" style={{ margin: '4px 0 0' }}>แจ้งรหัสนี้กับเจ้าของหอ ค่าจอง {baht(r.student_fee)} บาทใช้ลด{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้</div></div>
+      <p className="note">ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ <Link href="/support">ขอคืนเงินเต็มจำนวน</Link></p>
     </div>
   );
-
-  if (r && (r.status === 'wait' || r.status === 'stpay')) {
-    const cancel = (
-      <div style={{ marginTop: 10 }}>
-        <label htmlFor="cr">ไม่สนใจแล้ว? เลือกเหตุผลเพื่อยกเลิก</label>
-        <select id="cr" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>
-          <option value="">เลือกเหตุผล</option>{CANCEL_REASONS.map((x) => <option key={x}>{x}</option>)}
-        </select>
-        <button className="btn sec" disabled={!cancelReason || busy} style={{ width: '100%', marginTop: 8 }}
-          onClick={() => run(() => sb.rpc('cancel_request', { p_id: r.id, p_reason: cancelReason }))}>ยกเลิกคำขอ</button>
-      </div>
-    );
-    return r.status === 'wait' ? (
-      <div>
-        <div className="alert lock-a">กันห้อง {p.roomNo} ไว้ให้คุณแล้ว ระหว่างนี้คนอื่นขอห้องนี้ไม่ได้</div>
-        <ol className="steps">
-          <li className="done"><i>1</i><span>ส่งคำขอแล้ว</span></li>
-          <li className="now"><i>2</i><span>รอเจ้าของยืนยัน (ถึง {fmtTime(r.owner_deadline!)})</span></li>
-          <li><i>3</i><span>ชำระค่าบริการ {baht(p.fee)} บาท</span></li>
-          <li><i>4</i><span>เห็นเบอร์และ LINE ของกันและกัน</span></li>
-        </ol>
-        <p className="note">ยังไม่ต้องจ่ายอะไร ถ้าเจ้าของไม่ตอบทันเวลา ระบบคืนสิทธิ์ให้เอง</p>
-        {err && <div className="err">{err}</div>}{cancel}
-      </div>
-    ) : (
-      <div>
-        <div className="alert ok">เจ้าของยืนยันแล้วว่าห้องยังว่าง ชำระ {baht(p.fee)} บาท ภายใน {fmtTime(r.student_deadline!)}</div>
-        <Link className="btn" href="/mine" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>ไปชำระค่าบริการ</Link>
-        {err && <div className="err">{err}</div>}{cancel}
-      </div>
-    );
-  }
-
-  const expiredNote = r?.status === 'expired' && (
-    <div className="alert">{r.expire_reason === 'student' ? 'คำขอก่อนหน้าหมดอายุเพราะไม่ได้ชำระทันเวลา' : 'เจ้าของไม่ตอบคำขอก่อนหน้าทันเวลา ขอใหม่ได้'}</div>
-  );
-  if (!p.roomAvailable) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>ห้องนี้ไม่ว่างแล้ว</button>{othersList}</>;
-  if (p.locked) return <>{expiredNote}<div className="alert lock-a"><b>มีผู้สนใจกำลังติดต่อห้องนี้</b><br />ถ้าไม่ได้ข้อสรุป ห้องจะกลับมาให้ขอได้อีกครั้ง</div>{othersList}</>;
-
-  if (p.banned) return <>{expiredNote}{bannedNote}</>;
-  const full = p.activeCount >= p.maxReq;
-  if (!open) return (
+  if (r?.status === 'expired' && r.discount_code) return (
     <>
-      {expiredNote}
-      {waitMs > 0 ? <>
-        <button className="btn" style={{ width: '100%' }} disabled>ขอห้องนี้ซ้ำได้อีกใน {left(waitMs)}</button>
-        <p className="note">คุณเพิ่งขอห้องนี้ไป เพื่อให้คนอื่นมีโอกาสขอด้วย ห้องเดิมขอซ้ำได้เมื่อครบเวลา ระหว่างนี้ขอห้องอื่นได้ตามปกติ</p>
-        {othersList}
-      </> : <>
-      <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => setOpen(true)}>{full ? `ขอค้างไว้ครบ ${p.maxReq} ห้องแล้ว` : `ขอติดต่อห้อง ${p.roomNo}`}</button>
-      <p className="note">กดขอฟรี ค่าบริการ {baht(p.fee)} บาท จ่ายหลังเจ้าของยืนยันว่าห้องว่าง เจ้าของมีเวลาตอบ {p.ownerWindowH} ชม. (นับเฉพาะ 08:00–20:00)</p>
-      </>}
+      <div className="alert"><b>การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว</b><br />ทีมงานจะคืนค่าจอง {baht(r.student_fee)} บาทเต็มจำนวน ติดตามได้ที่ <Link href="/support">ขอความช่วยเหลือ</Link></div>
+      {othersList}
     </>
   );
 
+  if (r?.status === 'stpay') return (
+    <div>
+      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} pending={p.pendingSlip} />
+      {!p.pendingSlip && (
+        <div style={{ marginTop: 10 }}>
+          <label htmlFor="cr">ไม่จองแล้ว? เลือกเหตุผลเพื่อยกเลิก (ยังไม่ได้โอน)</label>
+          <select id="cr" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>
+            <option value="">เลือกเหตุผล</option>{CANCEL_REASONS.map((x) => <option key={x}>{x}</option>)}
+          </select>
+          <button className="btn sec" disabled={!cancelReason || busy} style={{ width: '100%', marginTop: 8 }}
+            onClick={async () => {
+              setBusy(true); setErr('');
+              const { error } = await sb.rpc('cancel_request', { p_id: r.id, p_reason: cancelReason });
+              setBusy(false);
+              if (error) setErr(errText(error)); else router.refresh();
+            }}>ยกเลิกการจอง</button>
+          {err && <div className="err">{err}</div>}
+        </div>
+      )}
+    </div>
+  );
+
+  const expiredNote = r?.status === 'expired' && (
+    <div className="alert">{r.expire_reason === 'student' ? 'การจองก่อนหน้าหมดเวลาเพราะยังไม่ได้ชำระค่าจอง จองใหม่ได้' : r.expire_reason === 'system' ? 'เว็บเปลี่ยนวิธีจองแล้ว กดจองใหม่ได้เลย' : 'การจองก่อนหน้าสิ้นสุดแล้ว'}</div>
+  );
+  if (!p.roomAvailable || p.booked) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>{p.booked ? `${what}นี้มีผู้จองแล้ว` : `${what}นี้ไม่ว่างแล้ว`}</button>{othersList}</>;
+  if (p.locked) return <>{expiredNote}{lockedNote}{othersList}</>;
+  if (p.banned) return <>{expiredNote}<div className="alert red">บัญชีถูกระงับ จองไม่ได้ <Link href="/support">คุยกับทีมงาน</Link></div></>;
+
+  const full = p.activeCount >= p.maxReq;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
-  const send = () => {
+  const book = async () => {
     if (!f.nick.trim() || !f.phone.trim() || !f.line.trim() || !f.ok) return setErr('กรอกชื่อเล่น เบอร์โทร LINE ID แล้วติ๊กช่องยินยอมก่อน');
-    run(() => sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: f.move || months[0], p_budget: f.budget }));
+    setErr(''); setBusy(true);
+    const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: f.move || months[0], p_budget: f.budget });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    setOpen(false);
+    router.refresh(); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
   };
+
   return (
-    <div>
-      <h3>ขอติดต่อห้อง {p.roomNo}</h3>
-      <label htmlFor="mNick">ชื่อเล่น <em>*</em></label><input id="mNick" maxLength={40} value={f.nick} onChange={set('nick')} />
-      <div className="grid2" style={{ margin: '10px 0' }}>
-        <div><label htmlFor="mPhone">เบอร์โทร <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" maxLength={20} value={f.phone} onChange={set('phone')} /></div>
-        <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
-        <div><label htmlFor="mMove">ย้ายเข้าเดือน</label><select id="mMove" value={f.move} onChange={set('move')}>{months.map((m) => <option key={m}>{m}</option>)}</select></div>
-        <div><label htmlFor="mBud">งบต่อเดือน</label><select id="mBud" value={f.budget} onChange={set('budget')}>{['ไม่ระบุ', 'ไม่เกิน 2,500', '2,500–3,000', '3,000–3,500', '3,500 ขึ้นไป'].map((b) => <option key={b}>{b}</option>)}</select></div>
+    <>
+      {expiredNote}
+      {waitMs > 0 ? <>
+        <button className="btn" style={{ width: '100%' }} disabled>จองห้องนี้ซ้ำได้อีกใน {left(waitMs)}</button>
+        <p className="note">คุณเพิ่งจองห้องนี้ไป เพื่อให้คนอื่นมีโอกาสจองด้วย ห้องเดิมจองซ้ำได้เมื่อครบเวลา ระหว่างนี้จองห้องอื่นได้ตามปกติ</p>
+        {othersList}
+      </> : <>
+        <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => { setErr(''); setOpen(true); }}>
+          {full ? `จองค้างชำระครบ ${p.maxReq} ห้องแล้ว` : p.resale ? 'จองสัญญานี้' : `จองห้อง ${p.roomNo}`}
+        </button>
+        <p className="note">ค่าจอง {p.ratePct}% = <b style={{ color: 'var(--ink)' }}>{baht(p.fee)} บาท</b> ใช้ลด{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ · ห้องเต็มคืนเงินเต็มจำนวน</p>
+      </>}
+
+      <div className={`modal${open ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bkT" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+        {open && <div className="mbox">
+          <h3 id="bkT" style={{ margin: '0 0 4px' }}>ชำระ {p.ratePct}% เพื่อจอง{p.resale ? 'สัญญานี้' : `ห้อง ${p.roomNo}`}</h3>
+          <div className="amt">{baht(p.fee)} บาท</div>
+          <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% ของ{p.resale ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'} · ยอดนี้ล็อกไว้แล้ว</p>
+          <BookingTerms amount={p.fee} resale={p.resale} />
+          <p className="note">กดดำเนินการต่อแล้ว ระบบล็อกห้องไว้ให้ {p.payMin} นาที เพื่อสแกน QR ชำระ</p>
+
+          <div style={{ borderTop: '1px dashed var(--line)', margin: '12px 0', paddingTop: 12 }}>
+            <div className="note" style={{ margin: '0 0 8px' }}>ข้อมูลให้เจ้าของหอและทีมงานติดต่อกลับ</div>
+            <label htmlFor="mNick">ชื่อเล่น <em>*</em></label><input id="mNick" maxLength={40} value={f.nick} onChange={set('nick')} />
+            <div className="grid2" style={{ margin: '10px 0' }}>
+              <div><label htmlFor="mPhone">เบอร์โทร <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" maxLength={20} value={f.phone} onChange={set('phone')} /></div>
+              <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
+              <div><label htmlFor="mMove">ย้ายเข้าเดือน</label><select id="mMove" value={f.move} onChange={set('move')}>{months.map((m) => <option key={m}>{m}</option>)}</select></div>
+              <div><label htmlFor="mBud">งบต่อเดือน</label><select id="mBud" value={f.budget} onChange={set('budget')}>{['ไม่ระบุ', 'ไม่เกิน 2,500', '2,500–3,000', '3,000–3,500', '3,500 ขึ้นไป'].map((b) => <option key={b}>{b}</option>)}</select></div>
+            </div>
+            <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> ยินยอมให้เจ้าของหอและทีมงานเห็นชื่อเล่น เบอร์ และ LINE เพื่อติดต่อกลับหลังชำระค่าจอง</label>
+          </div>
+          {err && <div className="err">{err}</div>}
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button className="btn sec" style={{ flex: 1 }} onClick={() => setOpen(false)}>ยกเลิก</button>
+            <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={book}>{busy ? 'กำลังล็อกห้อง...' : 'ดำเนินการต่อ'}</button>
+          </div>
+        </div>}
       </div>
-      <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> ส่งชื่อเล่นกับความต้องการนี้ให้เจ้าของ และให้เจ้าของเห็นเบอร์/LINE เมื่อชำระครบแล้ว</label>
-      {err && <div className="err">{err}</div>}
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <button className="btn sec" style={{ flex: 1 }} onClick={() => setOpen(false)}>ยกเลิก</button>
-        <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={send}>{busy ? 'กำลังส่ง...' : 'ส่งคำขอ'}</button>
-      </div>
-    </div>
+    </>
   );
 }

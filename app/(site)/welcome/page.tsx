@@ -101,7 +101,7 @@ function Welcome() {
             <input id="wline" maxLength={50} value={line} onChange={(e) => setLine(e.target.value)} /></div>
         </div>
         <p className="note" style={{ marginTop: 6 }}>
-          {seller ? 'เบอร์และ LINE แสดงให้ลูกค้าเห็นเฉพาะหลังชำระค่าบริการครบแล้ว' : 'เบอร์และ LINE ส่งให้ผู้ลงประกาศเฉพาะห้องที่คุณขอติดต่อเท่านั้น'}
+          {seller ? 'ลงประกาศฟรี ผู้จองชำระค่าจองแล้ว ระบบส่งเบอร์และ LINE ของผู้จองให้คุณติดต่อกลับ' : 'เบอร์และ LINE ส่งให้เจ้าของหอและทีมงานเฉพาะห้องที่คุณจองและชำระค่าจองแล้ว เพื่อติดต่อกลับ'}
         </p>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%', marginTop: 12 }}>

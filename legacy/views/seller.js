@@ -1,6 +1,6 @@
 /* หน้าจัดการประกาศ: แท็บเจ้าของหอพัก / ปล่อยต่อสัญญา */
-import { SELLER_FEE, WIN_H, OWNER_WIN_H, DAY } from '@/lib/config';
-import { resFee } from '@/lib/fees';
+import { WIN_H, DAY } from '@/lib/config';
+import { SELLER_FEE, OWNER_WIN_H, resFee } from '../demo-fees.js';
 import { SELF, SELF_R } from '@/lib/mock-data';
 import { $, esc, baht, IC, fmtLeft, fmtTime, fmtDate, payModal, toast } from '../dom.js';
 import { OWN, L, ORD, owner, billOn, lockOf, mine, visible, roomName, addOrder, postPay, ownerPay, expireOrder, P, S, confirmOwnerPosts } from '../store.js';

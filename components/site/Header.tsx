@@ -14,7 +14,7 @@ export default async function Header() {
       <header className="top"><div className="wrap">
         <Link href="/" className="logo"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></Link>
         <nav className="menu">
-          {user && <Link href="/mine">คำขอของฉัน</Link>}
+          {user && <Link href="/mine">การจองของฉัน</Link>}
           {user && profile?.account_type !== 'seeker' && <Link href="/seller">ประกาศของฉัน</Link>}
           {!banned && <Link href="/post/new" className="cta">ลงประกาศ</Link>}
           {user ? (
@@ -31,7 +31,7 @@ export default async function Header() {
       </div></header>
       {banned && (
         <div className="ban-bar"><div className="wrap">
-          <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ ขอติดต่อ และชำระเงินไม่ได้
+          <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้
           {' '}<Link href="/support">คุยกับทีมงาน</Link>
         </div></div>
       )}
