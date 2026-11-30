@@ -5,6 +5,7 @@ import { POST_SELECT, baht, fmtTime, resaleFee, roomPrice, type Post, type Reque
 import PayBox from '@/components/site/PayBox';
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
+import LineConnect from '@/components/site/LineConnect';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         <Link href="/seller?tab=resale" className={tab === 'resale' ? 'on' : undefined}>ปล่อยต่อสัญญา</Link>
       </div>
 
+      {profile.verify_status === 'approved' && !(profile.line_user_id && profile.line_friend) && (
+        <LineConnect linked={!!profile.line_user_id} friend={!!profile.line_friend} after="/seller" compact />
+      )}
       {profile.verify_status !== 'approved' && (
         <div className="alert">
           {profile.verify_status === 'pending' ? <><b>รอทีมงานตรวจสอบตัวตน</b> · ผ่านแล้วจึงลงประกาศได้</>

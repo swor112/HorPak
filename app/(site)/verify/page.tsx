@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import LineConnect from '@/components/site/LineConnect';
 
-type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null };
+type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; line_user_id: string | null; line_friend: boolean };
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -31,7 +32,7 @@ function VerifyForm() {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return router.replace(`/login?next=/verify?kind=${kind}`);
-      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single();
+      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id,line_user_id,line_friend').eq('id', user.id).single();
       setMe(data as Profile);
       // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
       if (data) { setName(data.nickname ?? ''); setPhone(data.phone ?? ''); setLine(data.line_id ?? ''); }
@@ -44,12 +45,16 @@ function VerifyForm() {
 
   if (!me) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
 
+  // อนุมัติแล้ว: แนะนำเชื่อม LINE ก่อนไปลงประกาศ
   if (me.verify_status === 'approved') return (
-    <div className="wrap form"><div className="alert ok">ยืนยันตัวตนแล้ว ({me.verified_name})</div>
-      <Link className="btn" href={`/post/new?kind=${kind}`}>ไปลงประกาศ</Link></div>
+    <div className="wrap form" style={{ maxWidth: 560 }}>
+      <div className="alert ok">ทีมงานอนุมัติตัวตนแล้ว ({me.verified_name})</div>
+      <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after={`/post/new?kind=${kind}`} skipHref={`/post/new?kind=${kind}`} />
+      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${kind}`} style={{ display: 'flex', justifyContent: 'center' }}>ไปลงประกาศ</Link>}
+    </div>
   );
   if (me.verify_status === 'pending') return (
-    <div className="wrap form"><div className="alert lock-a"><b>ได้รับข้อมูลแล้ว</b><br />ทีมงานตรวจให้ภายใน 24 ชม. ผ่านแล้วลงประกาศได้เลย</div></div>
+    <div className="wrap form"><div className="alert lock-a"><b>ได้รับข้อมูลแล้ว</b><br />ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้เพื่อเชื่อม LINE รับแจ้งเตือนคนสนใจห้อง แล้วลงประกาศได้เลย</div></div>
   );
 
   const submit = async () => {
@@ -110,7 +115,7 @@ function VerifyForm() {
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
         <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
-        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ถ้าผ่าน ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก · ถ้าไม่ผ่าน รูปถูกลบทันที</p>
+        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง (ทั้งกรณีผ่านและไม่ผ่าน) จนกว่าทีมงานจะลบ เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
         <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปคู่บัตรและข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>

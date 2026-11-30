@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { REJECT_REASONS } from '@/lib/config';
 import { errText } from '@/lib/db';
 
-/** อนุมัติ / ไม่อนุมัติ ตัวตน · ผ่าน = เก็บรูปคู่บัตรไว้ · ไม่ผ่าน = ลบรูปทันที */
+/** อนุมัติ / ไม่อนุมัติ ตัวตน · เก็บรูปคู่บัตรไว้ทั้งสองกรณี จนกว่าแอดมินจะลบ */
 export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: string | null }) {
   const router = useRouter();
   const [reason, setReason] = useState(REJECT_REASONS[0]);
@@ -19,12 +19,7 @@ export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: strin
     setBusy(true); setErr('');
     const sb = createClient();
     const { error } = await sb.rpc('admin_review_verification', { p_id: id, p_approve: approve, p_reason: text });
-    // ผ่าน: เก็บรูปคู่บัตรไว้เป็นหลักฐานจนกว่าแอดมินจะลบ · ไม่ผ่าน: ลบรูปทันที (ถ้าลบไม่สำเร็จ ระบบลบให้เองภายในวันถัดไป)
-    if (!error && !approve && selfiePath) {
-      await sb.rpc('admin_open_file', { p_bucket: 'id-verification', p_path: selfiePath, p_purpose: `ลบรูปคู่บัตรที่ไม่ผ่าน #${id}` });
-      const rm = await sb.storage.from('id-verification').remove([selfiePath]);
-      if (!rm.error) await sb.rpc('admin_clear_verification_file', { p_id: id, p_which: 'selfie' });
-    }
+    // ผ่านหรือไม่ผ่าน: เก็บรูปคู่บัตรไว้เป็นหลักฐานจนกว่าแอดมินจะลบเอง (หน้าผู้ใช้ > ดูข้อมูลทั้งหมด)
     setBusy(false);
     if (error) setErr(errText(error)); else router.refresh();
   };
