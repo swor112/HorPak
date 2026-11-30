@@ -160,3 +160,55 @@ export function DeleteVerifyFile({ id, path, which }: { id: number; path: string
   };
   return <span><button type="button" className="btn sec" disabled={busy} onClick={go}>ลบ{label}</button>{err && <span className="err">{err}</span>}</span>;
 }
+
+type EditP = { nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null; account_type: string | null; verified_name: string | null };
+
+/** แอดมินแก้ข้อมูลผู้ใช้ (รวมชื่อตามบัตร) · ฐานข้อมูลบันทึกค่าเดิม → ค่าใหม่ทุกช่องที่เปลี่ยน */
+export function AdminProfileEdit({ userId, p }: { userId: string; p: EditP }) {
+  const { sb, busy, err, setErr } = useAct();
+  const router = useRouter();
+  const init = { nickname: p.nickname ?? '', phone: p.phone ?? '', line_id: p.line_id ?? '', dorm_name: p.dorm_name ?? '', account_type: p.account_type ?? '', verified_name: p.verified_name ?? '' };
+  const [v, setV] = useState(init);
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+  const changed = (Object.keys(init) as (keyof typeof init)[]).filter((k) => v[k].trim() !== init[k]);
+  const set = (k: keyof typeof init) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setV({ ...v, [k]: e.target.value }); setDone(false); setErr(''); };
+
+  const save = async () => {
+    if (!changed.length) return;
+    if (changed.includes('verified_name') && !window.confirm('แก้ชื่อตามบัตร? ชื่อผู้ลงประกาศในทุกประกาศของคนนี้จะเปลี่ยนตาม ตรวจกับรูปบัตรให้แน่ใจก่อน')) return;
+    setSaving(true); setErr('');
+    const patch: Record<string, string | null> = {};
+    for (const k of changed) patch[k] = v[k].trim() || null;
+    if (patch.phone) patch.phone = patch.phone.replace(/[^0-9]/g, '');
+    const { error } = await sb.from('profiles').update(patch).eq('id', userId);
+    setSaving(false);
+    if (error) return setErr(errText(error));
+    setDone(true); setOpen(false);
+    router.refresh();
+  };
+
+  if (!open) return <div className="adm-act">{done && <span className="okmsg">บันทึกแล้ว</span>}<button className="btn sec" onClick={() => setOpen(true)}>แก้ไขข้อมูล</button></div>;
+  return (
+    <div className="case-form" style={{ width: '100%' }}>
+      <div className="grid2" style={{ marginBottom: 0 }}>
+        <div><label htmlFor="e-vn">ชื่อตามบัตร</label><input id="e-vn" maxLength={120} value={v.verified_name} onChange={set('verified_name')} /></div>
+        <div><label htmlFor="e-nn">ชื่อเล่น</label><input id="e-nn" maxLength={120} value={v.nickname} onChange={set('nickname')} /></div>
+        <div><label htmlFor="e-ph">เบอร์โทร</label><input id="e-ph" type="tel" maxLength={15} value={v.phone} onChange={set('phone')} /></div>
+        <div><label htmlFor="e-li">LINE ID</label><input id="e-li" maxLength={50} value={v.line_id} onChange={set('line_id')} /></div>
+        <div><label htmlFor="e-dn">ชื่อหอ</label><input id="e-dn" maxLength={120} value={v.dorm_name} onChange={set('dorm_name')} /></div>
+        <div><label htmlFor="e-at">ประเภทบัญชี</label>
+          <select id="e-at" value={v.account_type} onChange={set('account_type')}>
+            <option value="">ไม่ระบุ</option><option value="seeker">หาห้อง</option><option value="owner">เจ้าของหอ</option><option value="resale">ขายต่อสัญญา</option>
+          </select></div>
+      </div>
+      <p className="note">ทุกช่องที่แก้จะถูกบันทึกว่าแอดมินคนไหนแก้ ค่าเดิมคืออะไร</p>
+      {err && <div className="err">{err}</div>}
+      <div className="adm-act" style={{ marginTop: 6 }}>
+        <button className="btn" disabled={busy || saving || !changed.length} onClick={save}>{saving ? 'กำลังบันทึก...' : `บันทึก${changed.length ? ` (${changed.length} ช่อง)` : ''}`}</button>
+        <button className="btn sec" onClick={() => { setV(init); setOpen(false); }}>ยกเลิก</button>
+      </div>
+    </div>
+  );
+}
