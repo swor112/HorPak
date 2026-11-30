@@ -299,3 +299,6 @@ nav.menu .acct-menu a,nav.menu .acct-menu button{justify-content:flex-start;text
 .sfile img{width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .sfile-btn{display:inline-flex;flex-direction:column;gap:4px}
 .privacy ul{margin:0;padding-left:20px;display:grid;gap:6px}.privacy table.kv th{width:38%;white-space:normal;vertical-align:top}.privacy table.kv td{text-align:left;white-space:normal;font-weight:400}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:64px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--p);font:inherit;font-size:13px;cursor:pointer;padding:6px 8px}
+a.btn{text-decoration:none}
