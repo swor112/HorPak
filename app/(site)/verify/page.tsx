@@ -22,6 +22,7 @@ function VerifyForm() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [line, setLine] = useState('');
+  const [card, setCard] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
   const [doc, setDoc] = useState<File | null>(null);
   const [ok, setOk] = useState(false);
@@ -63,6 +64,7 @@ function VerifyForm() {
     if (!name.trim()) miss.push('ชื่อ-นามสกุลตามบัตร');
     if (!phone.trim()) miss.push('เบอร์โทร');
     if (!line.trim()) miss.push('LINE ID');
+    if (!card) miss.push('รูปหน้าบัตรประชาชน');
     if (!selfie) miss.push('รูปถ่ายคู่บัตรประชาชน');
     if (kind === 'resale' && !doc) miss.push('สัญญาเช่า');
     if (!ok) miss.push('ความยินยอม');
@@ -74,6 +76,9 @@ function VerifyForm() {
       const selfiePath = `${me.id}/selfie-${t}.${ext(selfie!)}`;
       const up1 = await sb.storage.from('id-verification').upload(selfiePath, selfie!, { contentType: selfie!.type });
       if (up1.error) throw up1.error;
+      const cardPath = `${me.id}/card-${t}.${ext(card!)}`;
+      const up0 = await sb.storage.from('id-verification').upload(cardPath, card!, { contentType: card!.type });
+      if (up0.error) throw up0.error;
       let docPath: string | null = null;
       if (doc) {
         docPath = `${me.id}/doc-${t}.${ext(doc)}`;
@@ -81,7 +86,7 @@ function VerifyForm() {
         if (up2.error) throw up2.error;
       }
       const { error } = await sb.rpc('submit_verification', {
-        p_kind: kind, p_full_name: name, p_phone: phone, p_line: line, p_code: code, p_selfie_path: selfiePath, p_doc_path: docPath,
+        p_kind: kind, p_full_name: name, p_phone: phone, p_line: line, p_code: code, p_selfie_path: selfiePath, p_card_path: cardPath, p_doc_path: docPath,
       });
       if (error) throw error;
       setMe({ ...me, verify_status: 'pending' });
@@ -105,18 +110,25 @@ function VerifyForm() {
           <div><label htmlFor="vphone">เบอร์โทรศัพท์ <em>*</em></label><input id="vphone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
           <div><label htmlFor="vline">LINE ID <em>*</em></label><input id="vline" maxLength={50} value={line} onChange={(e) => setLine(e.target.value)} /></div>
         </div>
-        <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol>
+        <div className="howto"><b>1. รูปหน้าบัตรประชาชน</b><ol>
+          <li>วางบัตรบนพื้นเรียบ ถ่ายตรง ๆ ให้เห็นทั้งใบ ตัวหนังสืออ่านออก ไม่สะท้อนแสง</li>
+          <li>ต้องเห็นชื่อ-นามสกุล รูปหน้า และวันหมดอายุชัดเจน</li>
+          <li>ควรปิดช่องศาสนาและหมู่เลือด (ไม่จำเป็นต่อการตรวจ)</li></ol></div>
+        <label htmlFor="vcard">รูปหน้าบัตรประชาชน <em>*</em></label>
+        <input id="vcard" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setCard(e.target.files?.[0] ?? null)} />
+        <div className="howto"><b>2. รูปถ่ายคู่บัตรประชาชน</b><ol>
           <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
           <li>ถือกระดาษเขียนรหัส <b className="vcode">{code || 'กำลังโหลด...'}</b> ไว้ในรูปด้วย</li>
-          <li>ควรปิดช่องศาสนาและหมู่เลือดบนบัตร (ไม่จำเป็นต่อการตรวจ)</li></ol></div>
+          </ol></div>
         <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
         <input id="vselfie" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
-        <label htmlFor="vdoc" style={{ marginTop: 10 }}>
+        <div className="howto"><b>3. {kind === 'resale' ? 'สัญญาเช่า' : 'หลักฐานความเป็นเจ้าของหอ'}</b></div>
+        <label htmlFor="vdoc">
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
         <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
         <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง (ทั้งกรณีผ่านและไม่ผ่าน) จนกว่าทีมงานจะลบ เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
-        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปคู่บัตรและข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>
       </div>

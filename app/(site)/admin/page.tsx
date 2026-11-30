@@ -84,11 +84,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
             <div className="imgs">
+              {v.card_path && <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ตรวจตัวตน #${v.id}`} />}
               <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ตรวจตัวตน #${v.id}`} />
               {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ตรวจตัวตน #${v.id}`} />}
             </div>
             <b style={{ fontSize: 14 }}>เช็กก่อนอนุมัติ</b>
-            <ul><li>หน้าคนในรูปตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
+            <ul><li>รูปหน้าบัตรชัด อ่านชื่อและวันหมดอายุได้</li><li>หน้าคนในรูปคู่บัตรตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
             <VerifyReview id={v.id} selfiePath={v.selfie_path} />
           </div>
         ))}
@@ -335,7 +336,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'users' && sp.u) {
     // ดูข้อมูลทั้งหมดของผู้ใช้ 1 คน (ใช้ admin_export_user จึงถูกบันทึกในประวัติทุกครั้งที่เปิด)
     const { data, error } = await sb.rpc('admin_export_user', { p_user: sp.u });
-    type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
+    type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; card_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
     type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
     type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
       profile: { role: string; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null; line_user_id: string | null; line_friend: boolean };
@@ -370,10 +371,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
               <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่ง {fmtTime(v.submitted_at)}{v.reviewed_at ? ` · ตรวจ ${fmtTime(v.reviewed_at)}` : ''}{v.reason ? ` · ${v.reason}` : ''}</span>
               <div className="imgs">
+                <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
                 <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
                 {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />}
               </div>
               {v.status !== 'pending' && <div className="adm-act">
+                {v.card_path && <DeleteVerifyFile id={v.id} path={v.card_path} which="card" />}
                 {v.selfie_path && <DeleteVerifyFile id={v.id} path={v.selfie_path} which="selfie" />}
                 {v.doc_path && <DeleteVerifyFile id={v.id} path={v.doc_path} which="doc" />}
               </div>}
