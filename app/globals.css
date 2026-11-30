@@ -302,3 +302,11 @@ nav.menu .acct-menu a,nav.menu .acct-menu button{justify-content:flex-start;text
 .pw-wrap{position:relative}.pw-wrap input{padding-right:64px}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--p);font:inherit;font-size:13px;cursor:pointer;padding:6px 8px}
 a.btn{text-decoration:none}
+/* ปุ่ม Google / LINE */
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#1f1f1f;font:inherit;font-weight:600;cursor:pointer}
+.gbtn:hover{background:#f7f8fa}.gbtn:disabled{opacity:.6;cursor:wait}
+.who button.on{border-color:var(--p)}
+.lbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border:0;border-radius:6px;background:#06c755;color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.lbtn:hover{background:#05b34c}.lbtn:disabled{opacity:.6}
+.line-card{border:1px solid light-dark(#c9e9d4,#24452f);background:light-dark(#f1fbf4,#13281c);border-radius:10px;padding:16px;margin:12px 0}
+.line-card h2{margin-bottom:6px}.line-card ul{margin:8px 0 12px;padding-left:20px;font-size:14px}

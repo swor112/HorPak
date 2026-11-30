@@ -146,9 +146,9 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
 }
 
 /** ลบไฟล์ยืนยันตัวตนที่เก็บไว้ (รูปคู่บัตร / เอกสารแนบ) · บันทึกในประวัติแอดมิน */
-export function DeleteVerifyFile({ id, path, which }: { id: number; path: string; which: 'selfie' | 'doc' }) {
+export function DeleteVerifyFile({ id, path, which }: { id: number; path: string; which: 'selfie' | 'card' | 'doc' }) {
   const { sb, busy, err, setErr, rpc } = useAct();
-  const label = which === 'selfie' ? 'รูปคู่บัตร' : 'เอกสารแนบ';
+  const label = which === 'selfie' ? 'รูปคู่บัตร' : which === 'card' ? 'รูปหน้าบัตร' : 'เอกสารแนบ';
   const go = async () => {
     if (!window.confirm(`ลบ${label}นี้ถาวร? กู้คืนไม่ได้`)) return;
     setErr('');

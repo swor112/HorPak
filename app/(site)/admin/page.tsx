@@ -7,6 +7,7 @@ import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
 import SecureFile from './SecureFile';
+import LineAdmin from './LineAdmin';
 import { DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
@@ -23,11 +24,11 @@ const ACTION_TH: Record<string, string> = {
   role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
   report_actioned: 'ซ่อนประกาศจากรายงาน', report_dismissed: 'ยกเลิกรายงาน',
   dispute_investigating: 'รับเรื่องข้อพิพาท', dispute_refunded: 'คืนเงิน', dispute_closed: 'ปิดข้อพิพาท',
-  pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
+  pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', line_broadcast: 'ส่ง LINE ถึงคนลงประกาศ', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
 };
 const TABS = [
   ['overview', 'ภาพรวม'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
-  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['log', 'ประวัติ'],
+  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['line', 'แจ้งเตือน LINE'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['log', 'ประวัติ'],
 ] as const;
 
 type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string };
@@ -83,11 +84,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
             <div className="imgs">
+              {v.card_path && <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ตรวจตัวตน #${v.id}`} />}
               <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ตรวจตัวตน #${v.id}`} />
               {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ตรวจตัวตน #${v.id}`} />}
             </div>
             <b style={{ fontSize: 14 }}>เช็กก่อนอนุมัติ</b>
-            <ul><li>หน้าคนในรูปตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
+            <ul><li>รูปหน้าบัตรชัด อ่านชื่อและวันหมดอายุได้</li><li>หน้าคนในรูปคู่บัตรตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
             <VerifyReview id={v.id} selfiePath={v.selfie_path} />
           </div>
         ))}
@@ -208,6 +210,43 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  if (tab === 'line') {
+    const [{ data: sellers }, { data: logs }] = await Promise.all([
+      sb.from('profiles').select('id,line_user_id,line_friend').eq('verify_status', 'approved'),
+      sb.from('line_messages').select('id,kind,user_id,body,status,error,created_at').order('created_at', { ascending: false }).limit(50),
+    ]);
+    const all = sellers ?? [];
+    const ok = all.filter((p) => p.line_user_id && p.line_friend).length;
+    const blocked = all.filter((p) => p.line_user_id && !p.line_friend).length;
+    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    const { count: monthSent } = await sb.from('line_messages').select('id', { count: 'exact', head: true }).eq('status', 'sent').gte('created_at', month.toISOString());
+    body = (
+      <>
+        <div className="ktiles">
+          <div className="kt"><span className="kl">คนลงประกาศที่ยืนยันแล้ว</span><b className="kv">{all.length}</b></div>
+          <div className="kt"><span className="kl">เชื่อม LINE และรับแจ้งเตือนได้</span><b className="kv">{ok}</b></div>
+          <div className="kt"><span className="kl">เชื่อมแล้วแต่บล็อก OA</span><b className="kv">{blocked}</b></div>
+          <div className="kt"><span className="kl">ส่งสำเร็จเดือนนี้ (จากเว็บ)</span><b className="kv">{monthSent ?? 0}</b></div>
+        </div>
+        <div className="box"><h2>ส่งข้อความถึงคนลงประกาศ</h2>
+          <p className="note" style={{ marginTop: -6 }}>ระบบส่ง LINE อัตโนมัติแค่ตอนมีคนขอห้อง นอกนั้นแอดมินส่งเองจากตรงนี้ · นักศึกษาไม่ได้รับ LINE</p>
+          <LineAdmin />
+        </div>
+        <div className="box"><h2>ประวัติการส่ง (50 ล่าสุด)</h2>
+          {(logs ?? []).length === 0 && <p className="note">ยังไม่มีการส่ง</p>}
+          {(logs ?? []).map((l) => (
+            <div className="adm-row" key={l.id}><div>
+              <span className={`pill ${l.status === 'sent' ? 'ok' : l.status === 'failed' ? 'red' : ''}`}>{l.status === 'sent' ? 'ส่งแล้ว' : l.status === 'failed' ? 'ส่งไม่สำเร็จ' : 'ข้าม'}</span>
+              {' '}{l.kind === 'request' ? 'แจ้งคำขอห้อง' : 'แอดมินส่ง'} · <span className="note">{fmtTime(l.created_at)}</span>
+              {l.user_id && <> · <Link href={`/admin?tab=users&u=${l.user_id}`}>ดูผู้รับ</Link></>}
+              <div className="note" style={{ whiteSpace: 'pre-line' }}>{l.body.slice(0, 160)}{l.error ? ` · ${l.error.slice(0, 120)}` : ''}</div>
+            </div></div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
   if (tab === 'pdpa') {
     const [{ data: logs }, { data: purges }, { data: users }] = await Promise.all([
       sb.from('file_access_log').select('*').order('at', { ascending: false }).limit(100),
@@ -223,7 +262,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <>
         <div className="box"><h2>การเก็บและลบไฟล์ส่วนบุคคล</h2>
           <Rows3 rows={[
-            ['รูปคู่บัตรและเอกสารแนบ', `${RETENTION.verified} · ${RETENTION.rejected}`],
+            ['รูปคู่บัตรและเอกสารแนบ', RETENTION.verified],
             ['สลิปโอนเงิน', `${RETENTION.slip} (ถ้ามีข้อพิพาทค้าง จะรอจนปิดเรื่อง)`],
           ]} />
           <p className="note">ระบบตรวจทุกวันตอน 03:00 · ครั้งล่าสุด {last ? `${fmtTime(last.at)} ลบรูปบัตร ${last.detail.selfies}, เอกสาร ${last.detail.docs}, สลิป ${last.detail.slips} ไฟล์` : 'ยังไม่มีไฟล์ครบกำหนด'}</p>
@@ -297,10 +336,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'users' && sp.u) {
     // ดูข้อมูลทั้งหมดของผู้ใช้ 1 คน (ใช้ admin_export_user จึงถูกบันทึกในประวัติทุกครั้งที่เปิด)
     const { data, error } = await sb.rpc('admin_export_user', { p_user: sp.u });
-    type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
+    type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; card_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
     type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
     type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
-      profile: { role: string; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null };
+      profile: { role: string; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null; line_user_id: string | null; line_friend: boolean };
       verifications: V[]; posts: { id: number; dorm_name: string; status: string; kind: string; created_at: string }[];
       requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
     const x = data as X | null;
@@ -318,10 +357,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ['สมัครเมื่อ', x.account ? fmtTime(x.account.created_at) : '-'],
             ['เข้าใช้ล่าสุด', x.account?.last_sign_in_at ? fmtTime(x.account.last_sign_in_at) : '-'],
             ['สถานะบัญชี', x.profile.banned_at ? `ถูกระงับ (${x.profile.ban_reason})` : 'ปกติ'],
+            ['LINE แจ้งเตือน', x.profile.line_user_id ? (x.profile.line_friend ? 'เชื่อมแล้ว รับแจ้งเตือนได้' : 'เชื่อมแล้ว แต่บล็อก OA') : 'ยังไม่เชื่อม'],
             ['จำนวน', `ประกาศ ${x.posts.length} · ขอติดต่อ ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
           ]} />
           <div style={{ marginTop: 10 }}><PdpaUserTools userId={sp.u} email={x.account?.email ?? ''} isAdmin={x.profile.role === 'admin'} isSelf={sp.u === user!.id} /></div>
         </div>
+        {x.profile.line_user_id && x.profile.line_friend && <div className="box"><h2>ส่ง LINE หาคนนี้</h2><LineAdmin userId={sp.u} userLabel={x.account?.email ?? ''} /></div>}
 
         <div className="box adm"><h2>หลักฐานยืนยันตัวตน</h2>
           {x.verifications.length === 0 && <p className="note">ไม่เคยส่งยืนยันตัวตน</p>}
@@ -330,10 +371,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
               <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่ง {fmtTime(v.submitted_at)}{v.reviewed_at ? ` · ตรวจ ${fmtTime(v.reviewed_at)}` : ''}{v.reason ? ` · ${v.reason}` : ''}</span>
               <div className="imgs">
+                <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
                 <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
                 {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />}
               </div>
               {v.status !== 'pending' && <div className="adm-act">
+                {v.card_path && <DeleteVerifyFile id={v.id} path={v.card_path} which="card" />}
                 {v.selfie_path && <DeleteVerifyFile id={v.id} path={v.selfie_path} which="selfie" />}
                 {v.doc_path && <DeleteVerifyFile id={v.id} path={v.doc_path} which="doc" />}
               </div>}
