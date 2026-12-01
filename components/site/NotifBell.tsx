@@ -1,0 +1,88 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
+import Icon, { type IconName } from './Icon';
+
+type N = { id: number; kind: 'booking' | 'system' | 'admin' | 'news' | 'update'; title: string; body: string | null; link: string | null; created_at: string };
+
+const KIND: Record<N['kind'], { icon: IconName; label: string }> = {
+  booking: { icon: 'calendar', label: 'การจอง' },
+  system: { icon: 'shield', label: 'ระบบ' },
+  admin: { icon: 'megaphone', label: 'จากทีมงาน' },
+  news: { icon: 'news', label: 'ข่าวสาร' },
+  update: { icon: 'sparkles', label: 'อัปเดต' },
+};
+
+const ago = (t: string) => {
+  const m = Math.max(0, Math.round((Date.now() - +new Date(t)) / 60000));
+  if (m < 1) return 'เมื่อกี้';
+  if (m < 60) return `${m} นาทีที่แล้ว`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} ชม.ที่แล้ว`;
+  const d = Math.round(h / 24);
+  return d < 7 ? `${d} วันที่แล้ว` : new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+};
+
+/**
+ * กระดิ่งแจ้งเตือน: ตัวเลขยังไม่อ่าน · กดเปิดแล้วโหลดรายการล่าสุด และนับว่าอ่านแล้วทั้งหมด
+ * มีทั้งแจ้งเตือนจากระบบ (จอง ยืนยันตัวตน คืนเงิน ข้อความทีมงาน) และข่าวสาร/อัปเดตที่แอดมินส่ง
+ */
+export default function NotifBell({ unread: init, seenAt }: { unread: number; seenAt: string | null }) {
+  const sb = useMemo(() => createClient(), []);
+  const [unread, setUnread] = useState(init);
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<N[] | null>(null);
+  const [lastSeen, setLastSeen] = useState(seenAt);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setUnread(init); }, [init]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (!next) return;
+    const { data } = await sb.from('notifications').select('id,kind,title,body,link,created_at').order('created_at', { ascending: false }).limit(30);
+    setItems((data as N[] | null) ?? []);
+    if (unread > 0) { await sb.rpc('notif_mark_seen'); setUnread(0); setTimeout(() => setLastSeen(new Date().toISOString()), 4000); }
+  };
+
+  return (
+    <div className="bell" ref={box}>
+      <button type="button" className={`bell-b${unread ? ' has' : ''}`} onClick={toggle} aria-expanded={open} aria-haspopup="true"
+        aria-label={unread ? `แจ้งเตือน ยังไม่อ่าน ${unread} รายการ` : 'แจ้งเตือน'}>
+        <Icon name="bell" size={21} />
+        {unread > 0 && <span className="bell-n">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="bell-p" role="dialog" aria-label="แจ้งเตือน">
+          <div className="bell-h"><b>แจ้งเตือน</b></div>
+          {items === null ? <p className="bell-e">กำลังโหลด...</p>
+            : items.length === 0 ? <div className="bell-e"><Icon name="bell" size={28} /><span>ยังไม่มีแจ้งเตือน</span></div>
+            : <ul className="bell-l">
+                {items.map((n) => {
+                  const fresh = !lastSeen || +new Date(n.created_at) > +new Date(lastSeen);
+                  const inner = <>
+                    <span className={`bn-i k-${n.kind}`}><Icon name={KIND[n.kind].icon} size={18} /></span>
+                    <span className="bn-t"><b>{n.title}</b>{n.body && <span>{n.body}</span>}<small>{KIND[n.kind].label} · {ago(n.created_at)}</small></span>
+                    {fresh && <span className="bn-dot" aria-label="ใหม่" />}
+                  </>;
+                  return <li key={n.id} className={fresh ? 'new' : undefined}>
+                    {n.link ? <Link href={n.link} onClick={() => setOpen(false)}>{inner}</Link> : <div>{inner}</div>}
+                  </li>;
+                })}
+              </ul>}
+        </div>
+      )}
+    </div>
+  );
+}
