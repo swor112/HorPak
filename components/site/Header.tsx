@@ -1,26 +1,36 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import SignOutButton from './SignOutButton';
+import NavLinks, { NavFallback } from './NavLinks';
+import Icon from './Icon';
+import ThemeToggle from './ThemeToggle';
 
 /**
- * หัวเว็บ: ประเภทประกาศ (เช่า/ขายต่อ) เลือกที่แท็บหน้าแรกแล้ว ไม่ซ้ำในเมนู
- * ล็อกอินแล้ว เมนูรองเก็บไว้ในปุ่ม "บัญชี" ให้แถวบนไม่รก
+ * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
+ * จอเล็ก: เมนูหลักซ่อน (ใช้แท็บในกล่องค้นหาแทน) เมนูผู้ใช้เหลือแต่ไอคอน
  */
 export default async function Header() {
   const { user, profile } = await getMe();
   const banned = !!profile?.banned_at;
+  const seller = user && profile?.account_type !== 'seeker';
   return (
     <>
-      <header className="top"><div className="wrap">
-        <Link href="/" className="logo"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></Link>
-        <nav className="menu">
-          {user && <Link href="/saved" className="m-fav" aria-label="ที่ถูกใจ"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.1 0 3.7 1.1 4.6 2.6.9-1.5 2.5-2.6 4.6-2.6 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" /></svg><span>ที่ถูกใจ</span></Link>}
-          {user && <Link href="/mine">การจองของฉัน</Link>}
-          {user && profile?.account_type !== 'seeker' && <Link href="/seller">ประกาศของฉัน</Link>}
-          {!banned && <Link href="/post/new" className="cta">ลงประกาศ</Link>}
+      <header className="nav2"><div className="wrap"><div className="bar2">
+        <Link href="/" className="brand" aria-label="หอชัวร์ มหาสารคาม หน้าแรก">
+          <span className="mark"><Icon name="home" size={26} /></span>
+          <span className="name"><b>หอชัวร์</b><small>มหาสารคาม</small></span>
+        </Link>
+        <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
+        <nav className="nav-user" aria-label="บัญชีของฉัน">
+          <ThemeToggle />
+          {user && <Link href="/saved" className="iconlink fav-l" title="ที่ถูกใจ"><Icon name="heart" /><span>ที่ถูกใจ</span></Link>}
+          {user && <Link href="/mine" className="iconlink" title="การจองของฉัน"><Icon name="calendar" /><span>การจองของฉัน</span></Link>}
+          {seller && <Link href="/seller" className="iconlink" title="ประกาศของฉัน"><Icon name="list" /><span>ประกาศของฉัน</span></Link>}
+          {!banned && <Link href="/post/new" className="cta2"><Icon name="plus" size={16} /><span>ลงประกาศ</span></Link>}
           {user ? (
             <details className="acct">
-              <summary>บัญชี</summary>
+              <summary aria-label="เมนูบัญชี"><span className="ava"><Icon name="user" size={17} /></span><span className="acct-t">บัญชี</span></summary>
               <div className="acct-menu">
                 {profile?.role === 'admin' && <Link href="/admin">หน้าแอดมิน</Link>}
                 <Link href="/account">ข้อมูลของฉัน</Link>
@@ -28,9 +38,9 @@ export default async function Header() {
                 <SignOutButton />
               </div>
             </details>
-          ) : <Link href="/login">เข้าสู่ระบบ</Link>}
+          ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>เข้าสู่ระบบ</span></Link>}
         </nav>
-      </div></header>
+      </div></div></header>
       {banned && (
         <div className="ban-bar"><div className="wrap">
           <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้
