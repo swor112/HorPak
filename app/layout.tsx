@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import './globals.css';
 import { getTheme } from '@/lib/theme-server';
 import { themeCss } from '@/lib/theme';
@@ -10,8 +11,11 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const css = themeCss(await getTheme());
+  // ธีมที่ผู้ใช้เลือก (ขาว/ดำ) เก็บในคุกกี้ · ไม่ได้เลือก = ตามการตั้งค่าเครื่อง
+  const pick = (await cookies()).get('theme')?.value;
+  const mode = pick === 'light' || pick === 'dark' ? pick : undefined;
   return (
-    <html lang="th">
+    <html lang="th" data-theme={mode}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}

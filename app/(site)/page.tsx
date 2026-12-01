@@ -83,12 +83,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             })}
           </div>
           {f.kind && <input type="hidden" name="kind" value={f.kind} />}
+          {f.area && <input type="hidden" name="area" value={f.area} />}
           <div className="sform sx-form">
-            <div><label htmlFor="sArea">เขต</label>
-              <select id="sArea" name="area" defaultValue={f.area ?? ''}>
-                <option value="">ทั้งจังหวัด</option>
-                {Object.entries(AREAS).map(([k, a]) => <option key={k} value={k}>{a.n}</option>)}
-              </select></div>
             <div><label htmlFor="sZone">โซน</label>
               <select id="sZone" name="zone" defaultValue={f.zone ?? ''}>
                 <option value="">ทุกโซน</option>

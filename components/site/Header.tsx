@@ -4,6 +4,7 @@ import { getMe } from '@/lib/supabase/server';
 import SignOutButton from './SignOutButton';
 import NavLinks, { NavFallback } from './NavLinks';
 import Icon from './Icon';
+import ThemeToggle from './ThemeToggle';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
@@ -22,6 +23,7 @@ export default async function Header() {
         </Link>
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
         <nav className="nav-user" aria-label="บัญชีของฉัน">
+          <ThemeToggle />
           {user && <Link href="/saved" className="iconlink fav-l" title="ที่ถูกใจ"><Icon name="heart" /><span>ที่ถูกใจ</span></Link>}
           {user && <Link href="/mine" className="iconlink" title="การจองของฉัน"><Icon name="calendar" /><span>การจองของฉัน</span></Link>}
           {seller && <Link href="/seller" className="iconlink" title="ประกาศของฉัน"><Icon name="list" /><span>ประกาศของฉัน</span></Link>}

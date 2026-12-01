@@ -486,10 +486,10 @@ header.nav2 .acct-menu{border-radius:14px;box-shadow:var(--shadow)}
   background:light-dark(#eef3fb,#1d2633);transition:background .15s,color .15s,box-shadow .15s}
 .sx-tabs a:hover{color:var(--p)}
 .sx-tabs a.on{color:#fff;background:linear-gradient(135deg,var(--p2),var(--p));box-shadow:0 6px 16px color-mix(in srgb,var(--p) 35%,transparent)}
-.sx-form{grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:12px}
+.sx-form{grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px}
 .sx-form label{font-weight:600;color:var(--navy)}
 .sx-go{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 26px;font-size:17px;border-radius:16px}
-@media(max-width:1000px){.sx-form{grid-template-columns:repeat(3,minmax(0,1fr))}.sx-go{grid-column:1/-1}}
+@media(max-width:1000px){.sx-form{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-go{grid-column:1/-1}}
 @media(max-width:560px){.sx{margin-top:-60px;padding:10px 12px 12px;border-radius:20px}.sx-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sx-tabs{margin-bottom:12px}.sx-tabs a{padding:9px 13px}}
 .sx .amen-filter{margin-top:12px}
 .sx .amen-filter summary{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--navy);cursor:pointer}
@@ -547,3 +547,13 @@ footer.foot2 .wrap{display:flex;justify-content:space-between;align-items:center
 /* ปุ่มเข้าสู่ระบบ: คงข้อความไว้ทุกขนาดจอ (คนใหม่ต้องเห็นชัด) */
 @media(max-width:860px){.nav-user .iconlink.login-l span{display:inline}.iconlink.login-l{padding:9px 10px;font-weight:600;color:var(--p)}}
 body:has(> main){display:flex;flex-direction:column;min-height:100vh}body > main{flex:1 0 auto}
+/* ปุ่มสลับธีม ขาว/ดำ */
+.theme-t{border:0;background:none;padding:6px;cursor:pointer;border-radius:999px;display:inline-flex}
+.theme-t:disabled{opacity:.6;cursor:default}
+.tt-track{position:relative;width:50px;height:28px;border-radius:999px;background:light-dark(#e3ecfb,#26324a);border:1px solid var(--line);transition:background .25s}
+.tt-knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#f59e0b;
+  box-shadow:0 2px 6px #0003;transition:transform .25s cubic-bezier(.4,1.4,.6,1),background .25s,color .25s}
+.tt-track.on{background:linear-gradient(135deg,#1e2a44,#0b1222)}
+.tt-track.on .tt-knob{transform:translateX(22px);background:#0f172a;color:#9ec5ff}
+.theme-t:hover .tt-track{border-color:var(--p)}
+@media(max-width:520px){.theme-t{padding:4px 2px}.tt-track{width:44px;height:26px}.tt-knob{width:20px;height:20px}.tt-track.on .tt-knob{transform:translateX(18px)}}
