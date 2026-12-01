@@ -1,0 +1,31 @@
+/** ไอคอนเส้น (stroke) ชุดเดียวทั้งเว็บ · ใช้ currentColor จึงเปลี่ยนสีตามตัวหนังสือ */
+const P: Record<string, React.ReactNode> = {
+  home: <><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></>,
+  building: <><path d="M4 20.5V5.5l8-2.5v17.5" /><path d="M12 8.5l8 2.5v9.5" /><path d="M2.5 20.5h19" /><path d="M7 8h2M7 11.5h2M7 15h2M15 13.5h2M15 17h2" /></>,
+  bed: <><path d="M3 18.5V6" /><path d="M3 14h18v4.5" /><path d="M21 14v-2.5a3 3 0 0 0-3-3h-7v5.5" /><circle cx="7" cy="11" r="1.8" /></>,
+  swap: <><path d="M4 9a8 8 0 0 1 14-3.5L20 8" /><path d="M20 3.5V8h-4.5" /><path d="M20 15a8 8 0 0 1-14 3.5L4 16" /><path d="M4 20.5V16h4.5" /></>,
+  tag: <><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z" /><circle cx="8.5" cy="8.5" r="1.6" /></>,
+  heart: <path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 2.9 4 6.6 4c2.1 0 3.7 1.1 4.6 2.6.9-1.5 2.5-2.6 4.6-2.6 3.7 0 5.7 3.9 4.2 7.3-2 4.6-8 9.2-8 9.2z" />,
+  bolt: <path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z" />,
+  shield: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6z" /><path d="m8.8 12 2.2 2.2 4.3-4.4" /></>,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>,
+  filter: <path d="M3.5 5h17l-6.5 8v6l-4 1.5V13z" />,
+  megaphone: <><path d="M3.5 10v4a1 1 0 0 0 1 1h2.5l8.5 4.5v-15L7 9H4.5a1 1 0 0 0-1 1z" /><path d="M7.5 15l1.5 5h2.5l-1-4.5" /><path d="M19 9.5a3.5 3.5 0 0 1 0 5" /></>,
+  refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4.5V11h-6.5" /></>,
+  calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="m9 15 2 2 4-4" /></>,
+  list: <><path d="M9 6.5h11.5M9 12h11.5M9 17.5h11.5" /><circle cx="4.5" cy="6.5" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="17.5" r="1" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6" /></>,
+  login: <><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" /><path d="M10 16.5 14.5 12 10 7.5M14.5 12H3.5" /></>,
+  down: <path d="m6 9 6 6 6-6" />,
+  pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+};
+
+export type IconName = keyof typeof P;
+
+export default function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg className={`ic${className ? ` ${className}` : ''}`} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{P[name]}</svg>
+  );
+}

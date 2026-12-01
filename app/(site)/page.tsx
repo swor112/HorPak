@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
+import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, roomPrice, type Post } from '@/lib/db';
 import { AMENITIES } from '@/lib/amenities';
@@ -52,25 +53,37 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     return `/?${sp}`;
   };
 
+  const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.max || f.g || am.length);
+  const kindIcon = { all: 'home', rent: 'bed', resale: 'swap' } as const;
+
   return (
-    <section>
-      <div className="hero">
-        <div className="bg" aria-hidden="true"></div>
-        <div className="wrap">
-          <h1>{theme?.hero_title || DEFAULT_THEME.title}</h1>
-          <p className="sub">{theme?.hero_sub || DEFAULT_THEME.sub}</p>
-          <div style={{ height: 'clamp(120px,16vw,170px)' }}></div>
+    <section className="home2">
+      <div className="hx">
+        <div className="hx-bg" aria-hidden="true" />
+        <div className="wrap hx-in">
+          <h1 className="hx-title">
+            <span className="b1">หอชัวร์</span> <span className="b2">มหาสารคาม<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span>
+            <svg className="spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 22 3 12M17 15l1-12M26 20l10-8" /></svg>
+          </h1>
+          <p className="hx-tag">&ldquo;{theme?.hero_title || DEFAULT_THEME.title}&rdquo;</p>
+          {theme?.hero_sub && <p className="hx-sub">{theme.hero_sub}</p>}
+          <ul className="hx-chips">
+            <li><span className="ci"><Icon name="bolt" size={20} /></span><span>ค้นหาง่าย<br />รวดเร็ว</span></li>
+            <li><span className="ci"><Icon name="shield" size={20} /></span><span>ข้อมูลเชื่อถือได้<br /><small>ผู้ลงประกาศยืนยันตัวตน</small></span></li>
+            <li><span className="ci"><Icon name="heart" size={20} /></span><span>ตอบโจทย์<br />ทุกไลฟ์สไตล์</span></li>
+          </ul>
         </div>
       </div>
       <div className="wrap">
-        <form className="search" action="/">
-          <div className="tabs">
-            {Object.entries(KINDS).map(([k, n]) => (
-              <Link key={k} href={kindTab(k)} className={(f.kind ?? 'all') === k ? 'on' : undefined}>{n}</Link>
-            ))}
+        <form className="sx" action="/">
+          <div className="sx-tabs" role="tablist" aria-label="ประเภทประกาศ">
+            {Object.entries(KINDS).map(([k, n]) => {
+              const on = (f.kind ?? 'all') === k;
+              return <Link key={k} href={kindTab(k)} role="tab" aria-selected={on} className={on ? 'on' : undefined}><Icon name={kindIcon[k as keyof typeof kindIcon]} size={19} />{n}</Link>;
+            })}
           </div>
           {f.kind && <input type="hidden" name="kind" value={f.kind} />}
-          <div className="sform">
+          <div className="sform sx-form">
             <div><label htmlFor="sArea">เขต</label>
               <select id="sArea" name="area" defaultValue={f.area ?? ''}>
                 <option value="">ทั้งจังหวัด</option>
@@ -89,10 +102,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               <select id="sMax" name="max" defaultValue={f.max ?? ''}><option value="">ไม่จำกัด</option>{[2000, 2500, 3000, 3500, 4000].map((v) => <option key={v} value={v}>{baht(v)}</option>)}</select></div>
             <div><label htmlFor="sG">ประเภทหอ</label>
               <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">ทั้งหมด</option><option value="female">รับผู้หญิง</option><option value="male">รับผู้ชาย</option></select></div>
-            <button className="btn">ค้นหา</button>
+            <button className="btn sx-go"><Icon name="search" size={20} />ค้นหา</button>
           </div>
           <details className="amen-filter" open={am.length > 0}>
-            <summary>ต้องมีสิ่งอำนวยความสะดวก{am.length ? ` (เลือกไว้ ${am.length})` : ''}</summary>
+            <summary><Icon name="filter" size={17} />ต้องมีสิ่งอำนวยความสะดวก{am.length ? ` (เลือกไว้ ${am.length})` : ''}</summary>
             <div className="amen-pick">
               {AMENITIES.map((a) => (
                 <label key={a.key} className={`chk amen ${am.includes(a.key) ? 'on' : ''}`}>
@@ -104,10 +117,36 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         </form>
       </div>
       <div className="wrap">
-        <div className="bar"><div>พบ <b>{posts.length}</b> ประกาศ{f.kind && f.kind !== 'all' ? ` · ${KINDS[f.kind as keyof typeof KINDS] ?? ''}` : ''}</div></div>
+        <div className="rhead">
+          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>พบ <b>{posts.length}</b> ประกาศ{f.kind && f.kind !== 'all' ? <small> · {KINDS[f.kind as keyof typeof KINDS] ?? ''}</small> : null}</h2>
+          <svg className="skyline" viewBox="0 0 420 70" aria-hidden="true">
+            <path d="M0 68h420M20 68V46h26v22M52 68V34h34v34M60 42h4M72 42h4M60 52h4M72 52h4M96 68V50h22v18M150 68V40l14-10 14 10v28M164 30V16M159 22h10M196 68V38h40v30M206 46h4M218 46h4M206 56h4M218 56h4M250 68V28h52v40M262 36h6M276 36h6M290 36h6M262 48h6M276 48h6M290 48h6M318 68V44h24v24" />
+            <circle cx="372" cy="46" r="14" /><path d="M372 60v8M400 68V54" /><circle cx="400" cy="48" r="8" />
+          </svg>
+        </div>
         {error && <div className="alert red">โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>}
         <div className="list">
-          {posts.length === 0 && !error && <div className="empty">ไม่เจอห้องที่ตรงเงื่อนไข ลองเปลี่ยนโซนหรือขยับงบขึ้นหน่อย · <Link href="/">ล้างตัวกรอง</Link></div>}
+          {posts.length === 0 && !error && (
+            <div className="empty2">
+              <svg className="ill" viewBox="0 0 320 150" aria-hidden="true">
+                <g className="cl"><path d="M22 112a14 14 0 0 1 26-6 11 11 0 0 1 18 9H22z" /><path d="M244 60a12 12 0 0 1 22-5 9 9 0 0 1 15 8h-37z" /><path d="M250 118a16 16 0 0 1 30-7 12 12 0 0 1 20 10h-50z" /></g>
+                <path className="gr" d="M10 126h300" />
+                <g className="tr"><path d="M70 126v-22" /><ellipse cx="70" cy="94" rx="10" ry="16" /></g>
+                <g className="hs"><path className="wall" d="M118 126V76l42-34 42 34v50z" /><path className="roof" d="M106 82l54-46 54 46" /><path className="chim" d="M186 38v18" />
+                  <rect className="win" x="146" y="86" width="26" height="22" rx="2" /><path className="win-l" d="M159 86v22M146 97h26" /><rect className="door" x="128" y="98" width="14" height="28" rx="2" /></g>
+                <g className="mag"><circle cx="214" cy="100" r="20" /><path d="m229 115 18 18" /></g>
+              </svg>
+              {filtered ? <>
+                <h3>ไม่เจอห้องที่ตรงเงื่อนไข</h3>
+                <p>ลองเปลี่ยนเงื่อนไขการค้นหา หรือขยายพื้นที่ดูนะ</p>
+                <Link href="/" className="btn ghost"><Icon name="refresh" size={17} />ลองค้นหาใหม่</Link>
+              </> : <>
+                <h3>ยังไม่มีห้องว่างตอนนี้</h3>
+                <p>เป็นเจ้าของหอหรือจะปล่อยต่อสัญญา? ลงประกาศได้ฟรี ไม่มีค่าบริการ</p>
+                <Link href="/post/new" className="btn"><Icon name="plus" size={17} />ลงประกาศฟรี</Link>
+              </>}
+            </div>
+          )}
           {posts.map(({ p, rooms }) => (
             <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} />
           ))}
