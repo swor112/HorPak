@@ -68,8 +68,7 @@ alter table public.requests add constraint requests_expire_reason_check
   check (expire_reason in ('owner', 'student', 'closed', 'system'));
 -- คำขอที่ค้างรอเจ้าของหอจ่ายแบบเก่า: ปิดและคืนสิทธิ์ให้ผู้ขอ จองใหม่ได้ทันที
 update public.requests set status = 'expired', expire_reason = 'system', updated_at = now() where status = 'wait';
--- ประกาศที่ระบบปิดเพราะไม่จ่าย 79 บาท / 2%: เปิดกลับ (ไม่แตะประกาศที่แอดมินซ่อน)
-update public.posts set status = 'active', hidden_at = null where status = 'hidden' and not admin_hidden;
+-- ประกาศที่ระบบเคยปิดเพราะไม่จ่าย 79 บาท / 2%: คงปิดไว้ตามเดิม ไม่เปิดกลับขึ้นเว็บเอง
 
 drop function if exists public.confirm_posts(bigint);
 drop function if exists public.post_is_paid(public.posts);

@@ -77,7 +77,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.admin_hidden ? <span className="pill red">ถูกแอดมินซ่อน · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">ปิดชั่วคราว</span> : <span className="pill ok">แสดงอยู่</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.admin_hidden ? <span className="pill red">ถูกแอดมินซ่อน · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">ปิดอยู่ (ไม่แสดงบนเว็บ)</span> : <span className="pill ok">แสดงอยู่</span>}
 </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>แก้ไข</Link>

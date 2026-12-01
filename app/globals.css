@@ -324,3 +324,46 @@ a.btn{text-decoration:none}
 .rstat button.on.reserved{background:var(--warnbg);color:var(--warn);font-weight:600}
 .rstat button.on.rented{background:light-dark(#fdecec,#3a1717);color:light-dark(#c62828,#ff8a80);font-weight:600}
 .pill.resv{background:var(--warnbg);color:var(--warn)}
+
+/* ---------- แอนิเมชันเล็กๆ (ปิดเองเมื่อผู้ใช้ตั้งค่าลดการเคลื่อนไหว ดู prefers-reduced-motion ด้านบน) ---------- */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.94)}60%{opacity:1;transform:scale(1.02)}100%{transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+
+/* รายการประกาศค่อยๆ ขึ้นทีละใบ · ชี้แล้วลอยขึ้นนิดหนึ่ง */
+.list .item{animation:up .45s ease-out both;transition:border-color .15s,transform .2s ease,box-shadow .2s ease}
+.list .item:nth-child(2){animation-delay:.05s}.list .item:nth-child(3){animation-delay:.1s}.list .item:nth-child(4){animation-delay:.15s}
+.list .item:nth-child(5){animation-delay:.2s}.list .item:nth-child(6){animation-delay:.25s}.list .item:nth-child(n+7){animation-delay:.3s}
+.list .item:hover{transform:translateY(-2px);box-shadow:0 6px 18px light-dark(#0f172a14,#00000055)}
+.list .item .photo img{transition:transform .4s ease}.list .item:hover .photo img{transform:scale(1.04)}
+
+/* กล่องเนื้อหาในหน้าต่างๆ ค่อยๆ ขึ้น */
+.form > .box,.det .box,.side .box{animation:up .35s ease-out both}
+.form > .box:nth-of-type(2){animation-delay:.04s}.form > .box:nth-of-type(3){animation-delay:.08s}.form > .box:nth-of-type(n+4){animation-delay:.12s}
+
+/* ปุ่มกดแล้วยุบเบาๆ */
+.btn{transition:background .15s,transform .1s,box-shadow .15s}
+.btn:not(:disabled):active{transform:scale(.97)}
+.btn:not(.sec):not(:disabled):hover{box-shadow:0 3px 10px color-mix(in srgb,var(--p) 30%,transparent)}
+
+/* หน้าต่างแจ้งยอด / ยืนยัน: พื้นหลังจางเข้า กล่องเด้งขึ้น */
+.modal.on{animation:fadeIn .2s ease-out}
+.modal.on .mbox{animation:pop .28s ease-out}
+
+/* ข้อความแจ้งเตือนและยอดเงิน */
+.alert,.err{animation:fadeIn .25s ease-out}
+.amt{animation:pop .35s ease-out}
+.bterms{animation:up .35s ease-out both;animation-delay:.08s}
+
+/* สถานะที่กำลังรอ (ล็อกห้อง / ติดจอง) กระพริบเบาๆ */
+.pill.lockp,.pill.resv{animation:pulse 2.4s ease-in-out infinite}
+
+/* จองสำเร็จ: กล่องเด้ง + วงแสงสีเขียวครั้งเดียว */
+.lock.open{animation:pop .4s ease-out,ring 1.2s ease-out .3s}
+
+/* ตารางห้อง / ปุ่มสถานะห้อง */
+.rooms-t tbody tr{transition:background .15s}
+.rooms-t tbody tr:hover{background:var(--soft)}
+.rstat button{transition:background .2s,color .2s}
+.periods a,.dtabs a,.admtabs a{transition:border-color .15s,color .15s,background .15s}
