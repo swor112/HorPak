@@ -117,7 +117,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'notify') {
-    const { data: ns } = await sb.from('notifications').select('id,kind,audience,title,body,link,created_at').is('user_id', null).order('created_at', { ascending: false }).limit(50);
+    type NRow = { id: number; kind: string; audience: string; title: string; body: string | null; link: string | null; created_at: string };
+    const { data: nsData } = await sb.rpc('admin_list_notifications', { p_limit: 50 });
+    const ns = (nsData ?? []) as NRow[];
     const AUD_TH: Record<string, string> = { all: 'ทุกบัญชี', seeker: 'ผู้หาห้อง', seller: 'คนลงประกาศ' };
     const KIND_N: Record<string, string> = { news: 'ข่าวสาร', update: 'อัปเดตเว็บ', admin: 'ประกาศจากทีมงาน' };
     body = (
@@ -126,9 +128,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <p className="note" style={{ marginTop: -6 }}>ข่าวสาร อัปเดตเว็บ หรือประกาศจากทีมงาน ขึ้นที่กระดิ่งของผู้ใช้ทันที · แจ้งเตือนการจอง ยืนยันตัวตน คืนเงิน ระบบส่งให้เองอัตโนมัติ</p>
           <NotifySend />
         </div>
-        <div className="box adm"><h2>ที่ส่งไปแล้ว ({(ns ?? []).length})</h2>
-          {(ns ?? []).length === 0 && <p className="note">ยังไม่เคยส่ง</p>}
-          {(ns ?? []).map((n) => (
+        <div className="box adm"><h2>ที่ส่งไปแล้ว ({ns.length})</h2>
+          {ns.length === 0 && <p className="note">ยังไม่เคยส่ง</p>}
+          {ns.map((n) => (
             <div className="adm-row" key={n.id}>
               <div><b>{n.title}</b> <span className="pill">{KIND_N[n.kind] ?? n.kind}</span> <span className="pill lockp">{AUD_TH[n.audience] ?? n.audience}</span><br />
                 {n.body && <span className="note">{n.body}<br /></span>}

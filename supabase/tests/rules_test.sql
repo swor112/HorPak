@@ -236,5 +236,12 @@ begin
   msg := msg || format(E'\n[37] เจ้าของหอเห็นข่าวกลุ่ม %s รายการ (ต้องเป็น 2)', n);
   execute 'reset role';
 
+  -- [38] กระดิ่งแอดมินไม่เห็นแจ้งเตือนส่วนตัวของผู้ใช้คนอื่น (บั๊กที่แก้แล้ว)
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notifications where user_id is not null and user_id <> a;
+  msg := msg || format(E'\n[38] แอดมินเห็นแจ้งเตือนส่วนตัวของคนอื่นในกระดิ่ง %s รายการ (ต้องเป็น 0) · จัดการประกาศกลุ่มได้ %s', n, (select count(*) from public.admin_list_notifications(50)));
+  execute 'reset role';
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
