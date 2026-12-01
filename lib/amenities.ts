@@ -1,5 +1,7 @@
-/** สิ่งอำนวยความสะดวก (ต้องตรงกับรายการที่ฐานข้อมูลอนุญาตใน posts_amenities_ok) */
-export const AMENITIES = [
+export type Amenity = { key: string; label: string; active?: boolean; sort?: number };
+
+/** รายการเริ่มต้น (fallback) · เว็บจริงอ่านจากตาราง amenities ที่แอดมินแก้ได้ ใช้อันนี้เฉพาะตอนตารางว่าง/โหลดไม่ได้ */
+export const AMENITIES: readonly Amenity[] = [
   { key: 'wifi', label: 'Wi-Fi' },
   { key: 'car_park', label: 'ที่จอดรถยนต์' },
   { key: 'moto_park', label: 'ที่จอดมอเตอร์ไซค์' },
@@ -12,7 +14,10 @@ export const AMENITIES = [
   { key: 'pets', label: 'เลี้ยงสัตว์ได้' },
   { key: 'no_curfew', label: 'ไม่มีเวลาปิดหอ' },
 ] as const;
-export type AmenityKey = (typeof AMENITIES)[number]['key'];
+export type AmenityKey = string;
+/** map key→label สำหรับแสดงป้าย (รวม fallback) */
+export const amenityLabel = (labels: Record<string, string>, key: string) =>
+  labels[key] ?? AMENITIES.find((a) => a.key === key)?.label ?? key;
 
 export const GENDERS = { mixed: 'หอรวม', female: 'หอหญิงล้วน', male: 'หอชายล้วน' } as const;
 export type Gender = keyof typeof GENDERS;

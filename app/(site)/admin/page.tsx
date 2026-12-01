@@ -9,6 +9,7 @@ import MfaGate from './MfaGate';
 import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
+import AmenityAdmin from './AmenityAdmin';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
@@ -26,11 +27,12 @@ const ACTION_TH: Record<string, string> = {
   report_actioned: 'ซ่อนประกาศจากรายงาน', report_dismissed: 'ยกเลิกรายงาน',
   dispute_investigating: 'รับเรื่องข้อพิพาท', dispute_refunded: 'คืนเงิน', dispute_closed: 'ปิดข้อพิพาท',
   notify_send: 'ส่งแจ้งเตือนกระดิ่ง', notify_delete: 'ลบแจ้งเตือนกระดิ่ง',
+  amenity_save: 'บันทึกสิ่งอำนวยความสะดวก', amenity_delete: 'ลบสิ่งอำนวยความสะดวก',
   pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', line_broadcast: 'ส่ง LINE ถึงคนลงประกาศ', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
 };
 const TABS = [
   ['overview', 'ภาพรวม'], ['bookings', 'การจอง'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
-  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['notify', 'ส่งแจ้งเตือน'], ['line', 'แจ้งเตือน LINE'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['log', 'ประวัติ'],
+  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['amenities', 'สิ่งอำนวยความสะดวก'], ['notify', 'ส่งแจ้งเตือน'], ['line', 'แจ้งเตือน LINE'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['log', 'ประวัติ'],
 ] as const;
 
 type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string };
@@ -112,6 +114,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </div>
           );
         })}
+      </div>
+    );
+  }
+
+  if (tab === 'amenities') {
+    const { data: am } = await sb.from('amenities').select('key,label,sort,active').order('sort').order('key');
+    body = (
+      <div className="box"><h2>สิ่งอำนวยความสะดวก</h2>
+        <AmenityAdmin items={(am ?? []) as { key: string; label: string; sort: number; active: boolean }[]} />
       </div>
     );
   }

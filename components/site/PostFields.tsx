@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { AREAS, type AreaKey } from '@/lib/config';
-import { AMENITIES, GENDERS, MAXLEN, isGoogleMapsUrl, type Gender } from '@/lib/amenities';
+import { AMENITIES, GENDERS, MAXLEN, isGoogleMapsUrl, type Amenity, type Gender } from '@/lib/amenities';
 
 export type PostFieldsValue = {
   area: AreaKey; zone: string; dorm: string; mapUrl: string; dist: string;
@@ -35,7 +35,7 @@ export function ContactWarn({ text }: { text: string }) {
 }
 
 /** ช่องข้อมูลโพสต์ที่ใช้ร่วมกันระหว่าง "ลงประกาศ" และ "แก้ไขประกาศ" */
-export default function PostFields({ v, onChange, rs }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean }) {
+export default function PostFields({ v, onChange, rs, amenities = AMENITIES as Amenity[] }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; amenities?: Amenity[] }) {
   const set = <K extends keyof PostFieldsValue>(k: K, val: PostFieldsValue[K]) => onChange({ ...v, [k]: val });
   const toggle = (key: string) =>
     set('amenities', v.amenities.includes(key) ? v.amenities.filter((a) => a !== key) : [...v.amenities, key]);
@@ -76,7 +76,8 @@ export default function PostFields({ v, onChange, rs }: { v: PostFieldsValue; on
         </>}
         <label style={{ marginTop: 10 }}>สิ่งอำนวยความสะดวก</label>
         <div className="amen-pick">
-          {AMENITIES.map((a) => (
+          {amenities.length === 0 && <span className="note">ยังไม่มีรายการให้เลือก</span>}
+          {amenities.map((a) => (
             <label key={a.key} className={`chk amen ${v.amenities.includes(a.key) ? 'on' : ''}`}>
               <input type="checkbox" checked={v.amenities.includes(a.key)} onChange={() => toggle(a.key)} /> {a.label}
             </label>
