@@ -5,7 +5,7 @@ do $$
 declare
   a uuid := gen_random_uuid(); o uuid := gen_random_uuid(); s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid();
   pid bigint; rpid bigint; r1 bigint; r2 bigint; r3 bigint; req public.requests; req2 public.requests; req3 public.requests;
-  pay public.payments; res jsonb; n int; msg text := ''; c record; calls0 int;
+  pay public.payments; res jsonb; n int; msg text := ''; c record; calls0 int; vid_dummy uuid;
   as_user text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'')::text, true)';
 begin
   insert into auth.users (id, email, aud, role) values
@@ -178,6 +178,32 @@ begin
   delete from public.favorites where user_id = s1;
   execute 'reset role';
   msg := msg || format(E'\n[25] คนอื่นลบรายการถูกใจของ s1 ไม่ได้: เหลือ %s (ต้องเป็น 1)', (select count(*) from public.favorites where user_id = s1));
+
+  -- [26–31] รีวิว: เฉพาะลูกค้าที่เคยชำระค่าจองในโพสต์นั้น · 1 คน 1 รีวิวต่อโพสต์ · แก้ได้
+  insert into auth.users (id, email, aud, role) values (gen_random_uuid(), 't-nobody@example.test', 'authenticated', 'authenticated') returning id into vid_dummy;
+  execute format(as_user, vid_dummy); execute 'set local role authenticated';
+  begin perform public.submit_review(pid, 5, 'ดีมาก'); msg := msg || E'\n[26] FAIL บัญชีที่ไม่เคยจองรีวิวได้';
+  exception when others then msg := msg || E'\n[26] บัญชีที่ไม่เคยจอง/ชำระ รีวิวไม่ได้ ✓'; end;
+  begin insert into public.reviews (post_id, request_id, author_id, stars, body) values (pid, req.id, vid_dummy, 5, 'x'); msg := msg || E'\n[27] FAIL เขียนรีวิวตรงเข้าตารางได้';
+  exception when others then msg := msg || E'\n[27] เขียนรีวิวตรงเข้าตารางไม่ได้ (ต้องผ่านฟังก์ชัน) ✓'; end;
+  execute 'reset role';
+  execute format(as_user, o); execute 'set local role authenticated';
+  begin perform public.submit_review(pid, 5, 'หอเราดีที่สุด'); msg := msg || E'\n[28] FAIL เจ้าของรีวิวโพสต์ตัวเองได้';
+  exception when others then msg := msg || E'\n[28] เจ้าของรีวิวโพสต์ตัวเองไม่ได้ ✓'; end;
+  execute 'reset role';
+  execute format(as_user, s1); execute 'set local role authenticated';
+  perform public.submit_review(pid, 4, 'ห้องสะอาด เจ้าของใจดี');
+  begin perform public.submit_review(pid, 6, 'x'); msg := msg || E'\n[29] FAIL ให้ 6 ดาวได้';
+  exception when others then msg := msg || E'\n[29] ให้ดาวเกิน 5 ไม่ได้ ✓'; end;
+  begin perform public.submit_review(pid, 3, 'โทร 0812345678'); msg := msg || E'\n[30] FAIL ใส่เบอร์ในรีวิวได้';
+  exception when others then msg := msg || E'\n[30] ใส่เบอร์โทรในรีวิวไม่ได้ ✓'; end;
+  execute 'reset role';
+  update public.reviews set updated_at = now() - interval '5 minutes' where author_id = s1;
+  execute format(as_user, s1); execute 'set local role authenticated';
+  perform public.submit_review(pid, 5, 'แก้รีวิว: ดีมาก');
+  execute 'reset role';
+  select count(*), max(stars) into c from public.reviews where author_id = s1 and post_id = pid;
+  msg := msg || format(E'\n[31] ลูกค้ารีวิวแล้วแก้: มี %s รีวิว %s ดาว (ต้องเป็น 1 / 5)', c.count, c.max);
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

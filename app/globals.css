@@ -384,3 +384,27 @@ a.btn{text-decoration:none}
 .item-w>.fav.on{background:light-dark(#fff0f4,#3a1622)}
 .m-fav{gap:4px}.m-fav svg{fill:#e0245e}
 @media(max-width:520px){.m-fav span{display:none}}
+
+/* รีวิว: สรุปคะแนน + กราฟแต่ละดาว + ฟอร์มให้ดาว + รายการรีวิว */
+.stars .dim{color:var(--line)}
+.revsum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin:0 0 12px}
+.revsum .big{display:grid;justify-items:center;gap:2px}.revsum .big b{font-size:38px;line-height:1}
+.bars5{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.bars5 div{display:grid;grid-template-columns:34px minmax(0,1fr) 24px;gap:8px;align-items:center}
+.bars5 i{display:block;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bars5 em{display:block;height:100%;background:#e8a317;border-radius:4px;transform-origin:left;animation:growx .6s ease-out both}
+@keyframes growx{from{transform:scaleX(0)}to{transform:none}}
+.revform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0;background:var(--soft)}
+.revform.locked{opacity:.75}
+.revform textarea{margin-top:8px}
+.starpick{display:flex;align-items:center;margin-top:6px}
+.starpick button{background:none;border:0;padding:2px;font-size:30px;line-height:1;color:var(--line);cursor:pointer;transition:transform .12s,color .12s}
+.starpick button.on{color:#e8a317}
+.starpick:not(.off) button:hover{transform:scale(1.15)}
+.starpick.off button{cursor:not-allowed}
+.revlist{display:grid;gap:10px;margin-top:10px}
+.rev{border-top:1px solid var(--line);padding-top:10px;animation:up .35s ease-out both}
+.rev .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rev p{margin:4px 0 0;white-space:pre-wrap;font-size:15px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:520px){.revsum{grid-template-columns:1fr}}

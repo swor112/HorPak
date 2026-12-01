@@ -6,6 +6,8 @@ import { POST_SELECT, baht, bookingFee, pct, photoUrl, roomPrice, type Post, typ
 import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
+import ReviewForm from './ReviewForm';
+import { fmtTime } from '@/lib/db';
 import { AMENITIES, GENDERS } from '@/lib/amenities';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,15 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     sb.from('app_settings').select('*').single(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', Number(id)).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null };
+  const [{ data: rvData }, { data: myRv }] = await Promise.all([
+    sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at')
+      .eq('post_id', Number(id)).eq('hidden', false).order('created_at', { ascending: false }).limit(100),
+    user ? sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at').eq('post_id', Number(id)).eq('author_id', user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const reviews = (rvData ?? []) as Rv[];
+  const myReview = (myRv as Rv | null) ?? null;
   if (!data) notFound();
   const p = data as unknown as Post;
   const s = st as Settings;
@@ -55,7 +66,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const againAtMs = lastAsk ? lastAsk + (Number(s.rerequest_cooldown_h) || 0) * 3600e3 : 0;
   const againAt = againAtMs > Date.now() ? new Date(againAtMs).toISOString() : null;
   const others = available.filter((r) => r.id !== picked?.id && !lockedSet.has(r.id));
-  const stars = p.reviews?.length ? (p.reviews.reduce((a, r) => a + r.stars, 0) / p.reviews.length).toFixed(1) : null;
+  const stars = reviews.length ? (reviews.reduce((a, r) => a + r.stars, 0) / reviews.length).toFixed(1) : null;
+  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.stars === n).length }));
+  // ลูกค้า = เคยจองห้องในโพสต์นี้และชำระค่าจองแล้ว (ฐานข้อมูลตรวจซ้ำตอนส่งรีวิว)
+  const customer = mine.some((r) => !!r.discount_code);
   const mapUrl = p.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
 
   return (
@@ -117,8 +131,26 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           {p.kind === 'resale' && <p className="note">การขายต่อสัญญาต้องได้รับความยินยอมจากหอพัก ผู้รับช่วงควรสอบถามหอพักก่อนชำระค่าสัญญา (ค่าจองคืนได้เต็มจำนวนถ้าไม่ได้ข้อสรุป)</p>}
         </div>
 
-        <div className="box"><h2>รีวิว {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> จาก {p.reviews!.length} รีวิว</span>}</h2>
-          {!p.reviews?.length && <p className="note">ยังไม่มีรีวิว คนที่จองห้องนี้ผ่านเว็บจะรีวิวได้</p>}
+        <div className="box" id="reviews"><h2>รีวิวจากลูกค้า</h2>
+          {stars ? (
+            <div className="revsum">
+              <div className="big"><b>{stars}</b><span className="stars">{'★'.repeat(Math.round(Number(stars)))}<span className="dim">{'★'.repeat(5 - Math.round(Number(stars)))}</span></span><span className="note" style={{ margin: 0 }}>{reviews.length} รีวิว</span></div>
+              <div className="bars5">{dist.map((d) => (
+                <div key={d.n}><span>{d.n} ★</span><i><em style={{ width: `${(d.c / reviews.length) * 100}%` }} /></i><span>{d.c}</span></div>
+              ))}</div>
+            </div>
+          ) : <p className="note" style={{ marginTop: -6 }}>ยังไม่มีรีวิว ลูกค้าที่จองผ่านเว็บจะรีวิวได้</p>}
+          <ReviewForm postId={p.id} loggedIn={!!user} isOwner={isOwner} customer={customer}
+            mine={myReview ? { stars: myReview.stars, body: myReview.body, hidden: myReview.hidden } : null} />
+          <div className="revlist">
+            {reviews.filter((r) => r.id !== myReview?.id).map((r) => (
+              <div className="rev" key={r.id}>
+                <div className="rh"><span className="stars">{'★'.repeat(r.stars)}<span className="dim">{'★'.repeat(5 - r.stars)}</span></span>
+                  <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTime(r.created_at)}{r.updated_at && ' · แก้ไขแล้ว'}</span></div>
+                <p>{r.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

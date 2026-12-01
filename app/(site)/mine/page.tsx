@@ -53,6 +53,7 @@ export default async function MinePage() {
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? 'ดูเบอร์และ LINE เจ้าของโพสต์' : 'ดูห้อง'}</Link>
+                {r.discount_code && <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}#reviews`}>★ รีวิวหอนี้</Link>}
                 {r.discount_code && <Link className="btn sec" href="/support">มีปัญหา / ขอคืนเงิน</Link>}
               </div>
             </div>
