@@ -24,7 +24,7 @@
 alter table public.app_settings drop constraint if exists app_settings_bounds;
 alter table public.app_settings rename column student_rate to booking_rate;
 alter table public.app_settings add column booking_pay_min int not null default 30;
-update public.app_settings set booking_rate = 0.03, booking_pay_min = 30;
+update public.app_settings set booking_rate = 0.03, booking_pay_min = 30 where id = true;
 alter table public.app_settings alter column booking_rate set default 0.03;
 alter table public.app_settings
   drop column seller_fee, drop column bill_days, drop column resale_rate,
