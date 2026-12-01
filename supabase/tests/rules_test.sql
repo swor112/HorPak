@@ -205,5 +205,36 @@ begin
   select count(*), max(stars) into c from public.reviews where author_id = s1 and post_id = pid;
   msg := msg || format(E'\n[31] ลูกค้ารีวิวแล้วแก้: มี %s รีวิว %s ดาว (ต้องเป็น 1 / 5)', c.count, c.max);
 
+  -- [32–37] กระดิ่งแจ้งเตือน
+  update public.profiles set account_type = 'owner' where id = o;
+  update public.profiles set account_type = 'seeker' where id in (s1, s2);
+  execute format(as_user, s1); execute 'set local role authenticated';
+  select count(*) into n from public.notifications where kind = 'booking';
+  msg := msg || format(E'\n[32] ผู้จองได้แจ้งเตือนการจองของตัวเอง %s รายการ (ต้องมากกว่า 0)', n);
+  begin perform public.admin_send_notification('news', 'ข่าว', 'x', null, 'all'); msg := msg || E'\n[33] FAIL คนทั่วไปส่งแจ้งเตือนถึงทุกคนได้';
+  exception when others then msg := msg || E'\n[33] คนทั่วไปส่งแจ้งเตือนกลุ่มไม่ได้ ✓'; end;
+  execute 'reset role';
+  execute format(as_user, s2); execute 'set local role authenticated';
+  select count(*) into n from public.notifications where user_id = s1;
+  msg := msg || format(E'\n[34] คนอื่นเห็นแจ้งเตือนของผู้จอง %s รายการ (ต้องเป็น 0)', n);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_send_notification('news', 'ข่าวถึงทุกคน', 'ทดสอบ', '/?kind=rent', 'all');
+  perform public.admin_send_notification('update', 'ถึงคนลงประกาศ', null, null, 'seller');
+  execute 'reset role';
+  update public.notifications set created_at = now() + interval '1 second' where user_id is null;
+  execute format(as_user, s2); execute 'set local role authenticated';
+  select count(*) into n from public.notifications where user_id is null;
+  msg := msg || format(E'\n[35] ผู้หาห้องเห็นข่าวกลุ่ม %s รายการ (ต้องเป็น 1 คือถึงทุกคน ไม่เห็นของคนลงประกาศ)', n);
+  msg := msg || format(E'\n[36] ยังไม่อ่าน %s', public.notif_unread());
+  update public.profiles set notif_seen_at = now() + interval '2 seconds' where id = s2;
+  msg := msg || format(E' → เปิดกระดิ่งแล้ว %s (ต้องเป็น 0)', public.notif_unread());
+  execute 'reset role';
+  execute format(as_user, o); execute 'set local role authenticated';
+  select count(*) into n from public.notifications where user_id is null;
+  msg := msg || format(E'\n[37] เจ้าของหอเห็นข่าวกลุ่ม %s รายการ (ต้องเป็น 2)', n);
+  execute 'reset role';
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

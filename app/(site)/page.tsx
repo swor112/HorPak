@@ -3,14 +3,23 @@ import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
-import { POST_SELECT, baht, roomPrice, type Post } from '@/lib/db';
+import { POST_SELECT, roomPrice, type Post } from '@/lib/db';
 import { AMENITIES } from '@/lib/amenities';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
 
 export const dynamic = 'force-dynamic';
 
-type SP = { area?: string; zone?: string; kind?: string; ac?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
+type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
+
+/** ช่วงงบต่อเดือน (บาท) · ไม่มี max = ขึ้นไป */
+const BUDGETS = [
+  { k: '1000-2000', n: '1,000 – 2,000 บาท', min: 1000, max: 2000 },
+  { k: '2000-3000', n: '2,000 – 3,000 บาท', min: 2000, max: 3000 },
+  { k: '3000-4000', n: '3,000 – 4,000 บาท', min: 3000, max: 4000 },
+  { k: '4000-', n: '4,000 บาทขึ้นไป', min: 4000, max: 0 },
+] as const;
+const SORTS = [['', 'ล่าสุด'], ['lo', 'ราคาต่ำ → สูง'], ['hi', 'ราคาสูง → ต่ำ']] as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const f = await searchParams;
@@ -31,13 +40,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
   // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
-  const max = Number(f.max) || 0;
+  const bud = BUDGETS.find((x) => x.k === f.b);
+  const min = bud?.min ?? 0;
+  const max = bud ? bud.max : Number(f.max) || 0; // f.max = ลิงก์แบบเก่า
   const posts = ((data ?? []) as unknown as Post[])
     .map((p) => ({
       p,
       rooms: p.rooms.filter((r) => r.status === 'available'
         && (f.ac !== 'air' || r.is_air) && (f.ac !== 'fan' || !r.is_air)
-        && (!max || roomPrice(p, r) <= max)),
+        && roomPrice(p, r) >= min && (!max || roomPrice(p, r) <= max)),
     }))
     .filter((x) => x.rooms.length > 0);
   const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => roomPrice(x.p, r)));
@@ -53,7 +64,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     return `/?${sp}`;
   };
 
-  const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.max || f.g || am.length);
+  const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.b || f.max || f.g || am.length);
+  const sortHref = (v: string) => {
+    const sp = new URLSearchParams();
+    Object.entries({ ...f, sort: v }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
+    return `/?${sp}#results`;
+  };
   const kindIcon = { all: 'home', rent: 'bed', resale: 'swap' } as const;
 
   return (
@@ -84,6 +100,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           </div>
           {f.kind && <input type="hidden" name="kind" value={f.kind} />}
           {f.area && <input type="hidden" name="area" value={f.area} />}
+          {f.sort && <input type="hidden" name="sort" value={f.sort} />}
           <div className="sform sx-form">
             <div><label htmlFor="sZone">โซน</label>
               <select id="sZone" name="zone" defaultValue={f.zone ?? ''}>
@@ -95,7 +112,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             <div><label htmlFor="sAc">ประเภทห้อง</label>
               <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">ทั้งหมด</option><option value="air">ห้องแอร์</option><option value="fan">ห้องพัดลม</option></select></div>
             <div><label htmlFor="sMax">งบต่อเดือน</label>
-              <select id="sMax" name="max" defaultValue={f.max ?? ''}><option value="">ไม่จำกัด</option>{[2000, 2500, 3000, 3500, 4000].map((v) => <option key={v} value={v}>{baht(v)}</option>)}</select></div>
+              <select id="sMax" name="b" defaultValue={f.b ?? ''}><option value="">ไม่จำกัด</option>{BUDGETS.map((x) => <option key={x.k} value={x.k}>{x.n}</option>)}</select></div>
             <div><label htmlFor="sG">ประเภทหอ</label>
               <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">ทั้งหมด</option><option value="female">รับผู้หญิง</option><option value="male">รับผู้ชาย</option></select></div>
             <button className="btn sx-go"><Icon name="search" size={20} />ค้นหา</button>
@@ -113,12 +130,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         </form>
       </div>
       <div className="wrap">
-        <div className="rhead">
+        <div className="rhead" id="results">
           <h2><span className="ri"><Icon name="megaphone" size={22} /></span>พบ <b>{posts.length}</b> ประกาศ{f.kind && f.kind !== 'all' ? <small> · {KINDS[f.kind as keyof typeof KINDS] ?? ''}</small> : null}</h2>
-          <svg className="skyline" viewBox="0 0 420 70" aria-hidden="true">
+          {posts.length > 1 ? (
+            <nav className="sortbar" aria-label="เรียงผลค้นหา">
+              <span className="sb-l"><Icon name="filter" size={16} />เรียง</span>
+              {SORTS.map(([v, n]) => {
+                const on = (f.sort ?? '') === v || (!['lo', 'hi'].includes(f.sort ?? '') && v === '');
+                return <Link key={v} href={sortHref(v)} scroll={false} className={on ? 'on' : undefined} aria-current={on ? 'true' : undefined}>{n}</Link>;
+              })}
+            </nav>
+          ) : <svg className="skyline" viewBox="0 0 420 70" aria-hidden="true">
             <path d="M0 68h420M20 68V46h26v22M52 68V34h34v34M60 42h4M72 42h4M60 52h4M72 52h4M96 68V50h22v18M150 68V40l14-10 14 10v28M164 30V16M159 22h10M196 68V38h40v30M206 46h4M218 46h4M206 56h4M218 56h4M250 68V28h52v40M262 36h6M276 36h6M290 36h6M262 48h6M276 48h6M290 48h6M318 68V44h24v24" />
             <circle cx="372" cy="46" r="14" /><path d="M372 60v8M400 68V54" /><circle cx="400" cy="48" r="8" />
-          </svg>
+          </svg>}
         </div>
         {error && <div className="alert red">โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>}
         <div className="list">

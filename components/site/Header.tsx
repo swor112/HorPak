@@ -5,13 +5,15 @@ import SignOutButton from './SignOutButton';
 import NavLinks, { NavFallback } from './NavLinks';
 import Icon from './Icon';
 import ThemeToggle from './ThemeToggle';
+import NotifBell from './NotifBell';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
  * จอเล็ก: เมนูหลักซ่อน (ใช้แท็บในกล่องค้นหาแทน) เมนูผู้ใช้เหลือแต่ไอคอน
  */
 export default async function Header() {
-  const { user, profile } = await getMe();
+  const { sb, user, profile } = await getMe();
+  const { data: unread } = user ? await sb.rpc('notif_unread') : { data: 0 };
   const banned = !!profile?.banned_at;
   const seller = user && profile?.account_type !== 'seeker';
   return (
@@ -24,6 +26,7 @@ export default async function Header() {
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
         <nav className="nav-user" aria-label="บัญชีของฉัน">
           <ThemeToggle />
+          {user && <NotifBell unread={Number(unread) || 0} seenAt={(profile as { notif_seen_at?: string } | null)?.notif_seen_at ?? null} />}
           {user && <Link href="/saved" className="iconlink fav-l" title="ที่ถูกใจ"><Icon name="heart" /><span>ที่ถูกใจ</span></Link>}
           {user && <Link href="/mine" className="iconlink" title="การจองของฉัน"><Icon name="calendar" /><span>การจองของฉัน</span></Link>}
           {seller && <Link href="/seller" className="iconlink" title="ประกาศของฉัน"><Icon name="list" /><span>ประกาศของฉัน</span></Link>}
