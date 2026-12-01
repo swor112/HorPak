@@ -597,3 +597,69 @@ body:has(> main){display:flex;flex-direction:column;min-height:100vh}body > main
 .ac-foot{margin:14px 0 0;font-size:13px;color:var(--mute);text-align:center}
 .authcard .err,.authcard .okmsg{border-radius:12px}
 @media(max-width:560px){.hx.hx-sm{padding:92px 0 92px}.authcard{margin-top:-60px;padding:12px 14px 18px;border-radius:22px}.typebtn{padding:12px;gap:12px}.tb-i{width:44px;height:44px;border-radius:13px}}
+
+/* =====================================================================
+   แอนิเมชันเล็กๆ ของดีไซน์ใหม่ (ปิดเองเมื่อผู้ใช้ตั้งค่าลดการเคลื่อนไหว)
+   ===================================================================== */
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pop2{0%{opacity:0;transform:scale(.85)}70%{opacity:1;transform:scale(1.04)}100%{transform:none}}
+@keyframes draw{from{stroke-dashoffset:320}to{stroke-dashoffset:0}}
+@keyframes twinkle{0%,100%{opacity:1;transform:scale(1) rotate(0)}50%{opacity:.55;transform:scale(.8) rotate(-8deg)}}
+@keyframes kenburns{from{transform:scale(1.06)}to{transform:scale(1)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes shine{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(220%) skewX(-20deg)}}
+@keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+
+/* หน้าแรก / หน้าเข้าสู่ระบบ: รูปพื้นหลังซูมออกช้าๆ ข้อความค่อยๆ ขึ้นทีละบรรทัด */
+.hx-bg{animation:kenburns 9s ease-out both;transform-origin:70% 40%}
+.hx-title{animation:rise .6s ease-out both}
+.hx-title .swoosh path{stroke-dasharray:320;stroke-dashoffset:320;animation:draw .9s .45s ease-out forwards}
+.hx-title .spark{animation:pop2 .5s .9s ease-out both,twinkle 2.6s 1.5s ease-in-out infinite;transform-origin:center}
+.hx-tag{animation:rise .6s .15s ease-out both}
+.hx-sub{animation:rise .6s .25s ease-out both}
+.hx-chips li{animation:rise .55s ease-out both;transition:transform .2s,box-shadow .2s}
+.hx-chips li:nth-child(1){animation-delay:.3s}.hx-chips li:nth-child(2){animation-delay:.4s}.hx-chips li:nth-child(3){animation-delay:.5s}
+.hx-chips li:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.hx-chips li:hover .ci{animation:wiggle .45s ease-in-out}
+.hx-chips li:nth-child(3) .ci .ic{animation:floaty 2.4s ease-in-out infinite}
+
+/* กล่องค้นหา / การ์ดเข้าสู่ระบบ ลอยขึ้นมา */
+.sx{animation:rise .6s .2s ease-out both}
+.authcard{animation:rise .6s .2s ease-out both}
+.sx-tabs a{transition:background .2s,color .2s,box-shadow .2s,transform .15s}
+.sx-tabs a:hover{transform:translateY(-1px)}
+.sx-tabs a:active,.seg button:active{transform:scale(.96)}
+
+/* ปุ่มหลัก: แสงวิ่งผ่านตอนชี้ */
+.sx-go,.cta2,.empty2 .btn:not(.ghost),.seg button.on{position:relative;overflow:hidden}
+.sx-go::after,.cta2::after,.empty2 .btn:not(.ghost)::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;
+  background:linear-gradient(90deg,transparent,#ffffff59,transparent);transform:translateX(-120%) skewX(-20deg);pointer-events:none}
+.sx-go:hover::after,.cta2:hover::after,.empty2 .btn:not(.ghost):hover::after{animation:shine .7s ease-out}
+.sx-go:hover .ic{animation:wiggle .45s ease-in-out}
+
+/* หัวเว็บ */
+header.nav2 .bar2{animation:rise .5s ease-out both}
+.mark{transition:transform .25s cubic-bezier(.4,1.6,.6,1)}
+.brand:hover .mark{transform:rotate(-8deg) scale(1.06)}
+.nav-main a::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:3px;border-radius:3px;background:var(--p);transform:scaleX(0);transition:transform .25s ease}
+.nav-main a:hover::after,.nav-main a.on::after{transform:scaleX(1)}
+.nav-main a .ic,.iconlink .ic{transition:transform .2s}
+.nav-main a:hover .ic,.iconlink:hover .ic{transform:translateY(-2px)}
+.iconlink.fav-l:hover .ic{animation:heart .45s ease-out}
+.cta2 .ic{transition:transform .25s}.cta2:hover .ic{transform:rotate(90deg)}
+
+/* หัวผลค้นหา: ไอคอนโทรโข่งขยับ เส้นสีฟ้าใต้หัวข้อยืดออก */
+.rhead h2::after{transform-origin:left;animation:growx .7s .3s ease-out both}
+.rhead .ri .ic{animation:wiggle .6s 1s ease-in-out 2}
+.skyline{animation:rise .8s .4s ease-out both}
+
+/* การ์ดประกาศ: หัวใจเด้งตอนชี้ */
+.fav:hover svg{animation:heart .45s ease-out}
+
+/* หน้าสมัคร: ปุ่มประเภทบัญชีขึ้นทีละอัน ไอคอนเอียงตอนชี้ */
+.typebtn{animation:rise .5s ease-out both}
+.typebtn:nth-child(1){animation-delay:.3s}.typebtn:nth-child(2){animation-delay:.4s}.typebtn:nth-child(3){animation-delay:.5s}
+.tb-i{transition:transform .25s cubic-bezier(.4,1.6,.6,1)}
+.typebtn:hover .tb-i{transform:rotate(-8deg) scale(1.08)}
+.authcard .gbtn svg{transition:transform .3s}
+.authcard .gbtn:hover svg{transform:rotate(360deg)}
