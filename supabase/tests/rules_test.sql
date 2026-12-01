@@ -58,7 +58,8 @@ begin
   execute 'reset role';
   select * into req from public.requests where id = req.id;
   select * into pay from public.payments where id = (res ->> 'payment_id')::bigint;
-  msg := msg || format(E'\n[9] สลิปผ่าน: %s · คำขอ %s · สลิป %s ตรวจโดย %s (ต้องเป็น open/open/approved/slipok)', res ->> 'status', req.status, pay.status, pay.verified_by);
+  msg := msg || format(E'\n[9] สลิปผ่าน: %s · คำขอ %s · สลิป %s ตรวจโดย %s · ห้อง %s (ต้องเป็น open/open/approved/slipok/reserved)', res ->> 'status', req.status, pay.status, pay.verified_by,
+    (select status from public.rooms where id = r1));
   msg := msg || format(E'\n[10] แจ้งเจ้าของหอทาง LINE ตอนชำระแล้ว: %s ครั้ง (ต้องเป็น 1)', (select count(*) from net.calls) - calls0);
 
   -- [11] เจ้าของหอเห็นเบอร์ผู้จอง · ผู้จองเห็นแค่ชื่อผู้ลงประกาศ + รหัสการจอง
@@ -68,7 +69,7 @@ begin
   execute 'reset role';
   execute format(as_user, s1); execute 'set local role authenticated';
   select * into c from public.get_request_contact(req.id);
-  msg := msg || format(E'\n[12] ผู้จองเห็น: %s · เบอร์ %s · รหัส %s (เบอร์ต้องเป็นค่าว่าง)', c.name, coalesce(c.phone, '-'), c.discount_code);
+  msg := msg || format(E'\n[12] ผู้จองเห็นเจ้าของโพสต์: %s · %s · LINE %s · รหัส %s', c.name, c.phone, c.line_id, c.discount_code);
   execute 'reset role';
 
   -- [13] สลิปเดิม (เลขอ้างอิงเดิม) ใช้จองห้องอื่นไม่ได้
@@ -109,13 +110,20 @@ begin
   msg := msg || format(E'\n[18] แอดมินอนุมัติ: คำขอ %s สลิป %s (ต้องเป็น open/admin)', (select status from public.requests where id = req3.id),
     (select verified_by from public.payments where id = pay.id));
 
-  -- [19] เจ้าของหอแจ้งห้อง 204 ไม่ว่าง → ปล่อยห้อง + เปิดเรื่องคืนเงินเต็มจำนวนให้ผู้จอง
+  -- [19] เจ้าของหอแจ้งห้อง 204 เต็ม (ผู้จองไม่ได้ห้อง) → ห้องเต็ม + เปิดเรื่องคืนเงินเต็มจำนวนให้ผู้จอง
   execute format(as_user, o); execute 'set local role authenticated';
-  perform public.reopen_room(r1);
+  perform public.set_room_status(r1, 'rented', true);
   execute 'reset role';
   select d.kind, d.status, pa.amount into c from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req.id;
-  msg := msg || format(E'\n[19] ห้องไม่ว่าง: คำขอ %s · เรื่อง %s/%s ยอด %s บาท (ต้องเป็น expired · refund/open · 90)',
-    (select status from public.requests where id = req.id), c.kind, c.status, c.amount);
+  msg := msg || format(E'\n[19] ห้องเต็ม: ห้อง %s · คำขอ %s · เรื่อง %s/%s ยอด %s บาท (ต้องเป็น rented · expired · refund/open · 90)',
+    (select status from public.rooms where id = r1), (select status from public.requests where id = req.id), c.kind, c.status, c.amount);
+  execute format(as_user, s2); execute 'set local role authenticated';
+  begin perform public.set_room_status(r1, 'available'); msg := msg || E'\n[19b] FAIL คนอื่นแก้สถานะห้องได้';
+  exception when others then msg := msg || E'\n[19b] คนอื่นแก้สถานะห้องไม่ได้ ✓'; end;
+  execute 'reset role';
+  execute format(as_user, o); execute 'set local role authenticated';
+  perform public.set_room_status(r1, 'available');
+  execute 'reset role';
 
   -- [20] จองซ้อน: s2 จอง 204 ที่ว่างแล้ว · s1 โอนช้าของการจองที่หมดเวลา → ห้องไม่ว่าง → คืนเงินอัตโนมัติ
   update public.requests set created_at = now() - interval '1 day' where student_id = s2;
@@ -130,6 +138,22 @@ begin
   execute 'reset role';
   msg := msg || format(E'\n[20] โอนช้าแต่ห้องมีคนจองแล้ว: %s · มีเรื่องคืนเงิน %s (ต้องเป็น refund/true)', res ->> 'status',
     exists (select 1 from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req2.id and d.kind = 'refund'));
+
+  -- [20b] ติดจองครบ 48 ชม. แล้วเงียบ → ห้องเต็มเอง · มีเรื่องขอคืนเงินค้าง → ไม่เปลี่ยน
+  update public.rooms set reserved_at = now() - interval '49 hours' where id = r2; -- ห้อง 110 ติดจองจาก [15]
+  update public.rooms set reserved_at = now() - interval '49 hours' where id = r3; -- ห้องขายต่อ ติดจองจาก [18]
+  insert into public.disputes (payment_id, opened_by, kind, detail)
+    select id, payer_id, 'refund', 'ไม่พอใจ' from public.payments where request_id = (select id from public.requests where room_id = r3 and status = 'open') and status = 'approved';
+  perform public.expire_due();
+  msg := msg || format(E'\n[20b] ติดจองครบ 48 ชม.: ห้อง 110 %s · ห้องที่ขอคืนเงินอยู่ %s (ต้องเป็น rented/reserved)',
+    (select status from public.rooms where id = r2), (select status from public.rooms where id = r3));
+  -- [20c] แอดมินคืนเงินแล้ว → การจองถูกยกเลิก ห้องกลับเป็นว่าง
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_update_dispute((select d.id from public.disputes d join public.payments pa on pa.id = d.payment_id join public.requests rq on rq.id = pa.request_id
+    where rq.room_id = r3 and d.status = 'open' limit 1), 'refunded', null, 270, 'TX-REFUND');
+  execute 'reset role';
+  msg := msg || format(E'\n[20c] คืนเงินแล้ว: ห้องขายต่อ %s (ต้องเป็น available)', (select status from public.rooms where id = r3));
 
   -- [21] ตั้งค่าและภาพรวมแอดมิน
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);

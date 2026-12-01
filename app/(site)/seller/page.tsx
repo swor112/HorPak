@@ -4,6 +4,7 @@ import { getMe } from '@/lib/supabase/server';
 import { POST_SELECT, baht, fmtTime, pct, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
+import RoomStatusControl from '@/components/site/RoomStatusControl';
 import LineConnect from '@/components/site/LineConnect';
 
 export const dynamic = 'force-dynamic';
@@ -29,8 +30,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
     : { data: [] };
   const reqs = (reqData ?? []) as RequestRow[];
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
-  // ห้องที่ผู้จองชำระค่าจองแล้ว (open) — รอเจ้าของติดต่อกลับ
-  const openRooms = new Set(reqs.filter((r) => r.status === 'open').map((r) => r.room_id));
+  // ห้องที่ผู้จองชำระค่าจองแล้ว (open) — ห้องติดจอง
+  const openBy = new Map(reqs.filter((r) => r.status === 'open').map((r) => [r.room_id, r]));
   const roomOf = (id: number) => { for (const p of posts) { const r = p.rooms.find((x) => x.id === id); if (r) return { p, r }; } return null; };
   const adminHidden = posts.filter((p) => p.admin_hidden);
   const paid = reqs.filter((r) => r.status === 'open');
@@ -64,11 +65,11 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       <div className="stats">
         <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>{tab === 'resale' ? 'สัญญาในประกาศ' : 'ห้องในประกาศ'}</span></div>
         <div><b>{reqs.length}</b><span>การจอง</span></div>
-        <div><b>{paid.length}</b><span>ชำระแล้ว รอคุณติดต่อกลับ</span></div>
+        <div><b>{paid.length}</b><span>ติดจอง (ชำระค่าจองแล้ว)</span></div>
       </div>
       <div className="box"><h2>ลงประกาศฟรี ไม่มีค่าบริการ</h2>
-        <p style={{ margin: 0 }}>ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ของ{tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'}ให้เว็บ แล้วระบบส่งชื่อ เบอร์ และ LINE ของผู้จองให้คุณ (แจ้งทาง LINE ด้วยถ้าเชื่อมไว้)</p>
-        <p className="note">ผู้จองได้รับแจ้งว่ายอดค่าจองนี้ใช้ลด{tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ให้ดูรหัสการจองของผู้จองตอนรับเงิน · ถ้าห้องไม่ว่างหรือไม่ได้ข้อสรุป กด &quot;ห้องไม่ว่าง · คืนเงินผู้จอง&quot; ทีมงานจะคืนเงินให้ผู้จองเต็มจำนวน</p>
+        <p style={{ margin: 0 }}>ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ของ{tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'}ให้เว็บ แล้วห้องขึ้น &quot;ติดจอง&quot; ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน (แจ้งทาง LINE ด้วยถ้าเชื่อมไว้)</p>
+        <p className="note">ติดจองครบ {s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น &quot;เต็ม&quot; ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด{tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน</p>
       </div>
 
       <div className="box"><h2>{tab === 'resale' ? 'ประกาศขายต่อ' : 'ประกาศหอพัก'} ({posts.length})</h2>
@@ -86,8 +87,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
             <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
               {p.rooms.map((r) => (
                 <tr key={r.id}><td>ห้อง {r.room_no}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'} ชั้น {r.floor}</td><td>{baht(roomPrice(p, r))} บ.</td>
-                  <td>{r.status === 'rented' ? <span className="pill">เช่าแล้ว</span> : openRooms.has(r.id) ? <span className="pill ok">มีผู้จองแล้ว</span> : lockedSet.has(r.id) ? <span className="pill lockp">มีคนกำลังชำระค่าจอง</span> : <span className="pill ok">ว่าง</span>}</td>
-                  <td>{p.kind === 'rent' && r.status === 'available' && <RpcButton fn="mark_room_rented" args={{ p_room_id: r.id }} label={openRooms.has(r.id) ? 'ผู้จองเข้าพักแล้ว' : 'ให้เช่าแล้ว'} confirm={`ห้อง ${r.room_no} มีคนเช่าแล้ว?`} />}</td></tr>
+                  <td>{openBy.has(r.id) ? <span className="note">จองโดยคุณ{openBy.get(r.id)!.nickname}</span> : lockedSet.has(r.id) ? <span className="pill lockp">มีคนกำลังชำระค่าจอง</span> : null}</td>
+                  <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h}
+                    booking={openBy.has(r.id) ? { id: openBy.get(r.id)!.id, nickname: openBy.get(r.id)!.nickname, fee: openBy.get(r.id)!.student_fee } : null} /></td></tr>
               ))}
             </tbody></table>
           </div>
@@ -95,7 +97,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="box"><h2>การจอง</h2>
-        <p className="note" style={{ marginTop: -6 }}>ผู้จองชำระค่าจองแล้ว คุณจะเห็นเบอร์และ LINE ของผู้จอง กรุณาติดต่อกลับโดยเร็ว</p>
+        <p className="note" style={{ marginTop: -6 }}>ผู้จองชำระค่าจองแล้ว ห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน</p>
         {reqs.length === 0 && <p className="note">ยังไม่มีการจอง</p>}
         {reqs.map((q) => {
           const x = roomOf(q.room_id); if (!x) return null;
@@ -105,7 +107,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
               <div><b>คุณ{q.nickname}</b> จองห้อง {x.r.room_no} ({x.p.dorm_name}) · ย้ายเข้า {q.move_month} · งบ {q.budget}<br />
                 <span className="note">จองเมื่อ {fmtTime(q.created_at)}</span><br />
                 {q.status === 'stpay' && <span className="pill lockp">กำลังชำระค่าจอง · ถึง {fmtTime(q.student_deadline!)}</span>}
-                {q.status === 'open' && <span className="pill ok">ชำระค่าจอง {baht(q.student_fee)} บาทแล้ว · รอคุณติดต่อกลับ</span>}
+                {q.status === 'open' && <span className="pill resv">ติดจอง · ชำระค่าจอง {baht(q.student_fee)} บาทแล้ว</span>}
                 {q.status === 'expired' && <span className="pill">{q.discount_code ? 'ยกเลิกแล้ว · คืนเงินผู้จอง' : 'ไม่ได้ชำระค่าจอง'}</span>}
                 {q.status === 'wait' && <span className="pill">คำขอแบบเก่า</span>}
                 {q.status === 'cancelled' && <span className="pill">ผู้จองยกเลิก · {q.cancel_reason}</span>}
@@ -114,8 +116,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <div className="perk" style={{ margin: '8px 0' }}>รหัสการจอง <b>{q.discount_code}</b> · ผู้จองชำระค่าจอง {baht(q.student_fee)} บาทแล้ว ใช้ลด{item}ให้ผู้จองตอนรับเงิน</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                   <ContactReveal requestId={q.id} />
-                  <RpcButton fn="reopen_room" args={{ p_room_id: q.room_id }} label="ห้องไม่ว่าง · คืนเงินผู้จอง"
-                    confirm={`ยกเลิกการจองของคุณ${q.nickname}? ห้องจะกลับมาให้คนอื่นจองได้ และทีมงานจะคืนค่าจอง ${baht(q.student_fee)} บาทให้ผู้จองเต็มจำนวน`} />
+                  <div><div className="note" style={{ margin: '0 0 4px' }}>สถานะห้อง {x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด &quot;เต็ม&quot;)</div>
+                    <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h}
+                      booking={{ id: q.id, nickname: q.nickname, fee: q.student_fee }} /></div>
                 </div>
               </>}
             </div>

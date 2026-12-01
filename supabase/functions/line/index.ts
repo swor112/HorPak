@@ -59,8 +59,9 @@ async function notifyRequest(requestId: number) {
   if (owner?.line_user_id) targets.push({ id: owner.id, line: owner.line_user_id, text: [
     `มีคนจอง${post.kind === 'resale' ? 'สัญญาที่คุณขายต่อ' : 'ห้องของคุณ'}แล้ว`, what, who,
     `ผู้จองชำระค่าจอง ${rq.student_fee} บาทผ่านเว็บแล้ว (รหัสการจอง ${rq.discount_code})`,
-    'ยอดนี้ใช้ลดค่าห้อง/ค่าสัญญาให้ผู้จอง กรุณาติดต่อกลับโดยเร็ว',
-    `ดูเบอร์และ LINE ของผู้จอง: ${SITE}/seller`,
+    'ห้องขึ้น "ติดจอง" แล้ว ผู้จองเห็นเบอร์/LINE ของคุณและอาจติดต่อมา · ยอดนี้ใช้ลดค่าห้อง/ค่าสัญญาให้ผู้จอง',
+    'ห้องเต็มขณะมีผู้จอง: กดสถานะ "เต็ม" ในหน้าประกาศของฉัน แล้วแจ้งลูกค้า ระบบคืนเงินให้ลูกค้าเอง',
+    `ดูเบอร์และ LINE ของผู้จอง / เปลี่ยนสถานะห้อง: ${SITE}/seller`,
   ].join('\n') });
 
   const { data: admins } = await admin.from('profiles').select('id,line_user_id').eq('role', 'admin').eq('line_friend', true).not('line_user_id', 'is', null);

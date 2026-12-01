@@ -25,7 +25,7 @@ export default async function MinePage() {
   const pill = (r: Row) => ({
     wait: <span className="pill">วิธีจองแบบเก่า ปิดแล้ว จองใหม่ได้</span>,
     stpay: <span className="pill lockp">ล็อกห้องไว้ให้ ชำระค่าจองภายใน {r.student_deadline && fmtTime(r.student_deadline)}</span>,
-    open: <span className="pill ok">จองสำเร็จ · รอเจ้าของหอและทีมงานติดต่อกลับ</span>,
+    open: <span className="pill resv">ติดจอง · กด &quot;ดูห้อง&quot; เพื่อดูเบอร์และ LINE เจ้าของโพสต์</span>,
     expired: <span className="pill">{r.discount_code ? 'ห้องไม่ว่างแล้ว · คืนค่าจองเต็มจำนวน' : r.expire_reason === 'student' ? 'ไม่ได้ชำระค่าจองทันเวลา' : r.expire_reason === 'system' ? 'เว็บเปลี่ยนวิธีจอง จองใหม่ได้' : 'ประกาศปิดแล้ว'}</span>,
     cancelled: <span className="pill">ยกเลิกแล้ว ({r.cancel_reason})</span>,
   })[r.status];
@@ -52,7 +52,7 @@ export default async function MinePage() {
                   amount={r.student_fee ?? bookingFee(s, post, r.rooms)} pending={pendingReq.has(r.id)} />
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}`}>ดูห้อง</Link>
+                <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? 'ดูเบอร์และ LINE เจ้าของโพสต์' : 'ดูห้อง'}</Link>
                 {r.discount_code && <Link className="btn sec" href="/support">มีปัญหา / ขอคืนเงิน</Link>}
               </div>
             </div>

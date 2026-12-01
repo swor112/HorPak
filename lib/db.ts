@@ -5,13 +5,19 @@ export type Settings = {
   booking_rate: number;
   /** เวลาที่ผู้จองมีให้ชำระค่าจอง (นาที) */
   booking_pay_min: number;
+  /** ติดจองกี่ชั่วโมงแล้วเปลี่ยนเป็นเต็มเอง (ถ้าไม่มีเรื่องขอคืนเงิน) */
+  reserve_hold_h: number;
   open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
 };
+
+/** สถานะห้อง: ว่าง · ติดจอง (มีผู้ชำระค่าจองแล้ว หรือเจ้าของตั้งเอง) · เต็ม */
+export type RoomStatus = 'available' | 'reserved' | 'rented';
+export const ROOM_STATUS: Record<RoomStatus, string> = { available: 'ว่าง', reserved: 'ติดจอง', rented: 'เต็ม' };
 
 export type Room = {
   id: number; post_id: number; room_no: string; floor: number; is_air: boolean;
   month_price: number; term_price: number | null; deposit: number; extra_cost: number;
-  ask_price: number | null; status: 'available' | 'rented';
+  ask_price: number | null; status: RoomStatus;
 };
 
 export type Post = {
@@ -26,7 +32,7 @@ export type Post = {
 
 /**
  * คำขอ = การจองห้อง
- * stpay = จองแล้ว รอชำระค่าจอง (ห้องล็อก) · open = ชำระค่าจองแล้ว รอเจ้าของหอ/ทีมงานติดต่อกลับ
+ * stpay = จองแล้ว รอชำระค่าจอง (ห้องล็อก) · open = ชำระค่าจองแล้ว ห้องติดจอง เห็นข้อมูลติดต่อกันและกัน
  * wait = สถานะแบบเก่า (รอเจ้าของหอจ่าย) ไม่มีการสร้างใหม่แล้ว
  * student_fee = ค่าจองที่ล็อกไว้ตอนกดจอง
  */

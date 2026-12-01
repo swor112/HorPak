@@ -57,7 +57,7 @@ function PostForm() {
       <h1>ลงประกาศ</h1>
       <p className="note" style={{ marginBottom: 16 }}>ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>ลงฟรี · ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ผ่านเว็บ แล้วเราส่งข้อมูลผู้จองให้คุณติดต่อกลับ</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>ลงฟรี · ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน</em></button>
         <button type="button" onClick={() => setKind('resale')}><b>ขายต่อสัญญา</b><span>ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ</span><em>ลงฟรี · ผู้รับช่วงชำระค่าจอง {pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ</em></button>
       </div>
     </div>

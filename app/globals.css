@@ -316,3 +316,11 @@ a.btn{text-decoration:none}
 .bterms .hl b{color:var(--ok);font-size:15px}.bterms .hl span{font-size:13px;color:var(--mute)}
 .bterms ul{margin:0;padding-left:20px;display:grid;gap:3px}
 .paybox .amt{font-size:30px;font-weight:700;text-align:center}
+/* สถานะห้อง: ว่าง / ติดจอง / เต็ม (เจ้าของโพสต์กดเปลี่ยนเอง) */
+.rstat{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.rstat button{border:0;background:var(--card);color:var(--mute);font:inherit;font-size:13px;padding:5px 10px;cursor:pointer;min-height:32px}
+.rstat button+button{border-left:1px solid var(--line)}
+.rstat button.on.available{background:var(--okbg);color:var(--ok);font-weight:600}
+.rstat button.on.reserved{background:var(--warnbg);color:var(--warn);font-weight:600}
+.rstat button.on.rented{background:light-dark(#fdecec,#3a1717);color:light-dark(#c62828,#ff8a80);font-weight:600}
+.pill.resv{background:var(--warnbg);color:var(--warn)}

@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { CANCEL_REASONS, MONTHS } from '@/lib/config';
-import { baht, errText, type RequestRow } from '@/lib/db';
+import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
 import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
 
 type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean;
-  roomAvailable: boolean; locked: boolean; booked: boolean; myReq: RequestRow | null; activeCount: number; maxReq: number;
+  roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
 };
@@ -34,7 +34,7 @@ function useCountdown(until: string | null) {
 
 /**
  * กล่องจองห้อง: กดจอง → แจ้งยอดค่าจอง 3% + ข้อความกำกับ → ดำเนินการต่อ (ล็อกห้อง)
- * → หน้า QR ยอดที่ล็อกไว้ → แนบสลิป (ตรวจด้วย SlipOK) → จองสำเร็จ รอเจ้าของหอและทีมงานติดต่อกลับ
+ * → หน้า QR ยอดที่ล็อกไว้ → แนบสลิป (ตรวจด้วย SlipOK) → ห้องขึ้น "ติดจอง" + เห็นเบอร์/LINE ของเจ้าของโพสต์
  */
 export default function RequestBox(p: Props) {
   const router = useRouter();
@@ -44,7 +44,7 @@ export default function RequestBox(p: Props) {
   const [err, setErr] = useState('');
   const [f, setF] = useState({ nick: '', phone: '', line: '', move: '', budget: 'ไม่ระบุ', ok: false });
   const [cancelReason, setCancelReason] = useState('');
-  const [code, setCode] = useState<string | null>(null);
+  const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
   const waitMs = useCountdown(p.againAt);
   const what = p.resale ? 'สัญญา' : 'ห้อง';
 
@@ -66,7 +66,7 @@ export default function RequestBox(p: Props) {
 
   useEffect(() => {
     if (!p.myReq?.discount_code) return;
-    sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setCode((data as { discount_code: string }[] | null)?.[0]?.discount_code ?? null));
+    sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setContact((data as typeof contact[] | null)?.[0] ?? null));
   }, [sb, p.myReq]);
 
   useEffect(() => {
@@ -80,11 +80,13 @@ export default function RequestBox(p: Props) {
     <div className="sug"><div className="note" style={{ margin: 0 }}>ห้องอื่นในหอนี้ที่ยังว่าง</div>
       {p.others.map((o) => <Link key={o.id} href={`/p/${p.postId}?room=${o.id}`}><span>{o.label}</span><b>{baht(o.price)} บ.</b></Link>)}</div>
   );
+  const booked = p.roomStatus !== 'available';
+  const takenLabel = p.roomStatus === 'rented' ? `${what}นี้เต็มแล้ว` : p.roomStatus === 'reserved' ? `${what}นี้ติดจองแล้ว` : `${what}นี้ไม่ว่างแล้ว`;
   const lockedNote = <div className="alert lock-a"><b>มีผู้สนใจกำลังจองห้องนี้</b><br />ถ้าไม่ได้ชำระค่าจอง ห้องจะกลับมาให้จองได้อีกครั้ง</div>;
 
   if (p.isOwner) return <div className="alert">ประกาศนี้เป็นของคุณ <Link href="/seller">จัดการประกาศ</Link></div>;
   if (!p.loggedIn) {
-    if (!p.roomAvailable || p.booked) return <><button className="btn" disabled style={{ width: '100%' }}>{p.booked ? `${what}นี้มีผู้จองแล้ว` : `${what}นี้ไม่ว่างแล้ว`}</button>{othersList}</>;
+    if (!p.roomAvailable || booked) return <><button className="btn" disabled style={{ width: '100%' }}>{takenLabel}</button>{othersList}</>;
     if (p.locked) return <>{lockedNote}{othersList}</>;
     return <>
       <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>เข้าสู่ระบบเพื่อจอง{what}</Link>
@@ -94,14 +96,23 @@ export default function RequestBox(p: Props) {
 
   const r = p.myReq;
   if (r?.status === 'open') return (
-    <div className="lock open">
-      <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>จองสำเร็จ</div>
-      <div>รอเจ้าของหอและทีมงานติดต่อกลับโดยเร็ว ทางเบอร์และ LINE ที่คุณให้ไว้</div>
-      <div className="row" style={{ marginTop: 8 }}><span>ค่าจองที่ชำระแล้ว</span><span>{baht(r.student_fee)} บาท</span></div>
-      <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>รหัสการจอง</div><code>{code ?? r.discount_code}</code>
-        <div className="note" style={{ margin: '4px 0 0' }}>แจ้งรหัสนี้กับเจ้าของหอ ค่าจอง {baht(r.student_fee)} บาทใช้ลด{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้</div></div>
-      <p className="note">ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ <Link href="/support">ขอคืนเงินเต็มจำนวน</Link></p>
-    </div>
+    <>
+      <div className="lock open">
+        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>คุณจอง{p.resale ? 'สัญญานี้' : `ห้อง ${p.roomNo}`}แล้ว · ติดจอง</div>
+        <div className="note" style={{ margin: '0 0 6px' }}>ติดต่อเจ้าของโพสต์ได้เลย</div>
+        {contact ? <>
+          <div className="row"><span>ผู้ลงประกาศ</span><span>{contact.name}</span></div>
+          <div className="row"><span>โทรศัพท์</span><span><a href={`tel:${contact.phone}`}>{contact.phone}</a></span></div>
+          <div className="row"><span>LINE</span><span>{contact.line_id}</span></div>
+        </> : <p className="note">กำลังโหลด...</p>}
+        <div className="row" style={{ marginTop: 6 }}><span>ค่าจองที่ชำระแล้ว</span><span>{baht(r.student_fee)} บาท</span></div>
+        <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>รหัสการจอง</div><code>{contact?.discount_code ?? r.discount_code}</code>
+          <div className="note" style={{ margin: '4px 0 0' }}>แจ้งรหัสนี้กับเจ้าของหอ ค่าจอง {baht(r.student_fee)} บาทใช้ลด{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้</div></div>
+        {contact && <div className="alert" style={{ marginTop: 8 }}>ตอนโอน{p.resale ? 'ค่าสัญญา' : 'ค่าห้อง'} ชื่อบัญชีปลายทางต้องเป็น <b>{contact.name}</b> ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว<Link href="/support">แจ้งทีมงาน</Link></div>}
+        <p className="note">ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ <Link href="/support">ขอคืนเงินเต็มจำนวน</Link> ภายใน {p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม</p>
+      </div>
+      {othersList}
+    </>
   );
   if (r?.status === 'expired' && r.discount_code) return (
     <>
@@ -135,7 +146,7 @@ export default function RequestBox(p: Props) {
   const expiredNote = r?.status === 'expired' && (
     <div className="alert">{r.expire_reason === 'student' ? 'การจองก่อนหน้าหมดเวลาเพราะยังไม่ได้ชำระค่าจอง จองใหม่ได้' : r.expire_reason === 'system' ? 'เว็บเปลี่ยนวิธีจองแล้ว กดจองใหม่ได้เลย' : 'การจองก่อนหน้าสิ้นสุดแล้ว'}</div>
   );
-  if (!p.roomAvailable || p.booked) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>{p.booked ? `${what}นี้มีผู้จองแล้ว` : `${what}นี้ไม่ว่างแล้ว`}</button>{othersList}</>;
+  if (!p.roomAvailable || booked) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>{takenLabel}</button>{othersList}</>;
   if (p.locked) return <>{expiredNote}{lockedNote}{othersList}</>;
   if (p.banned) return <>{expiredNote}<div className="alert red">บัญชีถูกระงับ จองไม่ได้ <Link href="/support">คุยกับทีมงาน</Link></div></>;
 
@@ -175,7 +186,7 @@ export default function RequestBox(p: Props) {
           <p className="note">กดดำเนินการต่อแล้ว ระบบล็อกห้องไว้ให้ {p.payMin} นาที เพื่อสแกน QR ชำระ</p>
 
           <div style={{ borderTop: '1px dashed var(--line)', margin: '12px 0', paddingTop: 12 }}>
-            <div className="note" style={{ margin: '0 0 8px' }}>ข้อมูลให้เจ้าของหอและทีมงานติดต่อกลับ</div>
+            <div className="note" style={{ margin: '0 0 8px' }}>ข้อมูลของคุณ (เจ้าของโพสต์และทีมงานเห็นหลังชำระค่าจอง)</div>
             <label htmlFor="mNick">ชื่อเล่น <em>*</em></label><input id="mNick" maxLength={40} value={f.nick} onChange={set('nick')} />
             <div className="grid2" style={{ margin: '10px 0' }}>
               <div><label htmlFor="mPhone">เบอร์โทร <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" maxLength={20} value={f.phone} onChange={set('phone')} /></div>
@@ -183,7 +194,7 @@ export default function RequestBox(p: Props) {
               <div><label htmlFor="mMove">ย้ายเข้าเดือน</label><select id="mMove" value={f.move} onChange={set('move')}>{months.map((m) => <option key={m}>{m}</option>)}</select></div>
               <div><label htmlFor="mBud">งบต่อเดือน</label><select id="mBud" value={f.budget} onChange={set('budget')}>{['ไม่ระบุ', 'ไม่เกิน 2,500', '2,500–3,000', '3,000–3,500', '3,500 ขึ้นไป'].map((b) => <option key={b}>{b}</option>)}</select></div>
             </div>
-            <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> ยินยอมให้เจ้าของหอและทีมงานเห็นชื่อเล่น เบอร์ และ LINE เพื่อติดต่อกลับหลังชำระค่าจอง</label>
+            <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> ยินยอมให้เจ้าของโพสต์และทีมงานเห็นชื่อเล่น เบอร์ และ LINE หลังชำระค่าจอง</label>
           </div>
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

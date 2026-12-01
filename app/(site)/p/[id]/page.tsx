@@ -14,17 +14,15 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const { room: roomParam } = await searchParams;
   const { sb, user, profile, aal } = await getMe();
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
-  const [{ data }, { data: locked }, { data: booked }, { data: st }] = await Promise.all([
+  const [{ data }, { data: locked }, { data: st }] = await Promise.all([
     sb.from('posts').select(POST_SELECT).eq('id', Number(id)).maybeSingle(),
     sb.rpc('locked_room_ids'),
-    sb.rpc('booked_room_ids'),
     sb.from('app_settings').select('*').single(),
   ]);
   if (!data) notFound();
   const p = data as unknown as Post;
   const s = st as Settings;
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
-  const bookedSet = new Set<number>((booked as number[] | null) ?? []);
   const rooms = [...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true }));
   const photos = [...p.post_photos].sort((a, b) => a.sort - b.sort);
 
@@ -42,7 +40,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     pendingSlip = new Set((pays ?? []).map((x) => x.request_id as number));
   }
   const isOwner = user?.id === p.owner_id;
-  const myActive = mine.find((r) => r.status === 'stpay' || r.status === 'open');
+  // ห้องที่กำลังชำระค่าจองอยู่แสดงก่อน · ห้องที่จองสำเร็จแล้วกดดูได้จากตาราง (ห้องที่แสดงแรกคือห้องว่างห้องถัดไป)
+  const myActive = mine.find((r) => r.status === 'stpay');
   const available = rooms.filter((r) => r.status === 'available');
   // ห้องที่เลือก: จาก ?room= หรือห้องที่ฉันขอไว้ หรือห้องว่างห้องแรกที่ไม่ถูกล็อก
   const picked = rooms.find((r) => String(r.id) === roomParam)
@@ -53,7 +52,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const lastAsk = mine.filter((r) => r.room_id === picked?.id).reduce((m, r) => Math.max(m, +new Date(r.created_at)), 0);
   const againAtMs = lastAsk ? lastAsk + (Number(s.rerequest_cooldown_h) || 0) * 3600e3 : 0;
   const againAt = againAtMs > Date.now() ? new Date(againAtMs).toISOString() : null;
-  const others = available.filter((r) => r.id !== picked?.id && !lockedSet.has(r.id) && !bookedSet.has(r.id));
+  const others = available.filter((r) => r.id !== picked?.id && !lockedSet.has(r.id));
   const stars = p.reviews?.length ? (p.reviews.reduce((a, r) => a + r.stars, 0) / p.reviews.length).toFixed(1) : null;
   const mapUrl = p.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
 
@@ -99,9 +98,9 @@ export default async function PostPage({ params, searchParams }: { params: Promi
                 <tr key={r.id} className={r.id === picked?.id ? 'on' : ''}>
                   <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td><td>{r.floor}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'}</td>
                   <td>{baht(roomPrice(p, r))} บ.</td><td>{baht(r.deposit)} บ.</td>
-                  <td>{r.status === 'rented' ? <span className="pill">เช่าแล้ว</span>
-                    : me ? <span className="pill ok">{me.status === 'open' ? 'คุณจองแล้ว' : 'ล็อกไว้ให้คุณ รอชำระ'}</span>
-                    : bookedSet.has(r.id) ? <span className="pill">มีผู้จองแล้ว</span>
+                  <td>{r.status === 'rented' ? <span className="pill red">เต็ม</span>
+                    : r.status === 'reserved' ? <span className="pill resv">ติดจอง{me?.status === 'open' ? ' (คุณจอง)' : ''}</span>
+                    : me ? <span className="pill lockp">ล็อกไว้ให้คุณ รอชำระ</span>
                     : lk ? <span className="pill lockp">มีผู้สนใจกำลังจอง</span> : <span className="pill ok">ว่าง</span>}</td>
                 </tr>);
             })}</tbody></table>
@@ -125,7 +124,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
-            booked={bookedSet.has(picked.id) && myReq?.status !== 'open'}
+            roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
             uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)}

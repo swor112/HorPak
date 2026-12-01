@@ -88,9 +88,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const who = new Map((ps ?? []).map((x) => [x.id, x]));
     body = (
       <div className="box adm"><h2>การจอง</h2>
-        <p className="note" style={{ marginTop: -6 }}>ผู้จองที่ชำระค่าจองแล้วรอเจ้าของหอและทีมงานติดต่อกลับ · ห้องไม่ว่าง เจ้าของกด &quot;ห้องไม่ว่าง&quot; แล้วระบบเปิดเรื่องคืนเงินในแท็บข้อพิพาทให้</p>
+        <p className="note" style={{ marginTop: -6 }}>ผู้จองที่ชำระค่าจองแล้ว (ห้องติดจอง ผู้จองเห็นเบอร์เจ้าของโพสต์แล้ว) · ห้องเต็มขณะมีผู้จอง เจ้าของกด &quot;เต็ม&quot; แล้วระบบเปิดเรื่องคืนเงินในแท็บข้อพิพาทให้</p>
         <div className="periods">
-          {([['open', 'ชำระแล้ว รอติดต่อกลับ'], ['stpay', 'กำลังชำระ'], ['all', 'ชำระแล้วทั้งหมด']] as const).map(([k, n]) =>
+          {([['open', 'ติดจองอยู่'], ['stpay', 'กำลังชำระ'], ['all', 'ชำระแล้วทั้งหมด']] as const).map(([k, n]) =>
             <Link key={k} href={`/admin?tab=bookings&f=${k}`} className={f === k ? 'on' : undefined}>{n}</Link>)}
         </div>
         {list.length === 0 && <p className="note">ไม่มีรายการ</p>}
