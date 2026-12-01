@@ -22,8 +22,7 @@ export const roomsMissing = (rooms: RoomIn[], rs: boolean) => {
   const miss: string[] = [];
   rooms.forEach((r, i) => {
     if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`);
-    if (rs && !r.ask_price) miss.push('ราคาขายต่อสัญญา');
-    if (rs && !(Number(r.deposit) > 0)) miss.push('เงินประกันต้องมากกว่า 0');
+    if (rs && !(Number(r.ask_price) > 0)) miss.push('มูลค่าสัญญา / ราคาขายต่อ');
   });
   if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push('เลขห้องห้ามซ้ำ');
   return miss;
@@ -43,11 +42,11 @@ export default function RoomRows({ rooms, onChange, rs }: { rooms: RoomIn[]; onC
             <div><label>ค่าห้อง/เดือน <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.month_price} onChange={(e) => setRoom(i, 'month_price', e.target.value)} /></div>
             <div><label>{rs ? 'เงินประกันที่ได้ต่อ' : 'ค่าประกัน'} <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.deposit} onChange={(e) => setRoom(i, 'deposit', e.target.value)} /></div>
             {rs
-              ? <div><label>ราคาขายต่อ <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.ask_price} onChange={(e) => setRoom(i, 'ask_price', e.target.value)} /></div>
+              ? <div><label>มูลค่าสัญญา / ราคาขายต่อ <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.ask_price} onChange={(e) => setRoom(i, 'ask_price', e.target.value)} /></div>
               : <div><label>ค่าห้อง/เทอม</label><input type="number" inputMode="numeric" min={0} max={10000000} disabled={r.locked} value={r.term_price} onChange={(e) => setRoom(i, 'term_price', e.target.value)} placeholder="ถ้ามี" /></div>}
             {!rs && !r.id && rooms.length > 1 ? <button type="button" className="btn sec" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>ลบ</button> : <span />}
           </div>
-          {r.locked && <div className="note">ห้องนี้มีคนกำลังติดต่ออยู่ เลยแก้ราคาไม่ได้ชั่วคราว</div>}
+          {r.locked && <div className="note">ห้องนี้มีผู้จองอยู่ เลยแก้ราคาไม่ได้ชั่วคราว (ค่าจองคิดจากราคานี้)</div>}
           {!r.id && <ContactWarn text={r.room_no} />}
         </div>
       ))}

@@ -44,5 +44,5 @@ export interface Listing {
   reviews: Review[];
 }
 
-/** สถานะคำขอติดต่อ: wait = รอผู้ลงประกาศจ่าย (ล็อกห้อง) | stpay = รอนักศึกษาจ่าย 1.5% | open = จ่ายครบ | expired | cancelled */
+/** (ต้นแบบ /demo) สถานะคำขอติดต่อแบบเก่า: wait = รอผู้ลงประกาศจ่าย (ล็อกห้อง) | stpay = รอนักศึกษาจ่าย 1.5% | open = จ่ายครบ | expired | cancelled */
 export type OrderStatus = 'wait' | 'stpay' | 'open' | 'expired' | 'cancelled';

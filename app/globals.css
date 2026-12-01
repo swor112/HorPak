@@ -310,3 +310,101 @@ a.btn{text-decoration:none}
 .lbtn:hover{background:#05b34c}.lbtn:disabled{opacity:.6}
 .line-card{border:1px solid light-dark(#c9e9d4,#24452f);background:light-dark(#f1fbf4,#13281c);border-radius:10px;padding:16px;margin:12px 0}
 .line-card h2{margin-bottom:6px}.line-card ul{margin:8px 0 12px;padding-left:20px;font-size:14px}
+/* ค่าจองห้อง: ข้อความกำกับ (ใช้ลดค่าห้องได้ · คืนเงินเต็มจำนวน) */
+.bterms{border:1px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;color:var(--ink)}
+.bterms .hl{display:grid;gap:2px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px dashed color-mix(in srgb,var(--ok) 50%,transparent)}
+.bterms .hl b{color:var(--ok);font-size:15px}.bterms .hl span{font-size:13px;color:var(--mute)}
+.bterms ul{margin:0;padding-left:20px;display:grid;gap:3px}
+.paybox .amt{font-size:30px;font-weight:700;text-align:center}
+/* สถานะห้อง: ว่าง / ติดจอง / เต็ม (เจ้าของโพสต์กดเปลี่ยนเอง) */
+.rstat{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.rstat button{border:0;background:var(--card);color:var(--mute);font:inherit;font-size:13px;padding:5px 10px;cursor:pointer;min-height:32px}
+.rstat button+button{border-left:1px solid var(--line)}
+.rstat button.on.available{background:var(--okbg);color:var(--ok);font-weight:600}
+.rstat button.on.reserved{background:var(--warnbg);color:var(--warn);font-weight:600}
+.rstat button.on.rented{background:light-dark(#fdecec,#3a1717);color:light-dark(#c62828,#ff8a80);font-weight:600}
+.pill.resv{background:var(--warnbg);color:var(--warn)}
+
+/* ---------- แอนิเมชันเล็กๆ (ปิดเองเมื่อผู้ใช้ตั้งค่าลดการเคลื่อนไหว ดู prefers-reduced-motion ด้านบน) ---------- */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.94)}60%{opacity:1;transform:scale(1.02)}100%{transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+
+/* รายการประกาศค่อยๆ ขึ้นทีละใบ · ชี้แล้วลอยขึ้นนิดหนึ่ง */
+.list .item{transition:border-color .15s,transform .2s ease,box-shadow .2s ease}
+.list>.item-w{animation:up .45s ease-out both}
+.list>.item-w:nth-child(2){animation-delay:.05s}.list>.item-w:nth-child(3){animation-delay:.1s}.list>.item-w:nth-child(4){animation-delay:.15s}
+.list>.item-w:nth-child(5){animation-delay:.2s}.list>.item-w:nth-child(6){animation-delay:.25s}.list>.item-w:nth-child(n+7){animation-delay:.3s}
+.list .item:hover{transform:translateY(-2px);box-shadow:0 6px 18px light-dark(#0f172a14,#00000055)}
+.list .item .photo img{transition:transform .4s ease}.list .item:hover .photo img{transform:scale(1.04)}
+
+/* กล่องเนื้อหาในหน้าต่างๆ ค่อยๆ ขึ้น */
+.form > .box,.det .box,.side .box{animation:up .35s ease-out both}
+.form > .box:nth-of-type(2){animation-delay:.04s}.form > .box:nth-of-type(3){animation-delay:.08s}.form > .box:nth-of-type(n+4){animation-delay:.12s}
+
+/* ปุ่มกดแล้วยุบเบาๆ */
+.btn{transition:background .15s,transform .1s,box-shadow .15s}
+.btn:not(:disabled):active{transform:scale(.97)}
+.btn:not(.sec):not(:disabled):hover{box-shadow:0 3px 10px color-mix(in srgb,var(--p) 30%,transparent)}
+
+/* หน้าต่างแจ้งยอด / ยืนยัน: พื้นหลังจางเข้า กล่องเด้งขึ้น */
+.modal.on{animation:fadeIn .2s ease-out}
+.modal.on .mbox{animation:pop .28s ease-out}
+
+/* ข้อความแจ้งเตือนและยอดเงิน */
+.alert,.err{animation:fadeIn .25s ease-out}
+.amt{animation:pop .35s ease-out}
+.bterms{animation:up .35s ease-out both;animation-delay:.08s}
+
+/* สถานะที่กำลังรอ (ล็อกห้อง / ติดจอง) กระพริบเบาๆ */
+.pill.lockp,.pill.resv{animation:pulse 2.4s ease-in-out infinite}
+
+/* จองสำเร็จ: กล่องเด้ง + วงแสงสีเขียวครั้งเดียว */
+.lock.open{animation:pop .4s ease-out,ring 1.2s ease-out .3s}
+
+/* ตารางห้อง / ปุ่มสถานะห้อง */
+.rooms-t tbody tr{transition:background .15s}
+.rooms-t tbody tr:hover{background:var(--soft)}
+.rstat button{transition:background .2s,color .2s}
+.periods a,.dtabs a,.admtabs a{transition:border-color .15s,color .15s,background .15s}
+
+/* ถูกใจ: ปุ่มหัวใจ (มุมรูปในการ์ด / ข้างชื่อหอในหน้าโพสต์) */
+@keyframes heart{0%{transform:scale(1)}30%{transform:scale(1.35)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.item-w{position:relative}
+.item-w .item:hover~.fav{transform:translateY(-2px)}
+.fav{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;
+  width:40px;height:40px;justify-content:center;cursor:pointer;font:inherit;font-size:14px;font-weight:500;transition:color .15s,border-color .15s,transform .2s,background .15s;flex:none}
+.fav svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.fav:hover{color:#e0245e;border-color:#f3a5bd}
+.fav.on{color:#e0245e;border-color:#f3a5bd;background:light-dark(#fff0f4,#3a1622)}
+.fav.on svg{fill:currentColor;animation:heart .45s ease-out}
+.fav.lbl{width:auto;padding:0 14px}
+.item-w>.fav{position:absolute;top:10px;left:10px;z-index:2;background:color-mix(in srgb,var(--card) 88%,transparent);box-shadow:0 1px 4px #0002}
+.item-w>.fav.on{background:light-dark(#fff0f4,#3a1622)}
+.m-fav{gap:4px}.m-fav svg{fill:#e0245e}
+@media(max-width:520px){.m-fav span{display:none}}
+
+/* รีวิว: สรุปคะแนน + กราฟแต่ละดาว + ฟอร์มให้ดาว + รายการรีวิว */
+.stars .dim{color:var(--line)}
+.revsum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin:0 0 12px}
+.revsum .big{display:grid;justify-items:center;gap:2px}.revsum .big b{font-size:38px;line-height:1}
+.bars5{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.bars5 div{display:grid;grid-template-columns:34px minmax(0,1fr) 24px;gap:8px;align-items:center}
+.bars5 i{display:block;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bars5 em{display:block;height:100%;background:#e8a317;border-radius:4px;transform-origin:left;animation:growx .6s ease-out both}
+@keyframes growx{from{transform:scaleX(0)}to{transform:none}}
+.revform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0;background:var(--soft)}
+.revform.locked{opacity:.75}
+.revform textarea{margin-top:8px}
+.starpick{display:flex;align-items:center;margin-top:6px}
+.starpick button{background:none;border:0;padding:2px;font-size:30px;line-height:1;color:var(--line);cursor:pointer;transition:transform .12s,color .12s}
+.starpick button.on{color:#e8a317}
+.starpick:not(.off) button:hover{transform:scale(1.15)}
+.starpick.off button{cursor:not-allowed}
+.revlist{display:grid;gap:10px;margin-top:10px}
+.rev{border-top:1px solid var(--line);padding-top:10px;animation:up .35s ease-out both}
+.rev .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rev p{margin:4px 0 0;white-space:pre-wrap;font-size:15px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:520px){.revsum{grid-template-columns:1fr}}

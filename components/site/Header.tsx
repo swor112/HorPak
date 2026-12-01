@@ -14,7 +14,8 @@ export default async function Header() {
       <header className="top"><div className="wrap">
         <Link href="/" className="logo"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></Link>
         <nav className="menu">
-          {user && <Link href="/mine">คำขอของฉัน</Link>}
+          {user && <Link href="/saved" className="m-fav" aria-label="ที่ถูกใจ"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.1 0 3.7 1.1 4.6 2.6.9-1.5 2.5-2.6 4.6-2.6 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" /></svg><span>ที่ถูกใจ</span></Link>}
+          {user && <Link href="/mine">การจองของฉัน</Link>}
           {user && profile?.account_type !== 'seeker' && <Link href="/seller">ประกาศของฉัน</Link>}
           {!banned && <Link href="/post/new" className="cta">ลงประกาศ</Link>}
           {user ? (
@@ -32,7 +33,7 @@ export default async function Header() {
       </div></header>
       {banned && (
         <div className="ban-bar"><div className="wrap">
-          <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ ขอติดต่อ และชำระเงินไม่ได้
+          <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้
           {' '}<Link href="/support">คุยกับทีมงาน</Link>
         </div></div>
       )}

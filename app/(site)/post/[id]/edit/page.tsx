@@ -45,7 +45,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       const p = data as unknown as Post;
       const roomIds = p.rooms.map((r) => r.id);
       const { data: reqs } = roomIds.length
-        ? await sb.from('requests').select('room_id,status').in('room_id', roomIds).in('status', ['wait', 'stpay', 'open'])
+        ? await sb.from('requests').select('room_id,status').in('room_id', roomIds).in('status', ['stpay', 'open'])
         : { data: [] };
       const locked = new Set((reqs ?? []).map((r) => r.room_id));
       setPost(p);
@@ -55,7 +55,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         amenities: p.amenities ?? [], description: p.description ?? '',
       });
       setRooms([...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true })).map((r) => ({
-        id: r.id, locked: locked.has(r.id) || (p.kind === 'resale' && p.resale_paid),
+        id: r.id, locked: locked.has(r.id),
         room_no: r.room_no, floor: String(r.floor), is_air: r.is_air, month_price: String(r.month_price),
         term_price: r.term_price ? String(r.term_price) : '', deposit: String(r.deposit), ask_price: r.ask_price ? String(r.ask_price) : '',
       })));
@@ -139,7 +139,6 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       <form onSubmit={save} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} />
         <div className="sec"><h3><span>3</span>ห้อง</h3><div className="in">
-          {rs && <p className="note" style={{ marginTop: 0 }}>ประกาศขายต่อสัญญาแก้ราคา/เงินประกันไม่ได้หลังชำระค่าบริการแล้ว</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
         </div></div>
         <div className="sec"><h3><span>4</span>รูปภาพ ({photos.length + newPhotos.length}/{MAX_PHOTOS})</h3><div className="in">

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { baht, errText, type Settings } from '@/lib/db';
+import { baht, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 
@@ -55,10 +55,10 @@ function PostForm() {
   if (!kind) return (
     <div className="wrap form">
       <h1>ลงประกาศ</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ลงฟรี เลือกก่อนว่าจะลงแบบไหน</p>
+      <p className="note" style={{ marginBottom: 16 }}>ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>{s.seller_fee} บาท/{s.bill_days} วัน ทุกประกาศ จ่ายตอนมีคนขอติดต่อ</em></button>
-        <button type="button" onClick={() => setKind('resale')}><b>ขายต่อสัญญา</b><span>ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ</span><em>{Math.round(s.resale_rate * 100)}% ของเงินประกัน จ่ายตอนมีคนขอติดต่อ</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>ลงฟรี · ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน</em></button>
+        <button type="button" onClick={() => setKind('resale')}><b>ขายต่อสัญญา</b><span>ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ</span><em>ลงฟรี · ผู้รับช่วงชำระค่าจอง {pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ</em></button>
       </div>
     </div>
   );
@@ -73,7 +73,7 @@ function PostForm() {
   );
 
   const rs = kind === 'resale';
-  const dep0 = Number(rooms[0]?.deposit) || 0;
+  const ask0 = Number(rooms[0]?.ask_price) || 0;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,10 +124,10 @@ function PostForm() {
         <PostFields v={f} onChange={setF} rs={rs} />
 
         <div className="sec"><h3><span>3</span>{rs ? 'ห้องและสัญญา' : `ห้อง (${rooms.length})`}</h3><div className="in">
-          {!rs && <p className="note" style={{ marginTop: 0 }}>มีคนขอห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังขอได้ตามปกติ</p>}
+          {!rs && <p className="note" style={{ marginTop: 0 }}>มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
           {rs && <>
-            <div className="fee">ค่าบริการ <b>{baht(Math.round(dep0 * s.resale_rate))} บาท</b> ({Math.round(s.resale_rate * 100)}% ของเงินประกัน {baht(dep0)} บาท) จ่ายครั้งเดียวตอนมีคนขอติดต่อ</div>
+            <div className="fee">คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง {pct(s.booking_rate)}% ของมูลค่าสัญญา{ask0 > 0 && <> = <b>{baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท</b></>} ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้</div>
             <label htmlFor="pend" style={{ marginTop: 10 }}>สัญญาสิ้นสุด <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />
             <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> หอพักยินยอมให้โอนสัญญาให้ผู้เช่าคนใหม่แล้ว</label>
           </>}

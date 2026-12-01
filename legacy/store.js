@@ -1,5 +1,6 @@
 /* ข้อมูลและกติกาหลัก: ประกาศ, บัญชี, คำขอติดต่อ, การล็อก/หมดเวลา/จ่ายเงิน */
-import { DAY, MIN, WIN_H, OWNER_WIN_H } from '@/lib/config';
+import { DAY, MIN, WIN_H } from '@/lib/config';
+import { OWNER_WIN_H } from './demo-fees.js';
 import { deadline } from '@/lib/deadline';
 import { SEED_OWNERS, SEED_LISTINGS } from '@/lib/mock-data';
 

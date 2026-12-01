@@ -16,7 +16,7 @@ import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
 export const dynamic = 'force-dynamic';
 
-const KIND_TH: Record<string, string> = { owner_cycle: 'เจ้าของหอ · รอบ 30 วัน', resale_fee: 'ขายต่อสัญญา', student_fee: 'นักศึกษา' };
+const KIND_TH: Record<string, string> = PAY_KIND;
 const ACTION_TH: Record<string, string> = {
   verify_approve: 'อนุมัติตัวตน', verify_reject: 'ไม่อนุมัติตัวตน', payment_approve: 'อนุมัติสลิป', payment_reject: 'ไม่อนุมัติสลิป',
   settings_update: 'แก้ตั้งค่าระบบ', post_hide: 'ซ่อนประกาศ', post_unhide: 'เปิดประกาศคืน', post_delete: 'ลบประกาศ',
@@ -27,7 +27,7 @@ const ACTION_TH: Record<string, string> = {
   pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', line_broadcast: 'ส่ง LINE ถึงคนลงประกาศ', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด',
 };
 const TABS = [
-  ['overview', 'ภาพรวม'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
+  ['overview', 'ภาพรวม'], ['bookings', 'การจอง'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
   ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['line', 'แจ้งเตือน LINE'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['log', 'ประวัติ'],
 ] as const;
 
@@ -46,15 +46,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'overview';
 
   // ตัวเลขแจ้งเตือนบนแท็บ
-  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }] = await Promise.all([
+  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }, { count: nB }] = await Promise.all([
     sb.from('verifications').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.rpc('admin_support_threads'),
     sb.from('post_reports').select('post_id').eq('status', 'open'),
     sb.from('disputes').select('id', { count: 'exact', head: true }).in('status', ['open', 'investigating']),
+    sb.from('requests').select('id', { count: 'exact', head: true }).eq('status', 'open').gte('updated_at', new Date(Date.now() - 86_400_000).toISOString()),
   ]);
   const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread), 0);
-  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0 };
+  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0 };
 
   let body: React.ReactNode = null;
 
@@ -69,6 +70,47 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {error.message}</div> : <Overview d={data as Dash} />}
       </>
+    );
+  }
+
+  if (tab === 'bookings') {
+    const f = sp.f === 'all' ? 'all' : sp.f === 'stpay' ? 'stpay' : 'open';
+    let q = sb.from('requests').select('id,status,nickname,move_month,budget,student_id,student_fee,discount_code,student_deadline,created_at,updated_at,expire_reason,rooms(room_no,posts(id,kind,dorm_name,poster_name,owner_id))')
+      .order('updated_at', { ascending: false }).limit(100);
+    q = f === 'open' ? q.eq('status', 'open') : f === 'stpay' ? q.eq('status', 'stpay') : q.not('discount_code', 'is', null);
+    const { data: bs } = await q;
+    type B = { id: number; status: string; nickname: string; move_month: string | null; budget: string | null; student_id: string; student_fee: number | null;
+      discount_code: string | null; student_deadline: string | null; created_at: string; updated_at: string; expire_reason: string | null;
+      rooms: { room_no: string; posts: { id: number; kind: 'rent' | 'resale'; dorm_name: string; poster_name: string; owner_id: string } | null } | null };
+    const list = (bs ?? []) as unknown as B[];
+    const ids = [...new Set(list.flatMap((b) => [b.student_id, b.rooms?.posts?.owner_id].filter(Boolean) as string[]))];
+    const { data: ps } = ids.length ? await sb.from('profiles').select('id,phone,line_id,nickname').in('id', ids) : { data: [] };
+    const who = new Map((ps ?? []).map((x) => [x.id, x]));
+    body = (
+      <div className="box adm"><h2>การจอง</h2>
+        <p className="note" style={{ marginTop: -6 }}>ผู้จองที่ชำระค่าจองแล้ว (ห้องติดจอง ผู้จองเห็นเบอร์เจ้าของโพสต์แล้ว) · ห้องเต็มขณะมีผู้จอง เจ้าของกด &quot;เต็ม&quot; แล้วระบบเปิดเรื่องคืนเงินในแท็บข้อพิพาทให้</p>
+        <div className="periods">
+          {([['open', 'ติดจองอยู่'], ['stpay', 'กำลังชำระ'], ['all', 'ชำระแล้วทั้งหมด']] as const).map(([k, n]) =>
+            <Link key={k} href={`/admin?tab=bookings&f=${k}`} className={f === k ? 'on' : undefined}>{n}</Link>)}
+        </div>
+        {list.length === 0 && <p className="note">ไม่มีรายการ</p>}
+        {list.map((b) => {
+          const post = b.rooms?.posts; const st = who.get(b.student_id); const ow = post ? who.get(post.owner_id) : null;
+          return (
+            <div className="ord" key={b.id} style={{ display: 'block' }}>
+              <b>{post ? <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> : '-'} ห้อง {b.rooms?.room_no}</b>{post?.kind === 'resale' && ' (ขายต่อสัญญา)'}
+              {' · '}{b.status === 'open' ? <span className="pill ok">ชำระ {baht(b.student_fee)} บาทแล้ว</span>
+                : b.status === 'stpay' ? <span className="pill lockp">รอชำระ {baht(b.student_fee)} บาท ถึง {b.student_deadline && fmtTime(b.student_deadline)}</span>
+                : <span className="pill">{b.status === 'expired' ? 'ยกเลิกแล้ว · ต้องคืนเงิน' : b.status}</span>}
+              <br /><span className="note">จอง {fmtTime(b.created_at)}{b.discount_code && <> · รหัส {b.discount_code}</>} · ย้ายเข้า {b.move_month ?? '-'} · งบ {b.budget ?? '-'}</span>
+              <table className="kv" style={{ marginTop: 6 }}><tbody>
+                <tr><th>ผู้จอง</th><td>คุณ{b.nickname} · {st?.phone ?? '-'} · LINE {st?.line_id ?? '-'} · <Link href={`/admin?tab=users&u=${b.student_id}`}>ดูบัญชี</Link></td></tr>
+                <tr><th>ผู้ลงประกาศ</th><td>{post?.poster_name ?? '-'} · {ow?.phone ?? '-'} · LINE {ow?.line_id ?? '-'}</td></tr>
+              </tbody></table>
+            </div>
+          );
+        })}
+      </div>
     );
   }
 
@@ -106,7 +148,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {pays.map(({ p }) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <b>{baht(p.amount)} บาท</b> · {KIND_TH[p.kind]} · เลขอ้างอิง {p.ref}<br />
-            <span className="note">ส่งเมื่อ {fmtTime(p.created_at)} · เช็กในแอปธนาคารว่ามียอดนี้เข้าจริง</span>
+            <span className="note">ส่งเมื่อ {fmtTime(p.created_at)} · ระบบตรวจสลิปอัตโนมัติไม่ได้ (SlipOK ยังไม่ตั้งค่า/ขัดข้อง) เช็กในแอปธนาคารว่ามียอดนี้เข้าจริง</span>
             <div className="imgs"><SecureFile bucket="slips" path={p.slip_path} label="สลิป" purpose={`ตรวจสลิป #${p.id}`} /></div>
             <PaymentReview id={p.id} />
           </div>
@@ -364,7 +406,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ['เข้าใช้ล่าสุด', x.account?.last_sign_in_at ? fmtTime(x.account.last_sign_in_at) : '-'],
             ['สถานะบัญชี', x.profile.banned_at ? `ถูกระงับ (${x.profile.ban_reason})` : 'ปกติ'],
             ['LINE แจ้งเตือน', x.profile.line_user_id ? (x.profile.line_friend ? 'เชื่อมแล้ว รับแจ้งเตือนได้' : 'เชื่อมแล้ว แต่บล็อก OA') : 'ยังไม่เชื่อม'],
-            ['จำนวน', `ประกาศ ${x.posts.length} · ขอติดต่อ ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
+            ['จำนวน', `ประกาศ ${x.posts.length} · จอง ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
           ]} />
           <div style={{ marginTop: 10 }}><AdminProfileEdit userId={sp.u} p={x.profile} /></div>
           <div style={{ marginTop: 10 }}><PdpaUserTools userId={sp.u} email={x.account?.email ?? ''} isAdmin={x.profile.role === 'admin'} isSelf={sp.u === user!.id} /></div>
@@ -499,7 +541,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: s } = await sb.from('app_settings').select('*').single();
     body = (
       <div className="box"><h2>ตั้งค่าระบบ</h2>
-        <p className="note" style={{ marginTop: -6 }}>เปลี่ยนแล้วมีผลกับคำขอใหม่ทันที · คำขอที่กำลังดำเนินการยังใช้ราคาเดิม · ทุกการแก้ไขบันทึกในแท็บ &quot;ประวัติ&quot;</p>
+        <p className="note" style={{ marginTop: -6 }}>เปลี่ยนแล้วมีผลกับการจองใหม่ทันที · การจองที่รอชำระอยู่ยังใช้ยอดเดิม · ทุกการแก้ไขบันทึกในแท็บ &quot;ประวัติ&quot;</p>
         <SettingsForm s={s as Settings} />
       </div>
     );

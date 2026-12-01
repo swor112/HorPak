@@ -128,16 +128,11 @@ export function SupportReply({ userId, messages }: { userId: string; messages: {
 
 /* ---------------- ตั้งค่าระบบ: แสดงค่าเก่า → ใหม่ ก่อนบันทึก ---------------- */
 const FIELDS: { key: keyof Settings; label: string; unit: string; min: number; max: number; step: number; pct?: boolean }[] = [
-  { key: 'seller_fee', label: 'ค่าบริการเจ้าของหอ', unit: 'บาท / รอบ', min: 0, max: 1000, step: 1 },
-  { key: 'bill_days', label: 'รอบบิลเจ้าของหอ', unit: 'วัน', min: 1, max: 365, step: 1 },
-  { key: 'student_rate', label: 'ค่าบริการนักศึกษา', unit: '% ของค่าห้อง', min: 0, max: 20, step: 0.1, pct: true },
-  { key: 'resale_rate', label: 'ค่าบริการขายต่อสัญญา', unit: '% ของเงินประกัน', min: 0, max: 20, step: 0.1, pct: true },
-  { key: 'owner_window_h', label: 'เวลาให้เจ้าของหอจ่าย', unit: 'ชั่วโมง', min: 0.5, max: 48, step: 0.5 },
-  { key: 'pay_window_h', label: 'เวลาให้นักศึกษา/คนขายสัญญาจ่าย', unit: 'ชั่วโมง', min: 0.5, max: 48, step: 0.5 },
-  { key: 'open_hour', label: 'เริ่มนับเวลา', unit: 'นาฬิกา', min: 0, max: 23, step: 1 },
-  { key: 'close_hour', label: 'หยุดนับเวลา', unit: 'นาฬิกา', min: 1, max: 24, step: 1 },
-  { key: 'max_active_requests', label: 'นักศึกษาขอพร้อมกันได้', unit: 'ห้อง', min: 1, max: 10, step: 1 },
-  { key: 'rerequest_cooldown_h', label: 'ขอห้องเดิมซ้ำได้อีกหลัง', unit: 'ชั่วโมง (0 = ไม่จำกัด)', min: 0, max: 168, step: 0.5 },
+  { key: 'booking_rate', label: 'ค่าจองห้อง', unit: '% ของค่าห้อง/เดือน หรือมูลค่าสัญญา', min: 0.1, max: 20, step: 0.1, pct: true },
+  { key: 'booking_pay_min', label: 'เวลาให้ผู้จองชำระ (ล็อกห้อง)', unit: 'นาที', min: 5, max: 1440, step: 5 },
+  { key: 'reserve_hold_h', label: 'ติดจองแล้วเงียบ เปลี่ยนเป็นเต็มหลัง', unit: 'ชั่วโมง', min: 1, max: 720, step: 1 },
+  { key: 'max_active_requests', label: 'จองค้างชำระพร้อมกันได้', unit: 'ห้อง', min: 1, max: 10, step: 1 },
+  { key: 'rerequest_cooldown_h', label: 'จองห้องเดิมซ้ำได้อีกหลัง', unit: 'ชั่วโมง (0 = ไม่จำกัด)', min: 0, max: 168, step: 0.5 },
 ];
 const show = (f: (typeof FIELDS)[number], v: number) => (f.pct ? +(v * 100).toFixed(2) : +v);
 
@@ -157,7 +152,7 @@ export function SettingsForm({ s }: { s: Settings }) {
 
   return (
     <div>
-      {done && <div className="alert ok">บันทึกแล้ว · ราคาใหม่ใช้กับคำขอที่สร้างหลังจากนี้ คำขอที่กำลังดำเนินการยังใช้ราคาเดิม</div>}
+      {done && <div className="alert ok">บันทึกแล้ว · ค่าจองใหม่ใช้กับการจองหลังจากนี้ การจองที่รอชำระอยู่ยังใช้ยอดเดิม</div>}
       <div className="set-grid">
         {FIELDS.map((f) => (
           <div key={f.key}>
@@ -177,7 +172,7 @@ export function SettingsForm({ s }: { s: Settings }) {
           <table className="diff"><tbody><tr><th>รายการ</th><th>เดิม</th><th>ใหม่</th></tr>
             {changes.map((f) => <tr key={f.key}><td>{f.label}</td><td>{show(f, s[f.key] as number)} {f.unit}</td><td className="chg">{vals[f.key]} {f.unit}</td></tr>)}
           </tbody></table>
-          <p className="note">มีผลกับคำขอใหม่เท่านั้น · บันทึกในประวัติการทำงานของแอดมิน</p>
+          <p className="note">มีผลกับการจองใหม่เท่านั้น · บันทึกในประวัติการทำงานของแอดมิน</p>
           <div className="adm-act">
             <button className="btn" disabled={busy} onClick={save}>{busy ? 'กำลังบันทึก...' : 'ยืนยันบันทึก'}</button>
             <button className="btn sec" onClick={() => setConfirm(false)}>แก้ไขต่อ</button>

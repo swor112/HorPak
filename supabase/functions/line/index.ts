@@ -15,8 +15,6 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
-const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 async function push(to: string, text: string) {
   const r = await fetch('https://api.line.me/v2/bot/message/push', {
@@ -47,31 +45,43 @@ async function caller(req: Request) {
   return { id: data.user.id, isAdmin: isAdmin === true };
 }
 
-// ---------- มีคนขอห้อง: แจ้งเจ้าของประกาศ ----------
+// ---------- มีคนจองและชำระค่าจองแล้ว: แจ้งเจ้าของประกาศ + ทีมงาน ให้ติดต่อผู้จองกลับ ----------
 async function notifyRequest(requestId: number) {
   const { data: rq } = await admin.from('requests')
-    .select('id,status,nickname,move_month,owner_deadline,rooms(room_no,posts(dorm_name,kind,owner_id))').eq('id', requestId).maybeSingle();
+    .select('id,status,nickname,move_month,student_fee,discount_code,rooms(room_no,posts(dorm_name,kind,owner_id))').eq('id', requestId).maybeSingle();
   const room = (rq as any)?.rooms; const post = room?.posts;
-  if (!rq || !post) return { skipped: 'not found' };
+  if (!rq || !post || rq.status !== 'open') return { skipped: 'not found or not paid' };
+  const what = `${post.dorm_name} ห้อง ${room.room_no}${post.kind === 'resale' ? ' (ขายต่อสัญญา)' : ''}`;
+  const who = `ผู้จอง: ${rq.nickname}${rq.move_month ? ` · ย้ายเข้า ${rq.move_month}` : ''}`;
+  const targets: { id: string; line: string; text: string }[] = [];
+
   const { data: owner } = await admin.from('profiles').select('id,line_user_id').eq('id', post.owner_id).maybeSingle();
-  if (!owner?.line_user_id) return { skipped: 'owner not linked' };
-  const text = [
-    `มีคนขอติดต่อ${post.kind === 'resale' ? 'สัญญาที่คุณขายต่อ' : 'ห้องของคุณ'}`,
-    `${post.dorm_name} ห้อง ${room.room_no}`,
-    `ผู้สนใจ: ${rq.nickname}${rq.move_month ? ` · ย้ายเข้า ${rq.move_month}` : ''}`,
-    rq.status === 'wait' && rq.owner_deadline
-      ? `ชำระค่าบริการภายใน ${fmt(rq.owner_deadline)} เพื่อรับเบอร์และ LINE ของผู้สนใจ`
-      : 'คุณชำระค่าบริการไว้แล้ว ตอนนี้รอผู้สนใจชำระ',
-    `ดูรายละเอียด: ${SITE}/seller`,
-  ].join('\n');
+  if (owner?.line_user_id) targets.push({ id: owner.id, line: owner.line_user_id, text: [
+    `มีคนจอง${post.kind === 'resale' ? 'สัญญาที่คุณขายต่อ' : 'ห้องของคุณ'}แล้ว`, what, who,
+    `ผู้จองชำระค่าจอง ${rq.student_fee} บาทผ่านเว็บแล้ว (รหัสการจอง ${rq.discount_code})`,
+    'ห้องขึ้น "ติดจอง" แล้ว ผู้จองเห็นเบอร์/LINE ของคุณและอาจติดต่อมา · ยอดนี้ใช้ลดค่าห้อง/ค่าสัญญาให้ผู้จอง',
+    'ห้องเต็มขณะมีผู้จอง: กดสถานะ "เต็ม" ในหน้าประกาศของฉัน แล้วแจ้งลูกค้า ระบบคืนเงินให้ลูกค้าเอง',
+    `ดูเบอร์และ LINE ของผู้จอง / เปลี่ยนสถานะห้อง: ${SITE}/seller`,
+  ].join('\n') });
+
+  const { data: admins } = await admin.from('profiles').select('id,line_user_id').eq('role', 'admin').eq('line_friend', true).not('line_user_id', 'is', null);
+  for (const a of admins ?? []) if (a.id !== owner?.id) targets.push({ id: a.id, line: a.line_user_id!, text: [
+    `[ทีมงาน] การจองใหม่ ชำระแล้ว ${rq.student_fee} บาท`, what, who, `รหัสการจอง ${rq.discount_code}`, `${SITE}/admin?tab=bookings`,
+  ].join('\n') });
+
+  if (!targets.length) return { skipped: 'nobody linked' };
   if (!env('LINE_MESSAGING_TOKEN')) {
-    await admin.from('line_messages').insert({ kind: 'request', user_id: owner.id, request_id: rq.id, body: text, status: 'skipped', error: 'ยังไม่ได้ตั้งค่า LINE_MESSAGING_TOKEN' });
+    await admin.from('line_messages').insert(targets.map((t) => ({ kind: 'request', user_id: t.id, request_id: rq.id, body: t.text, status: 'skipped', error: 'ยังไม่ได้ตั้งค่า LINE_MESSAGING_TOKEN' })));
     return { skipped: 'not configured' };
   }
-  const err = await push(owner.line_user_id, text);
-  await admin.from('line_messages').insert({ kind: 'request', user_id: owner.id, request_id: rq.id, body: text, status: err ? 'failed' : 'sent', error: err });
-  if (err && /^(400|403)/.test(err)) await admin.from('profiles').update({ line_friend: false }).eq('id', owner.id);
-  return { sent: !err, error: err };
+  let sent = 0;
+  for (const t of targets) {
+    const err = await push(t.line, t.text);
+    if (!err) sent++;
+    await admin.from('line_messages').insert({ kind: 'request', user_id: t.id, request_id: rq.id, body: t.text, status: err ? 'failed' : 'sent', error: err });
+    if (err && /^(400|403)/.test(err)) await admin.from('profiles').update({ line_friend: false }).eq('id', t.id);
+  }
+  return { sent };
 }
 
 // ---------- เชื่อมบัญชี LINE (หลังผู้ใช้กดยอมรับในหน้า LINE Login) ----------

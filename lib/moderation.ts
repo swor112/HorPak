@@ -25,7 +25,11 @@ export const DISPUTE_STATUS = {
   closed: 'ปิดเรื่องแล้ว',
 } as const;
 
-export const PAY_KIND = { owner_cycle: 'ค่าบริการเจ้าของหอ', resale_fee: 'ค่าบริการขายต่อสัญญา', student_fee: 'ค่าบริการนักศึกษา' } as const;
+export const PAY_KIND = {
+  booking_fee: 'ค่าจองห้อง',
+  // ค่าบริการแบบเก่า (ยกเลิกแล้ว 30 พ.ย. 69) เก็บไว้แสดงประวัติ
+  owner_cycle: 'ค่าบริการเจ้าของหอ (แบบเก่า)', resale_fee: 'ค่าบริการขายต่อสัญญา (แบบเก่า)', student_fee: 'ค่าบริการนักศึกษา (แบบเก่า)',
+} as const;
 
 /** ระยะเวลาเก็บไฟล์ส่วนบุคคล (ต้องตรงกับ pdpa_due_files ในฐานข้อมูล) */
 export const RETENTION = {

@@ -1,6 +1,6 @@
 /* หน้ารายละเอียดห้อง + ฟอร์มขอติดต่อ / ยกเลิกคำขอ (นักศึกษา) */
-import { SELLER_FEE, WIN_H, OWNER_WIN_H, MAX_REQ, AREAS, KINDS, MONTHS, CANCEL_REASONS as REASONS } from '@/lib/config';
-import { resFee, stuFee } from '@/lib/fees';
+import { WIN_H, MAX_REQ, AREAS, KINDS, MONTHS, CANCEL_REASONS as REASONS } from '@/lib/config';
+import { SELLER_FEE, OWNER_WIN_H, resFee, stuFee } from '../demo-fees.js';
 import { $, esc, baht, IC, fmtLeft, fmtTime, payModal, closeM, toast } from '../dom.js';
 import { st, L, owner, active, lockOf, mine, waitingMine, visible, roomName, firstCost, avg, mapOf, addOrder, postPay, ownerPay, expireOrder } from '../store.js';
 import { title, locTxt, photo, badges, statusPill, priceBox, nearby } from '../ui.js';

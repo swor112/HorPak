@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 
-/** แสดงข้อมูลติดต่ออีกฝ่าย (ฐานข้อมูลอนุญาตเฉพาะคำขอที่จ่ายครบแล้ว) */
+/** เจ้าของประกาศดูเบอร์/LINE ของผู้จอง (ฐานข้อมูลอนุญาตเฉพาะการจองที่ชำระค่าจองแล้ว) */
 export default function ContactReveal({ requestId }: { requestId: number }) {
   const [c, setC] = useState<{ name: string; phone: string; line_id: string } | null>(null);
   const [err, setErr] = useState('');
@@ -14,7 +14,7 @@ export default function ContactReveal({ requestId }: { requestId: number }) {
       <button className="btn sec" onClick={async () => {
         const { data, error } = await createClient().rpc('get_request_contact', { p_id: requestId });
         if (error) setErr(errText(error)); else setC((data as typeof c[])[0]);
-      }}>ดูเบอร์และ LINE</button>
+      }}>ดูเบอร์และ LINE ผู้จอง</button>
       {err && <span className="err">{err}</span>}
     </span>
   );
