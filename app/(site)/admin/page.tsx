@@ -8,7 +8,7 @@ import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions }
 import MfaGate from './MfaGate';
 import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
-import { DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
+import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Overview, { PERIODS, type Dash } from './Overview';
@@ -377,11 +377,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   if (tab === 'users' && sp.u) {
     // ดูข้อมูลทั้งหมดของผู้ใช้ 1 คน (ใช้ admin_export_user จึงถูกบันทึกในประวัติทุกครั้งที่เปิด)
-    const { data, error } = await sb.rpc('admin_export_user', { p_user: sp.u });
+    const [{ data, error }, { data: changes }] = await Promise.all([
+      sb.rpc('admin_export_user', { p_user: sp.u }),
+      sb.from('profile_changes').select('id,field,old_value,new_value,changed_by,at').eq('user_id', sp.u).order('at', { ascending: false }).limit(50),
+    ]);
+    const FIELD_TH: Record<string, string> = { nickname: 'ชื่อเล่น', phone: 'เบอร์โทร', line_id: 'LINE ID', dorm_name: 'ชื่อหอ', account_type: 'ประเภทบัญชี', verified_name: 'ชื่อตามบัตร' };
     type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; card_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
     type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
     type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
-      profile: { role: string; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null; line_user_id: string | null; line_friend: boolean };
+      profile: { role: string; account_type: string | null; dorm_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null; line_user_id: string | null; line_friend: boolean };
       verifications: V[]; posts: { id: number; dorm_name: string; status: string; kind: string; created_at: string }[];
       requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
     const x = data as X | null;
@@ -393,6 +397,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Rows3 rows={[
             ['ชื่อตามบัตร', x.profile.verified_name ?? '-'],
             ['ชื่อเล่น', x.profile.nickname ?? '-'],
+            ['ประเภทบัญชี', ({ seeker: 'หาห้อง', owner: 'เจ้าของหอ', resale: 'ขายต่อสัญญา' } as Record<string, string>)[x.profile.account_type ?? ''] ?? 'ไม่ระบุ'],
+            ...(x.profile.dorm_name ? [['ชื่อหอ', x.profile.dorm_name] as [string, string]] : []),
             ['เบอร์โทร', x.profile.phone ?? '-'],
             ['LINE ID', x.profile.line_id ?? '-'],
             ['ยืนยันตัวตน', VS[x.profile.verify_status] ?? 'ยังไม่ยืนยัน'],
@@ -402,6 +408,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ['LINE แจ้งเตือน', x.profile.line_user_id ? (x.profile.line_friend ? 'เชื่อมแล้ว รับแจ้งเตือนได้' : 'เชื่อมแล้ว แต่บล็อก OA') : 'ยังไม่เชื่อม'],
             ['จำนวน', `ประกาศ ${x.posts.length} · จอง ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
           ]} />
+          <div style={{ marginTop: 10 }}><AdminProfileEdit userId={sp.u} p={x.profile} /></div>
           <div style={{ marginTop: 10 }}><PdpaUserTools userId={sp.u} email={x.account?.email ?? ''} isAdmin={x.profile.role === 'admin'} isSelf={sp.u === user!.id} /></div>
         </div>
         {x.profile.line_user_id && x.profile.line_friend && <div className="box"><h2>ส่ง LINE หาคนนี้</h2><LineAdmin userId={sp.u} userLabel={x.account?.email ?? ''} /></div>}
@@ -425,6 +432,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </div></div>
           ))}
         </div>
+
+        {(changes ?? []).length > 0 && <div className="box"><h2>ประวัติการแก้ข้อมูล</h2>
+          <table className="rooms-t"><thead><tr><th>เวลา</th><th>ช่อง</th><th>ค่าเดิม → ค่าใหม่</th><th>แก้โดย</th></tr></thead>
+            <tbody>{(changes ?? []).map((c) => (
+              <tr key={c.id}><td>{fmtTime(c.at)}</td><td>{FIELD_TH[c.field] ?? c.field}</td>
+                <td>{c.old_value ?? '-'} → <b>{c.new_value ?? '-'}</b></td>
+                <td>{c.changed_by === sp.u ? 'เจ้าของบัญชี' : c.changed_by ? 'แอดมิน' : 'ระบบ'}</td></tr>
+            ))}</tbody></table>
+        </div>}
 
         {x.posts.length > 0 && <div className="box"><h2>ประกาศ</h2>
           {x.posts.map((p) => <div className="adm-row" key={p.id}><div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as 'rent' | 'resale']} · {p.status === 'active' ? 'แสดงอยู่' : p.status === 'hidden' ? 'ปิดชั่วคราว' : 'ปิดแล้ว'} · <span className="note">{fmtTime(p.created_at)}</span></div></div>)}

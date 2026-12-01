@@ -23,6 +23,7 @@ export default async function Header() {
               <summary>บัญชี</summary>
               <div className="acct-menu">
                 {profile?.role === 'admin' && <Link href="/admin">หน้าแอดมิน</Link>}
+                <Link href="/account">ข้อมูลของฉัน</Link>
                 <Link href="/support">ติดต่อทีมงาน</Link>
                 <SignOutButton />
               </div>
