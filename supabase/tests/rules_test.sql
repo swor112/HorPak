@@ -166,5 +166,18 @@ begin
   msg := msg || format(E'\n[22] ตั้งค่าใหม่ %s%% / %s นาที · รายได้ค่าจองในภาพรวม %s บาท (ต้องเป็น 5/45/429 = 90 + 270 + 69)',
     (select booking_rate * 100 from public.app_settings), (select booking_pay_min from public.app_settings), res -> 'revenue' ->> 'booking_fee');
 
+  -- [23–25] ถูกใจประกาศ: เห็น/แก้ได้เฉพาะของตัวเอง
+  execute format(as_user, s1); execute 'set local role authenticated';
+  insert into public.favorites (user_id, post_id) values (s1, pid);
+  begin insert into public.favorites (user_id, post_id) values (s2, rpid); msg := msg || E'\n[23] FAIL กดถูกใจแทนคนอื่นได้';
+  exception when others then msg := msg || E'\n[23] กดถูกใจแทนคนอื่นไม่ได้ ✓'; end;
+  execute 'reset role';
+  execute format(as_user, s2); execute 'set local role authenticated';
+  select count(*) into n from public.favorites;
+  msg := msg || format(E'\n[24] คนอื่นเห็นรายการถูกใจของ s1: %s แถว (ต้องเป็น 0)', n);
+  delete from public.favorites where user_id = s1;
+  execute 'reset role';
+  msg := msg || format(E'\n[25] คนอื่นลบรายการถูกใจของ s1 ไม่ได้: เหลือ %s (ต้องเป็น 1)', (select count(*) from public.favorites where user_id = s1));
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

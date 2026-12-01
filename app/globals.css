@@ -332,9 +332,10 @@ a.btn{text-decoration:none}
 @keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 
 /* รายการประกาศค่อยๆ ขึ้นทีละใบ · ชี้แล้วลอยขึ้นนิดหนึ่ง */
-.list .item{animation:up .45s ease-out both;transition:border-color .15s,transform .2s ease,box-shadow .2s ease}
-.list .item:nth-child(2){animation-delay:.05s}.list .item:nth-child(3){animation-delay:.1s}.list .item:nth-child(4){animation-delay:.15s}
-.list .item:nth-child(5){animation-delay:.2s}.list .item:nth-child(6){animation-delay:.25s}.list .item:nth-child(n+7){animation-delay:.3s}
+.list .item{transition:border-color .15s,transform .2s ease,box-shadow .2s ease}
+.list>.item-w{animation:up .45s ease-out both}
+.list>.item-w:nth-child(2){animation-delay:.05s}.list>.item-w:nth-child(3){animation-delay:.1s}.list>.item-w:nth-child(4){animation-delay:.15s}
+.list>.item-w:nth-child(5){animation-delay:.2s}.list>.item-w:nth-child(6){animation-delay:.25s}.list>.item-w:nth-child(n+7){animation-delay:.3s}
 .list .item:hover{transform:translateY(-2px);box-shadow:0 6px 18px light-dark(#0f172a14,#00000055)}
 .list .item .photo img{transition:transform .4s ease}.list .item:hover .photo img{transform:scale(1.04)}
 
@@ -367,3 +368,19 @@ a.btn{text-decoration:none}
 .rooms-t tbody tr:hover{background:var(--soft)}
 .rstat button{transition:background .2s,color .2s}
 .periods a,.dtabs a,.admtabs a{transition:border-color .15s,color .15s,background .15s}
+
+/* ถูกใจ: ปุ่มหัวใจ (มุมรูปในการ์ด / ข้างชื่อหอในหน้าโพสต์) */
+@keyframes heart{0%{transform:scale(1)}30%{transform:scale(1.35)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.item-w{position:relative}
+.item-w .item:hover~.fav{transform:translateY(-2px)}
+.fav{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;
+  width:40px;height:40px;justify-content:center;cursor:pointer;font:inherit;font-size:14px;font-weight:500;transition:color .15s,border-color .15s,transform .2s,background .15s;flex:none}
+.fav svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.fav:hover{color:#e0245e;border-color:#f3a5bd}
+.fav.on{color:#e0245e;border-color:#f3a5bd;background:light-dark(#fff0f4,#3a1622)}
+.fav.on svg{fill:currentColor;animation:heart .45s ease-out}
+.fav.lbl{width:auto;padding:0 14px}
+.item-w>.fav{position:absolute;top:10px;left:10px;z-index:2;background:color-mix(in srgb,var(--card) 88%,transparent);box-shadow:0 1px 4px #0002}
+.item-w>.fav.on{background:light-dark(#fff0f4,#3a1622)}
+.m-fav{gap:4px}.m-fav svg{fill:#e0245e}
+@media(max-width:520px){.m-fav span{display:none}}

@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { getMe } from '@/lib/supabase/server';
+import PostCard from '@/components/site/PostCard';
 import { AREAS, KINDS } from '@/lib/config';
-import { POST_SELECT, baht, photoUrl, roomPrice, type Post } from '@/lib/db';
-import { AMENITIES, GENDERS } from '@/lib/amenities';
+import { POST_SELECT, baht, roomPrice, type Post } from '@/lib/db';
+import { AMENITIES } from '@/lib/amenities';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
 
@@ -12,7 +13,7 @@ type SP = { area?: string; zone?: string; kind?: string; ac?: string; max?: stri
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const f = await searchParams;
-  const sb = await createClient();
+  const { sb, user } = await getMe();
 
   let q = sb.from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false);
   if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
@@ -21,8 +22,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
   const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => AMENITIES.some((x) => x.key === a));
   if (am.length) q = q.contains('amenities', am);
-  const [{ data, error }, { data: locked }, theme] = await Promise.all([q, sb.rpc('locked_room_ids'), getTheme()]);
+  const [{ data, error }, { data: locked }, theme, { data: favs }] = await Promise.all([
+    q, sb.rpc('locked_room_ids'), getTheme(),
+    user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
+  ]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
+  const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
   // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
   const max = Number(f.max) || 0;
@@ -103,41 +108,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         {error && <div className="alert red">โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>}
         <div className="list">
           {posts.length === 0 && !error && <div className="empty">ไม่เจอห้องที่ตรงเงื่อนไข ลองเปลี่ยนโซนหรือขยับงบขึ้นหน่อย · <Link href="/">ล้างตัวกรอง</Link></div>}
-          {posts.map(({ p, rooms }) => {
-            const photo = [...p.post_photos].sort((a, b) => a.sort - b.sort)[0];
-            const free = rooms.filter((r) => !lockedSet.has(r.id));
-            const stars = p.reviews?.length ? (p.reviews.reduce((s, r) => s + r.stars, 0) / p.reviews.length).toFixed(1) : null;
-            const lo = Math.min(...rooms.map((r) => roomPrice(p, r)));
-            return (
-              <Link key={p.id} href={`/p/${p.id}`} className="item">
-                <div className="photo">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {photo && <img src={photoUrl(photo.path)} alt={`รูปห้อง ${p.dorm_name}`} />}
-                  <span className={`lbl ${p.kind === 'resale' ? 'rs' : ''}`}>{KINDS[p.kind]}</span>
-                </div>
-                <div className="info">
-                  <h3>{p.dorm_name}</h3>
-                  <div style={{ fontSize: 14, fontWeight: 500 }}>
-                    {p.kind === 'resale' ? 'ขายต่อสัญญา' : `ห้องว่าง ${free.length} จาก ${rooms.length} ห้อง`}
-                    {' · '}{[...new Set(rooms.map((r) => (r.is_air ? 'แอร์' : 'พัดลม')))].join('/')}
-                  </div>
-                  <div className="loc">โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
-                  {p.amenities?.length > 0 && <div className="amen-mini">{AMENITIES.filter((a) => p.amenities.includes(a.key)).slice(0, 3).map((a) => a.label).join(', ')}{p.amenities.length > 3 ? ` และอีก ${p.amenities.length - 3} อย่าง` : ''}</div>}
-                  <div className="facts"><span><i>ค่าน้ำ</i> {p.water_rate} บ./หน่วย</span><span><i>ค่าไฟ</i> {p.elec_rate} บ./หน่วย</span>{p.contract_end && <span><i>สัญญาถึง</i> {p.contract_end.slice(0, 7)}</span>}</div>
-                  <div className="badges">
-                    {free.length === 0 && <span className="pill lockp">มีผู้สนใจกำลังติดต่อ</span>}
-                    {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
-                    {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
-                    {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} รีวิว)</span>}
-                  </div>
-                </div>
-                <div className="pr"><div>
-                  <div className="price">{rooms.length > 1 ? 'เริ่ม ' : ''}{baht(lo)} <small>{p.kind === 'resale' ? 'บาท' : 'บาท/เดือน'}</small></div>
-                  <div className="s">{p.kind === 'resale' ? 'ราคาขายต่อสัญญา' : 'ค่าห้องต่อเดือน'}</div>
-                </div></div>
-              </Link>
-            );
-          })}
+          {posts.map(({ p, rooms }) => (
+            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} />
+          ))}
         </div>
       </div>
     </section>

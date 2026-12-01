@@ -5,6 +5,7 @@ import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, baht, bookingFee, pct, photoUrl, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
+import FavButton from '@/components/site/FavButton';
 import { AMENITIES, GENDERS } from '@/lib/amenities';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +15,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const { room: roomParam } = await searchParams;
   const { sb, user, profile, aal } = await getMe();
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
-  const [{ data }, { data: locked }, { data: st }] = await Promise.all([
+  const [{ data }, { data: locked }, { data: st }, { data: fav }] = await Promise.all([
     sb.from('posts').select(POST_SELECT).eq('id', Number(id)).maybeSingle(),
     sb.rpc('locked_room_ids'),
     sb.from('app_settings').select('*').single(),
+    user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', Number(id)).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (!data) notFound();
   const p = data as unknown as Post;
@@ -68,7 +70,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       </div>
       <div className="det"><div>
         <div className="box">
-          <h1>{p.dorm_name}</h1>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+            <h1>{p.dorm_name}</h1>
+            {!isOwner && <FavButton postId={p.id} liked={!!fav} uid={user?.id ?? null} label />}
+          </div>
           <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{KINDS[p.kind]} · {p.kind === 'rent' ? `${available.length} ห้องว่าง` : `ห้อง ${rooms[0]?.room_no}`}</div>
           <div className="loc" style={{ marginBottom: 8 }}>โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
           <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>เปิดแผนที่</a>
