@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { baht, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
+import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -19,6 +20,7 @@ function PostForm() {
   const [vst, setVst] = useState<string | null>(null);
   const [banned, setBanned] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
+  const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [kind, setKind] = useState<'rent' | 'resale' | null>(sp.get('kind') === 'resale' ? 'resale' : sp.get('kind') === 'rent' ? 'rent' : null);
   const [f, setF] = useState(emptyPostFields());
   const [end, setEnd] = useState('');
@@ -35,13 +37,15 @@ function PostForm() {
       // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
       if (!user) { const k = sp.get('kind'); return router.replace(`/login?mode=up${k === 'resale' ? '&type=resale' : k === 'rent' ? '&type=owner' : ''}&next=/post/new`); }
       setUid(user.id);
-      const [{ data: p }, { data: st }] = await Promise.all([
+      const [{ data: p }, { data: st }, { data: am }] = await Promise.all([
         sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
         sb.from('app_settings').select('*').single(),
+        sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key'),
       ]);
       setVst(p?.verify_status ?? 'none');
       setBanned(!!p?.banned_at);
       setS(st as Settings);
+      setAmenities((am as Amenity[] | null) ?? []);
     })();
   }, [sb, router, sp]);
 
@@ -121,7 +125,7 @@ function PostForm() {
       <h1>ลงประกาศ{rs ? 'ขายต่อสัญญา' : 'หอพัก'}</h1>
       <p className="note" style={{ marginBottom: 14 }}>เลือกผิดแบบ? <button type="button" className="linkbtn" onClick={() => setKind(null)}>เปลี่ยน</button></p>
       <form onSubmit={submit} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} />
+        <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
 
         <div className="sec"><h3><span>3</span>{rs ? 'ห้องและสัญญา' : `ห้อง (${rooms.length})`}</h3><div className="in">
           {!rs && <p className="note" style={{ marginTop: 0 }}>มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ</p>}

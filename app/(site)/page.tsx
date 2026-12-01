@@ -4,7 +4,7 @@ import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
 import { POST_SELECT, roomPrice, type Post } from '@/lib/db';
-import { AMENITIES } from '@/lib/amenities';
+import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
 
@@ -30,11 +30,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   if (f.zone) q = q.eq('zone', f.zone);
   if (f.kind === 'rent' || f.kind === 'resale') q = q.eq('kind', f.kind);
   if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
-  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => AMENITIES.some((x) => x.key === a));
+  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
   if (am.length) q = q.contains('amenities', am);
-  const [{ data, error }, { data: locked }, theme, { data: favs }] = await Promise.all([
+  const [{ data, error }, { data: locked }, theme, { data: favs }, amen] = await Promise.all([
     q, sb.rpc('locked_room_ids'), getTheme(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
+    getAmenities(sb),
   ]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
@@ -120,7 +121,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           <details className="amen-filter" open={am.length > 0}>
             <summary><Icon name="filter" size={17} />ต้องมีสิ่งอำนวยความสะดวก{am.length ? ` (เลือกไว้ ${am.length})` : ''}</summary>
             <div className="amen-pick">
-              {AMENITIES.map((a) => (
+              {amen.active.map((a) => (
                 <label key={a.key} className={`chk amen ${am.includes(a.key) ? 'on' : ''}`}>
                   <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {a.label}
                 </label>
@@ -169,7 +170,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             </div>
           )}
           {posts.map(({ p, rooms }) => (
-            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} />
+            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} />
           ))}
         </div>
       </div>

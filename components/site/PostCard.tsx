@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { AREAS, KINDS } from '@/lib/config';
 import { baht, photoUrl, roomPrice, type Post, type Room } from '@/lib/db';
-import { AMENITIES, GENDERS } from '@/lib/amenities';
+import { GENDERS, amenityLabel } from '@/lib/amenities';
 import FavButton from './FavButton';
 
-type Props = { p: Post; rooms: Room[]; lockedSet: Set<number>; liked: boolean; uid: string | null; note?: React.ReactNode };
+type Props = { p: Post; rooms: Room[]; lockedSet: Set<number>; liked: boolean; uid: string | null; amenityLabels?: Record<string, string>; note?: React.ReactNode };
 
 /** การ์ดประกาศในรายการ (หน้าแรก / ที่ถูกใจ) · ปุ่มหัวใจวางทับมุมรูป อยู่นอกลิงก์ */
-export default function PostCard({ p, rooms, lockedSet, liked, uid, note }: Props) {
+export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabels = {}, note }: Props) {
   const photo = [...p.post_photos].sort((a, b) => a.sort - b.sort)[0];
   const free = rooms.filter((r) => !lockedSet.has(r.id));
   const stars = p.reviews?.length ? (p.reviews.reduce((s, r) => s + r.stars, 0) / p.reviews.length).toFixed(1) : null;
@@ -27,7 +27,7 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, note }: Prop
             {' · '}{[...new Set(rooms.map((r) => (r.is_air ? 'แอร์' : 'พัดลม')))].join('/')}
           </div>
           <div className="loc">โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
-          {p.amenities?.length > 0 && <div className="amen-mini">{AMENITIES.filter((a) => p.amenities.includes(a.key)).slice(0, 3).map((a) => a.label).join(', ')}{p.amenities.length > 3 ? ` และอีก ${p.amenities.length - 3} อย่าง` : ''}</div>}
+          {p.amenities?.length > 0 && <div className="amen-mini">{p.amenities.slice(0, 3).map((k) => amenityLabel(amenityLabels, k)).join(', ')}{p.amenities.length > 3 ? ` และอีก ${p.amenities.length - 3} อย่าง` : ''}</div>}
           <div className="facts"><span><i>ค่าน้ำ</i> {p.water_rate} บ./หน่วย</span><span><i>ค่าไฟ</i> {p.elec_rate} บ./หน่วย</span>{p.contract_end && <span><i>สัญญาถึง</i> {p.contract_end.slice(0, 7)}</span>}</div>
           <div className="badges">
             {note}

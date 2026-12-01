@@ -8,6 +8,7 @@ import { errText, photoUrl, type Post } from '@/lib/db';
 import type { AreaKey } from '@/lib/config';
 import type { Gender } from '@/lib/amenities';
 import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } from '@/components/site/PostFields';
+import type { Amenity } from '@/lib/amenities';
 import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -22,6 +23,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const [uid, setUid] = useState<string | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [f, setF] = useState<PostFieldsValue | null>(null);
+  const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [rooms, setRooms] = useState<RoomIn[]>([]);
   const [photos, setPhotos] = useState<{ path: string; sort: number }[]>([]);
   const [newPhotos, setNewPhotos] = useState<File[]>([]);
@@ -39,6 +41,8 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         .select('*,rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort)')
         .eq('id', postId).maybeSingle();
       const { data: admin } = await sb.rpc('is_admin');
+      const { data: am } = await sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key');
+      setAmenities((am as Amenity[] | null) ?? []);
       // เจ้าของแก้ได้ · แอดมิน (ยืนยัน 2 ชั้นแล้ว) แก้ได้ทุกโพสต์ · ฐานข้อมูลตรวจสิทธิ์ซ้ำตอนบันทึก
       if (!data || (data.owner_id !== user.id && !admin)) return setNotFound(true);
       setIsAdmin(!!admin && data.owner_id !== user.id);
@@ -137,7 +141,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       <h1>{post.dorm_name}</h1>
       {isAdmin && <div className="alert lock-a">กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที</div>}
       <form onSubmit={save} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} />
+        <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
         <div className="sec"><h3><span>3</span>ห้อง</h3><div className="in">
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
         </div></div>

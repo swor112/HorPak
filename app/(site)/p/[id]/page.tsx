@@ -8,7 +8,8 @@ import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
 import ReviewForm from './ReviewForm';
 import { fmtTime } from '@/lib/db';
-import { AMENITIES, GENDERS } from '@/lib/amenities';
+import { GENDERS, amenityLabel } from '@/lib/amenities';
+import { getAmenities } from '@/lib/amenities-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     sb.from('app_settings').select('*').single(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', Number(id)).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const { labels: amenLabels } = await getAmenities(sb);
   type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null };
   const [{ data: rvData }, { data: myRv }] = await Promise.all([
     sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at')
@@ -103,7 +105,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {(p.description || p.amenities?.length > 0) && (
           <div className="box"><h2>รายละเอียดหอ</h2>
             {p.amenities?.length > 0 && <div className="amen-list">
-              {AMENITIES.filter((a) => p.amenities.includes(a.key)).map((a) => <span key={a.key} className="amen-chip">{a.label}</span>)}
+              {p.amenities.map((k) => <span key={k} className="amen-chip">{amenityLabel(amenLabels, k)}</span>)}
             </div>}
             {p.description && <p className="desc">{p.description}</p>}
           </div>
