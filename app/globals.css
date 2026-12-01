@@ -557,3 +557,43 @@ body:has(> main){display:flex;flex-direction:column;min-height:100vh}body > main
 .tt-track.on .tt-knob{transform:translateX(22px);background:#0f172a;color:#9ec5ff}
 .theme-t:hover .tt-track{border-color:var(--p)}
 @media(max-width:520px){.theme-t{padding:4px 2px}.tt-track{width:44px;height:26px}.tt-knob{width:20px;height:20px}.tt-track.on .tt-knob{transform:translateX(18px)}}
+
+/* ---------- หน้าเข้าสู่ระบบ / สมัคร (ธีมเดียวกับหน้าแรก) ---------- */
+.hx.hx-sm{padding:104px 0 110px}
+.hx-title.sm{font-size:clamp(32px,4.6vw,52px)}
+.hx.hx-sm .hx-tag{font-style:normal;font-size:clamp(18px,2vw,22px)}
+.authcard{position:relative;z-index:3;max-width:520px;margin:-78px auto 10px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+  border:1px solid light-dark(#fff,#2a3646);border-radius:24px;box-shadow:0 18px 44px light-dark(#1d4ed821,#00000080);padding:16px 22px 22px;animation:up .4s ease-out both}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:16px;background:light-dark(#eef3fb,#1d2633);margin-bottom:16px}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-weight:600;padding:11px 8px;cursor:pointer;min-height:46px;transition:background .15s,color .15s,box-shadow .15s}
+.seg button:hover{color:var(--p)}
+.seg button.on{color:#fff;background:linear-gradient(135deg,var(--p2),var(--p));box-shadow:0 6px 16px color-mix(in srgb,var(--p) 35%,transparent)}
+.ac-lead{margin:2px 0 12px;font-weight:600;color:var(--navy)}
+.ac-h{display:flex;align-items:center;gap:10px;font-size:19px;margin:4px 0 14px}
+.ac-i{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:var(--p);background:color-mix(in srgb,var(--p) 12%,transparent)}
+.authcard .gbtn{min-height:56px;border-radius:16px;font-size:16px;gap:12px;border:1.5px solid var(--line);background:light-dark(#fff,#1f2733);color:var(--ink);
+  box-shadow:var(--shadow-s);transition:transform .12s,box-shadow .15s,border-color .15s}
+.authcard .gbtn:hover{border-color:color-mix(in srgb,var(--p) 45%,var(--line));box-shadow:var(--shadow);transform:translateY(-1px)}
+.authcard .gbtn svg{width:22px;height:22px}
+.ac-or{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--mute);font-size:13px}
+.ac-or::before,.ac-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.ac-alt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ac-alt .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 8px;font-size:14px}
+@media(max-width:420px){.ac-alt{grid-template-columns:1fr}}
+.btn.big{min-height:52px;font-size:16px;border-radius:16px}
+.typebtns{display:grid;gap:10px}
+.typebtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;padding:14px 14px 14px 14px;
+  font:inherit;cursor:pointer;box-shadow:var(--shadow-s);transition:transform .12s,box-shadow .15s,border-color .15s,background .15s}
+.typebtn:hover{border-color:var(--p);box-shadow:var(--shadow);transform:translateY(-2px)}
+.typebtn:active{transform:scale(.985)}
+.typebtn:disabled{opacity:.6;cursor:wait;transform:none}
+.typebtn.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 6%,var(--card))}
+.tb-i{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:15px;color:#fff;background:linear-gradient(140deg,var(--p2),var(--p));box-shadow:0 6px 14px color-mix(in srgb,var(--p) 30%,transparent)}
+.typebtn.t-owner .tb-i{background:linear-gradient(140deg,#22b07d,#0f8a5f);box-shadow:0 6px 14px #0f8a5f40}
+.typebtn.t-resale .tb-i{background:linear-gradient(140deg,#ff9f43,#f97316);box-shadow:0 6px 14px #f9731640}
+.tb-t{display:grid;gap:2px;flex:1}.tb-t b{font-size:17px;color:var(--navy)}.tb-t span{font-size:14px;color:var(--mute);line-height:1.4}
+.tb-go{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:var(--p);background:color-mix(in srgb,var(--p) 10%,transparent);transition:transform .15s,background .15s,color .15s}
+.typebtn:hover .tb-go{transform:translateX(3px);background:var(--p);color:#fff}
+.ac-foot{margin:14px 0 0;font-size:13px;color:var(--mute);text-align:center}
+.authcard .err,.authcard .okmsg{border-radius:12px}
+@media(max-width:560px){.hx.hx-sm{padding:92px 0 92px}.authcard{margin-top:-60px;padding:12px 14px 18px;border-radius:22px}.typebtn{padding:12px;gap:12px}.tb-i{width:44px;height:44px;border-radius:13px}}
