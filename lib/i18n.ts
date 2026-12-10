@@ -31,11 +31,17 @@ export const ROOM_L = { available: ['ว่าง', 'Available'], reserved: ['�
 export const pick = (lang: Lang, v: readonly [string, string]) => (lang === 'en' ? v[1] : v[0]);
 
 /** สิ่งอำนวยความสะดวก: ชื่อที่แอดมินตั้งเป็นภาษาไทย · มีคำแปลเฉพาะรายการเริ่มต้น */
+/** แปลตามชื่อไทยที่แสดงจริง (ไม่ใช่รหัส) เพราะแอดมินเปลี่ยนชื่อรายการได้ · ไม่มีในรายการ = แสดงชื่อไทย */
 const AMEN_EN: Record<string, string> = {
-  wifi: 'Wi-Fi', car_park: 'Car parking', moto_park: 'Motorbike parking', laundry: 'Coin laundry', cctv: 'CCTV',
-  keycard: 'Key card', water_heater: 'Water heater', furniture: 'Fully furnished', fridge: 'Fridge', pets: 'Pets allowed', no_curfew: 'No curfew',
+  'Wi-Fi': 'Wi-Fi', 'ที่จอดรถยนต์': 'Car parking', 'ที่จอดมอเตอร์ไซค์': 'Motorbike parking',
+  'เครื่องซักผ้า': 'Washing machine', 'เครื่องซักผ้าหยอดเหรียญ': 'Coin laundry', 'กล้องวงจรปิด': 'CCTV',
+  'คีย์การ์ด': 'Key card', 'เครื่องทำน้ำอุ่น': 'Water heater', 'เฟอร์นิเจอร์': 'Furniture', 'เฟอร์นิเจอร์ครบ': 'Fully furnished',
+  'แอร์': 'Air conditioning', 'ตู้เย็น': 'Fridge', 'เลี้ยงสัตว์ได้': 'Pets allowed', 'ไม่มีเวลาปิดหอ': 'No curfew',
+  'เข้าออกได้ 24 ชม.': '24-hour access', 'เตียง': 'Bed', 'รปภ.': 'Security guard', 'รปภ': 'Security guard', 'ลิฟต์': 'Elevator',
+  'ซิงค์ล้างจาน': 'Kitchen sink', 'ตู้เสื้อผ้า': 'Wardrobe', 'ระเบียง': 'Balcony', 'TV': 'TV', 'ทีวี': 'TV',
+  'โต๊ะเครื่องแป้ง': 'Dressing table', 'เก้าอี้': 'Chair', 'ช่องสายแลน': 'LAN port', 'โต๊ะ': 'Desk', 'ไมโครเวฟ': 'Microwave',
 };
-export const amenEn = (lang: Lang, key: string, th: string) => (lang === 'en' ? AMEN_EN[key] ?? th : th);
+export const amenEn = (lang: Lang, _key: string, th: string) => (lang === 'en' ? AMEN_EN[th.trim()] ?? th : th);
 
 /** เวลาแบบสั้น ตามภาษา (เวลาไทยเสมอ) */
 export const fmtTimeL = (lang: Lang, t: string | number) =>

@@ -207,7 +207,7 @@ a.item{color:inherit;text-decoration:none}
 .amen-chip i{font-style:normal;font-weight:700;margin-inline-end:5px}
 .amen-chip.yes{border-color:color-mix(in srgb,#1f9d55 40%,var(--line));background:color-mix(in srgb,#1f9d55 10%,var(--card))}
 .amen-chip.yes i{color:#1f9d55}
-.amen-chip.no{color:var(--mute);background:var(--card)}
+.amen-chip.no{color:light-dark(#b3322a,#ff8a80);border-color:color-mix(in srgb,#d13c2f 40%,var(--line));background:color-mix(in srgb,#d13c2f 9%,var(--card))}
 .amen-chip.no i{color:#d13c2f}
 .amen-yn{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;background:var(--card);font-size:14px}
 .amen-yn .nm{flex:1;min-width:0}
@@ -749,3 +749,19 @@ header.nav2 .acct-menu{min-width:230px;padding:6px;gap:2px}
   header.nav2 .acct summary::after{display:none}.brand{min-width:0;flex-shrink:1}.brand .name{white-space:nowrap;min-width:0}
   .brand .name small{display:none}
   .nav-user .iconlink{padding:8px 6px}.bell-b{width:34px}.nav-user{gap:0}}
+
+/* หัวเว็บจอกว้าง: ไม่ให้ข้อความตัดบรรทัด · ลิงก์ส่วนตัว (ที่ถูกใจ/การจอง/ประกาศของฉัน) เป็นไอคอน มีป้ายชื่อเมื่อชี้ */
+@media(min-width:521px){
+.brand,.nav-main,.nav-main a,.nav-user>*{flex:none}
+.brand .name,.nav-main a,.cta2,.acct summary{white-space:nowrap}
+.nav-user{gap:2px}
+.nav-user .iconlink:not(.login-l){position:relative;padding:9px;width:40px;height:40px;justify-content:center}
+.nav-user .iconlink:not(.login-l) span{position:absolute;top:calc(100% + 6px);left:50%;transform:translate(-50%,-4px);background:var(--ink);color:var(--card);
+  font-size:12px;font-weight:500;padding:4px 8px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:30}
+.nav-user .iconlink:not(.login-l):is(:hover,:focus-visible) span{opacity:1;transform:translate(-50%,0)}
+.nav-user .lang-t,.nav-user .theme-t{margin-inline:4px}
+.nav-user .cta2{margin-inline-start:6px}
+header.nav2 .acct{margin-inline-start:4px}
+header.nav2 .acct-t{display:none}
+@media(max-width:1240px){.nav-main a{padding:10px 11px}.bar2{gap:10px}}
+}

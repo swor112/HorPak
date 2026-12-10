@@ -26,7 +26,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     sb.from('app_settings').select('*').single(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', Number(id)).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const { labels: amenLabels } = await getAmenities(sb);
+  const { labels: amenLabels, all: amenAll } = await getAmenities(sb);
+  // เรียงตามลำดับที่แอดมินตั้ง · มี (เขียว) ก่อน แล้วค่อยไม่มี (แดง)
+  const amenRank = new Map(amenAll.map((a, i) => [a.key, i]));
+  const byRank = (ks: string[] = []) => [...ks].sort((a, b) => (amenRank.get(a) ?? 1e9) - (amenRank.get(b) ?? 1e9));
   type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null };
   const [{ data: rvData }, { data: myRv }] = await Promise.all([
     sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at')
@@ -108,8 +111,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {(p.description || p.amenities?.length > 0 || p.amenities_no?.length > 0) && (
           <div className="box"><h2>{t('รายละเอียดหอ', 'About this dorm')}</h2>
             {(p.amenities?.length > 0 || p.amenities_no?.length > 0) && <div className="amen-list">
-              {(p.amenities ?? []).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip yes" aria-label={t(`มี${n}`, `Has ${n}`)}><i aria-hidden>✓</i>{n}</span>; })}
-              {(p.amenities_no ?? []).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip no" aria-label={t(`ไม่มี${n}`, `No ${n}`)}><i aria-hidden>✗</i>{n}</span>; })}
+              {byRank(p.amenities).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip yes" aria-label={t(`มี${n}`, `Has ${n}`)}><i aria-hidden>✓</i>{n}</span>; })}
+              {byRank(p.amenities_no).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip no" aria-label={t(`ไม่มี${n}`, `No ${n}`)}><i aria-hidden>✗</i>{n}</span>; })}
             </div>}
             {p.description && <p className="desc">{p.description}</p>}
           </div>
