@@ -420,6 +420,13 @@ a.btn{text-decoration:none}
 .rev{border-top:1px solid var(--line);padding-top:10px;animation:up .35s ease-out both}
 .rev .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rev p{margin:4px 0 0;white-space:pre-wrap;font-size:15px}
+.rv-reply{margin:8px 0 0 14px;padding:8px 12px;border-left:3px solid var(--p);background:var(--soft);border-radius:0 8px 8px 0;font-size:14px;scroll-margin-top:80px}
+.rv-reply .rr-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rv-reply .rr-act{margin-left:auto;display:flex;gap:12px}
+.rv-reply p{margin:4px 0 0;white-space:pre-wrap}
+.rv-reply.form textarea{margin:0}
+.rv-reply-btn{margin-top:6px;font-size:14px}
+.rev{scroll-margin-top:80px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:520px){.revsum{grid-template-columns:1fr}}
 

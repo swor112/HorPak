@@ -25,7 +25,7 @@ const KIND_TH: Record<string, string> = PAY_KIND;
 const ACTION_TH: Record<string, string> = {
   verify_approve: 'อนุมัติตัวตน', verify_reject: 'ไม่อนุมัติตัวตน', payment_approve: 'อนุมัติสลิป', payment_reject: 'ไม่อนุมัติสลิป',
   settings_update: 'แก้ตั้งค่าระบบ', post_hide: 'ซ่อนประกาศ', post_unhide: 'เปิดประกาศคืน', post_delete: 'ลบประกาศ',
-  review_hide: 'ซ่อนรีวิว', review_unhide: 'เปิดรีวิวคืน', user_ban: 'ระงับบัญชี', user_unban: 'ยกเลิกระงับ',
+  review_hide: 'ซ่อนรีวิว', review_unhide: 'เปิดรีวิวคืน', review_reply_clear: 'ลบคำตอบรีวิว', user_ban: 'ระงับบัญชี', user_unban: 'ยกเลิกระงับ',
   role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
   report_actioned: 'ซ่อนประกาศจากรายงาน', report_dismissed: 'ยกเลิกรายงาน',
   dispute_investigating: 'รับเรื่องข้อพิพาท', dispute_refunded: 'คืนเงิน', dispute_closed: 'ปิดข้อพิพาท',
@@ -579,7 +579,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'reviews') {
-    const { data: reviews } = await sb.from('reviews').select('id,post_id,stars,body,hidden,created_at,posts(dorm_name)').order('created_at', { ascending: false }).limit(100);
+    const { data: reviews } = await sb.from('reviews').select('id,post_id,stars,body,hidden,created_at,owner_reply,owner_reply_at,posts(dorm_name)').order('created_at', { ascending: false }).limit(100);
     body = (
       <div className="box"><h2>รีวิว</h2>
         {(reviews ?? []).length === 0 && <p className="note">ยังไม่มีรีวิว</p>}
@@ -589,8 +589,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <span className="stars">{'★'.repeat(r.stars)}</span> · <Link href={`/p/${r.post_id}`}>{(r.posts as unknown as { dorm_name: string } | null)?.dorm_name}</Link>
               {r.hidden && <span className="pill red">ซ่อนอยู่</span>}<br />
               <span>{r.body}</span><br /><span className="note">{fmtTime(r.created_at)}</span>
+              {r.owner_reply && <div className="rv-reply"><b>ตอบกลับจากผู้ลงประกาศ</b> <span className="note">{r.owner_reply_at && fmtTime(r.owner_reply_at)}</span><p>{r.owner_reply}</p></div>}
             </div>
-            <ReviewToggle id={r.id} hidden={r.hidden} />
+            <ReviewToggle id={r.id} hidden={r.hidden} hasReply={!!r.owner_reply} />
           </div>
         ))}
       </div>

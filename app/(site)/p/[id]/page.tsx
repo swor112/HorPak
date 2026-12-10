@@ -8,6 +8,7 @@ import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
 import PhotoGallery from '@/components/site/PhotoGallery';
 import ReviewForm from './ReviewForm';
+import ReviewReply from './ReviewReply';
 import { amenityLabel } from '@/lib/amenities';
 import { getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
@@ -31,11 +32,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   // เรียงตามลำดับที่แอดมินตั้ง · มี (เขียว) ก่อน แล้วค่อยไม่มี (แดง)
   const amenRank = new Map(amenAll.map((a, i) => [a.key, i]));
   const byRank = (ks: string[] = []) => [...ks].sort((a, b) => (amenRank.get(a) ?? 1e9) - (amenRank.get(b) ?? 1e9));
-  type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null };
+  type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null; owner_reply: string | null; owner_reply_at: string | null };
   const [{ data: rvData }, { data: myRv }] = await Promise.all([
-    sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at')
+    sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at')
       .eq('post_id', Number(id)).eq('hidden', false).order('created_at', { ascending: false }).limit(100),
-    user ? sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at').eq('post_id', Number(id)).eq('author_id', user.id).maybeSingle()
+    user ? sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at').eq('post_id', Number(id)).eq('author_id', user.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   const reviews = (rvData ?? []) as Rv[];
@@ -151,12 +152,15 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           ) : <p className="note" style={{ marginTop: -6 }}>{t('ยังไม่มีรีวิว ลูกค้าที่จองผ่านเว็บจะรีวิวได้', 'No reviews yet. Customers who book through the site can leave one.')}</p>}
           <ReviewForm postId={p.id} loggedIn={!!user} isOwner={isOwner} customer={customer}
             mine={myReview ? { stars: myReview.stars, body: myReview.body, hidden: myReview.hidden } : null} />
+          {myReview && <div id={`rv${myReview.id}`}><ReviewReply reviewId={myReview.id} reply={myReview.owner_reply} replyAt={myReview.owner_reply_at} isOwner={false} /></div>}
+          {isOwner && reviews.some((r) => !r.owner_reply) && <p className="note">{t(`ยังไม่ได้ตอบ ${reviews.filter((r) => !r.owner_reply).length} รีวิว · การตอบรีวิวช่วยให้ผู้หาห้องมั่นใจมากขึ้น`, `${reviews.filter((r) => !r.owner_reply).length} reviews without a reply · replying builds trust with renters`)}</p>}
           <div className="revlist">
             {reviews.filter((r) => r.id !== myReview?.id).map((r) => (
-              <div className="rev" key={r.id}>
+              <div className="rev" key={r.id} id={`rv${r.id}`}>
                 <div className="rh"><span className="stars">{'★'.repeat(r.stars)}<span className="dim">{'★'.repeat(5 - r.stars)}</span></span>
                   <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTimeL(lang, r.created_at)}{r.updated_at && t(' · แก้ไขแล้ว', ' · edited')}</span></div>
                 <p>{r.body}</p>
+                <ReviewReply reviewId={r.id} reply={r.owner_reply} replyAt={r.owner_reply_at} isOwner={isOwner} />
               </div>
             ))}
           </div>

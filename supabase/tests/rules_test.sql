@@ -205,6 +205,29 @@ begin
   select count(*), max(stars) into c from public.reviews where author_id = s1 and post_id = pid;
   msg := msg || format(E'\n[31] ลูกค้ารีวิวแล้วแก้: มี %s รีวิว %s ดาว (ต้องเป็น 1 / 5)', c.count, c.max);
 
+  -- [31a–31f] เจ้าของโพสต์ตอบรีวิว
+  msg := msg || format(E'\n[31a] เจ้าของโพสต์ได้แจ้งเตือนรีวิวใหม่ %s รายการ (ต้องเป็น 1)',
+    (select count(*) from public.notifications where user_id = o and title like 'มีรีวิวใหม่%'));
+  execute format(as_user, s2); execute 'set local role authenticated';
+  begin perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'ขอบคุณครับ'); msg := msg || E'\n[31b] FAIL คนอื่นตอบรีวิวแทนเจ้าของได้';
+  exception when others then msg := msg || E'\n[31b] คนที่ไม่ใช่เจ้าของโพสต์ตอบรีวิวไม่ได้ ✓'; end;
+  begin update public.reviews set owner_reply = 'x' where author_id = s1; get diagnostics n = row_count;
+    msg := msg || format(E'\n[31c] แก้คำตอบตรงในตาราง %s แถว (ต้องเป็น 0)', n);
+  exception when others then msg := msg || E'\n[31c] แก้คำตอบตรงในตารางไม่ได้ ✓'; end;
+  execute 'reset role';
+  execute format(as_user, o); execute 'set local role authenticated';
+  begin perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'แอดไลน์ baansuan นะครับ'); msg := msg || E'\n[31d] FAIL ใส่ LINE ในคำตอบได้';
+  exception when others then msg := msg || E'\n[31d] ใส่ LINE ในคำตอบรีวิวไม่ได้ ✓'; end;
+  perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'ขอบคุณที่ใช้บริการครับ');
+  execute 'reset role';
+  select count(*) into n from public.notifications where user_id = s1 and title = 'เจ้าของประกาศตอบรีวิวของคุณ';
+  msg := msg || format(E'\n[31e] เจ้าของตอบรีวิวได้: "%s" · คนเขียนรีวิวได้แจ้งเตือน %s รายการ (ต้องเป็น 1)',
+    (select owner_reply from public.reviews where author_id = s1 and post_id = pid), n);
+  execute format(as_user, o); execute 'set local role authenticated';
+  begin perform public.admin_clear_review_reply((select id from public.reviews where author_id = s1 and post_id = pid)); msg := msg || E'\n[31f] FAIL คนทั่วไปลบคำตอบผ่านฟังก์ชันแอดมินได้';
+  exception when others then msg := msg || E'\n[31f] ฟังก์ชันลบคำตอบเรียกได้เฉพาะแอดมิน ✓'; end;
+  execute 'reset role';
+
   -- [32–37] กระดิ่งแจ้งเตือน
   update public.profiles set account_type = 'owner' where id = o;
   update public.profiles set account_type = 'seeker' where id in (s1, s2);
