@@ -6,6 +6,7 @@ import { POST_SELECT, baht, bookingFee, pct, photoUrl, roomPrice, type Post, typ
 import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
+import PhotoGallery from '@/components/site/PhotoGallery';
 import ReviewForm from './ReviewForm';
 import { amenityLabel } from '@/lib/amenities';
 import { getT } from '@/lib/i18n-server';
@@ -88,10 +89,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       {!p.admin_hidden && p.status !== 'active' && <div className="alert red">{t('ประกาศนี้ปิดชั่วคราว', 'This listing is temporarily closed')}{isOwner && <> {t('เปิดกลับได้ที่', '— reopen it in')} <Link href="/seller">{t('ประกาศของฉัน', 'My listings')}</Link></>}</div>}
       {isOwner && <div className="alert ok owner-bar"><span><b>{t('นี่คือประกาศของคุณ', 'This is your listing')}</b></span><span className="ob-act"><Link className="btn" href={`/post/${p.id}/edit`}>{t('แก้ไขประกาศ', 'Edit listing')}</Link><Link className="btn sec" href={`/seller?tab=${p.kind === 'resale' ? 'resale' : 'owner'}`}>{t('ประกาศของฉัน', 'My listings')}</Link></span></div>}
       {isAdmin && <div className="alert lock-a">{t('แอดมิน:', 'Admin:')} <Link href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link> {t('หรือ', 'or')} <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>{t('ซ่อน/ลบ', 'Hide/delete')}</Link></div>}
-      <div className="gal">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photos.slice(0, 3).map((ph) => <div className="photo" key={ph.path}><img src={photoUrl(ph.path)} alt={t('รูปห้อง', 'Room photo')} /></div>)}
-      </div>
+      <PhotoGallery urls={photos.map((ph) => photoUrl(ph.path))} />
       <div className="det"><div>
         <div className="box">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
