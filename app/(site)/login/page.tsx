@@ -67,7 +67,6 @@ function LoginForm() {
   return (
     <Shell title="เข้าสู่ระบบ" sub="เข้าสู่ระบบเพื่อจองห้อง ลงประกาศ และดูหอที่ถูกใจ">
       <h2 className="ac-h"><span className="ac-i"><Icon name="login" size={20} /></span>เข้าสู่ระบบด้วยบัญชี Google</h2>
-      <p className="ac-lead">ไม่ต้องตั้งรหัสผ่าน · ใช้ครั้งแรกระบบสร้างบัญชีให้อัตโนมัติ</p>
       <GoogleBtn label="เข้าสู่ระบบด้วย Google" busy={busy} onClick={google} />
       {err && <div className="err">{err}</div>}
       <p className="ac-foot">การเข้าสู่ระบบถือว่ายอมรับ <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></p>
