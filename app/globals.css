@@ -712,3 +712,4 @@ header.nav2 .bar2{animation:rise .5s ease-out both}
 .pol-s>summary a{color:#fff}
 .pol-b{padding:6px 16px 12px}.pol-b>p:first-child{margin-top:8px}
 .form.privacy{padding-left:max(3vw,14px);padding-right:max(3vw,14px)}
+.owner-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.owner-bar .ob-act{display:flex;gap:8px;flex-wrap:wrap}
