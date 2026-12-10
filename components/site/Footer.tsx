@@ -1,12 +1,11 @@
 import Link from 'next/link';
-import Icon from './Icon';
 import { getT } from '@/lib/i18n-server';
 
 export default async function Footer() {
   const { t } = await getT();
   return (
     <footer className="foot2"><div className="wrap">
-      <div className="fbrand"><span className="mark sm"><Icon name="home" size={18} /></span><span><b>{t('หอชัวร์', 'HorSure')}</b> {t('มหาสารคาม', 'Maha Sarakham')}<br /><small>{t('หาหอพักง่ายๆ ใกล้ มมส. และในเมืองมหาสารคาม', 'Easy dorm hunting near MSU and in Maha Sarakham town')}</small></span></div>
+      <div className="fbrand"><img src="/logo.png" alt="" className="mark sm" width={34} height={34} /><span><b>{t('หอชัวร์', 'HorSure')}</b> {t('มหาสารคาม', 'Maha Sarakham')}<br /><small>{t('หาหอพักง่ายๆ ใกล้ มมส. และในเมืองมหาสารคาม', 'Easy dorm hunting near MSU and in Maha Sarakham town')}</small></span></div>
       <nav className="flinks" aria-label={t('ลิงก์ท้ายเว็บ', 'Footer links')}>
         <Link href="/?kind=rent">{t('หอให้เช่า', 'Dorms for rent')}</Link>
         <Link href="/?kind=resale">{t('ขายต่อสัญญา', 'Lease resale')}</Link>
