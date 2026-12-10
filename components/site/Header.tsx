@@ -15,7 +15,11 @@ export default async function Header() {
   const { sb, user, profile } = await getMe();
   const { data: unread } = user ? await sb.rpc('notif_unread') : { data: 0 };
   const banned = !!profile?.banned_at;
-  const seller = user && profile?.account_type !== 'seeker';
+  // แสดง "ประกาศของฉัน" ให้บัญชีผู้ลงประกาศ และบัญชีหาห้องที่มีประกาศของตัวเองแล้ว
+  const { count: myPosts } = user && profile?.account_type === 'seeker'
+    ? await sb.from('posts').select('id', { count: 'exact', head: true }).eq('owner_id', user.id).neq('status', 'closed')
+    : { count: 0 };
+  const seller = !!user && (profile?.account_type !== 'seeker' || (myPosts ?? 0) > 0);
   return (
     <>
       <header className="nav2"><div className="wrap"><div className="bar2">

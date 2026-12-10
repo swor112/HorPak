@@ -79,6 +79,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       <div className="crumb"><Link href="/">หน้าแรก</Link> › มหาสารคาม › {AREAS[p.area].n} › โซน{p.zone}</div>
       {p.admin_hidden && <div className="alert red"><b>ประกาศนี้ถูกซ่อนโดยทีมงาน</b> เหตุผล: {p.admin_reason}{isOwner && <>. แก้แล้ว <Link href="/support">บอกทีมงาน</Link></>}</div>}
       {!p.admin_hidden && p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner && <> เปิดกลับได้ที่ <Link href="/seller">ประกาศของฉัน</Link></>}</div>}
+      {isOwner && <div className="alert ok owner-bar"><span><b>นี่คือประกาศของคุณ</b></span><span className="ob-act"><Link className="btn" href={`/post/${p.id}/edit`}>แก้ไขประกาศ</Link><Link className="btn sec" href={`/seller?tab=${p.kind === 'resale' ? 'resale' : 'owner'}`}>ประกาศของฉัน</Link></span></div>}
       {isAdmin && <div className="alert lock-a">แอดมิน: <Link href={`/post/${p.id}/edit`}>แก้ไข</Link> หรือ <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>ซ่อน/ลบ</Link></div>}
       <div className="gal">
         {/* eslint-disable-next-line @next/next/no-img-element */}
