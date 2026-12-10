@@ -714,3 +714,14 @@ header.nav2 .bar2{animation:rise .5s ease-out both}
 .pol-b{padding:6px 16px 12px}.pol-b>p:first-child{margin-top:8px}
 .form.privacy{padding-left:max(3vw,14px);padding-right:max(3vw,14px)}
 .owner-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.owner-bar .ob-act{display:flex;gap:8px;flex-wrap:wrap}
+
+/* เมนูบัญชี (dropdown) */
+header.nav2 .acct-menu{min-width:230px;padding:6px;gap:2px}
+.am-head{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.am-who{display:grid;min-width:0;line-height:1.35}.am-who b{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-who small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+.acct-menu .am-i{display:flex;align-items:center;gap:10px;width:100%;padding:10px 10px;border-radius:10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:500;text-decoration:none;text-align:left;cursor:pointer;min-height:42px}
+.acct-menu .am-i .ic{color:var(--mute);flex:none}
+.acct-menu .am-i:hover,.acct-menu .am-i:focus-visible{background:var(--soft)}.acct-menu .am-i:hover .ic{color:var(--p)}
+.acct-menu .am-out{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:light-dark(#c62828,#ff8a80)}
+.acct-menu .am-out .ic,.acct-menu .am-out:hover .ic{color:currentColor}.acct-menu .am-out:hover{background:light-dark(#fdecec,#2c1616)}

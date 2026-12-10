@@ -39,10 +39,14 @@ export default async function Header() {
             <details className="acct">
               <summary aria-label="เมนูบัญชี"><span className="ava"><Icon name="user" size={17} /></span><span className="acct-t">บัญชี</span></summary>
               <div className="acct-menu">
-                {profile?.role === 'admin' && <Link href="/admin">หน้าแอดมิน</Link>}
-                <Link href="/account">ข้อมูลของฉัน</Link>
-                <Link href="/support">ติดต่อทีมงาน</Link>
-                <SignOutButton />
+                <div className="am-head">
+                  <span className="ava"><Icon name="user" size={18} /></span>
+                  <span className="am-who"><b>{profile?.nickname || profile?.verified_name || 'บัญชีของฉัน'}</b><small>{user.email}</small></span>
+                </div>
+                {profile?.role === 'admin' && <Link href="/admin" className="am-i"><Icon name="shield" /><span>หน้าแอดมิน</span></Link>}
+                <Link href="/account" className="am-i"><Icon name="user" /><span>ข้อมูลของฉัน</span></Link>
+                <Link href="/support" className="am-i"><Icon name="chat" /><span>ติดต่อทีมงาน</span></Link>
+                <SignOutButton className="am-i am-out" />
               </div>
             </details>
           ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>เข้าสู่ระบบ</span></Link>}
