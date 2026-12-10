@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import Disputes from './Disputes';
 import { createClient } from '@/lib/supabase/client';
-import { errText, fmtTime } from '@/lib/db';
+import { errText } from '@/lib/db';
+import { fmtTimeL } from '@/lib/i18n';
+import { useT } from '@/components/site/LangProvider';
 
 type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
@@ -14,6 +16,7 @@ function SupportInner() {
   const router = useRouter();
   const payParam = Number(useSearchParams().get('pay')) || null;
   const sb = useMemo(() => createClient(), []);
+  const { lang, t } = useT();
   const [uid, setUid] = useState<string | null>(null);
   const [banned, setBanned] = useState<{ reason: string | null } | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -51,32 +54,32 @@ function SupportInner() {
     await load(uid);
   };
 
-  if (!uid) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+  if (!uid) return <div className="wrap form"><p className="note">{t('กำลังโหลด...', 'Loading...')}</p></div>;
   return (
     <div className="wrap form">
-      <h1>ติดต่อทีมงาน</h1>
-      <p className="note" style={{ marginBottom: 12 }}>เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.</p>
-      {banned && <div className="alert red"><b>บัญชีถูกระงับ</b> ({banned.reason})<br />ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้</div>}
+      <h1>{t('ติดต่อทีมงาน', 'Contact us')}</h1>
+      <p className="note" style={{ marginBottom: 12 }}>{t('เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.', 'Payments, refunds, fake listings or a suspended account: just write to us. We reply within 24 hours.')}</p>
+      {banned && <div className="alert red"><b>{t('บัญชีถูกระงับ', 'Account suspended')}</b> ({banned.reason})<br />{t('ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้', 'If you think this is a mistake, tell us here.')}</div>}
       <Disputes uid={uid} preselect={payParam} />
       <div className="box">
-        <h2>ข้อความ</h2>
+        <h2>{t('ข้อความ', 'Messages')}</h2>
         <div className="chat">
-          {msgs.length === 0 && <p className="note">ยังไม่มีข้อความ</p>}
+          {msgs.length === 0 && <p className="note">{t('ยังไม่มีข้อความ', 'No messages yet')}</p>}
           {msgs.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
-              {m.from_admin && <b style={{ fontSize: 13 }}>ทีมงาน</b>}
+              {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}
               <div>{m.body}</div>
-              <small>{fmtTime(m.created_at)}</small>
+              <small>{fmtTimeL(lang, m.created_at)}</small>
             </div>
           ))}
           <div ref={end} />
         </div>
         <form onSubmit={send} style={{ marginTop: 12 }}>
-          <label htmlFor="sbody">ข้อความ</label>
-          <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความ" />
+          <label htmlFor="sbody">{t('ข้อความ', 'Message')}</label>
+          <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('พิมพ์ข้อความ', 'Type a message')} />
           <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{text.length}/2,000</div>
           {err && <div className="err">{err}</div>}
-          <button className="btn" disabled={busy || !text.trim()} style={{ width: '100%', marginTop: 6 }}>{busy ? 'กำลังส่ง...' : 'ส่ง'}</button>
+          <button className="btn" disabled={busy || !text.trim()} style={{ width: '100%', marginTop: 6 }}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
         </form>
       </div>
     </div>

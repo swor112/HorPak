@@ -10,6 +10,7 @@ import type { Gender } from '@/lib/amenities';
 import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
+import { useT } from '@/components/site/LangProvider';
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 const MAX_PHOTOS = 8;
@@ -20,6 +21,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const postId = Number(id);
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
+  const { lang, t: tx } = useT();
   const [uid, setUid] = useState<string | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [f, setF] = useState<PostFieldsValue | null>(null);
@@ -67,13 +69,13 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     })();
   }, [sb, router, postId]);
 
-  if (notFound) return <div className="wrap form"><div className="alert red">ไม่พบประกาศนี้ หรือคุณไม่ใช่เจ้าของประกาศ</div><Link href="/seller">กลับไปประกาศของฉัน</Link></div>;
-  if (!post || !f || !uid) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+  if (notFound) return <div className="wrap form"><div className="alert red">{tx('ไม่พบประกาศนี้ หรือคุณไม่ใช่เจ้าของประกาศ', 'Listing not found, or you are not its owner')}</div><Link href="/seller">{tx('กลับไปประกาศของฉัน', 'Back to my listings')}</Link></div>;
+  if (!post || !f || !uid) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
   const rs = post.kind === 'resale';
 
   const removePhoto = async (path: string) => {
-    if (photos.length + newPhotos.length <= 1) return setErr('ต้องมีรูปอย่างน้อย 1 รูป');
-    if (!window.confirm('ลบรูปนี้?')) return;
+    if (photos.length + newPhotos.length <= 1) return setErr(tx('ต้องมีรูปอย่างน้อย 1 รูป', 'At least 1 photo is required'));
+    if (!window.confirm(tx('ลบรูปนี้?', 'Delete this photo?'))) return;
     const { error } = await sb.from('post_photos').delete().eq('post_id', postId).eq('path', path);
     if (error) return setErr(errText(error));
     await sb.storage.from('room-photos').remove([path]);
@@ -83,9 +85,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f), ...roomsMissing(rooms, rs)];
-    if (photos.length + newPhotos.length === 0) miss.push('รูปห้องอย่างน้อย 1 รูป');
-    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
+    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang)];
+    if (photos.length + newPhotos.length === 0) miss.push(tx('รูปห้องอย่างน้อย 1 รูป', 'at least 1 room photo'));
+    if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true);
     try {
       const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', postId);
@@ -137,34 +139,34 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const room = MAX_PHOTOS - photos.length;
   return (
     <div className="wrap form">
-      <div className="crumb"><Link href="/seller">ประกาศของฉัน</Link> › แก้ไข</div>
+      <div className="crumb"><Link href="/seller">{tx('ประกาศของฉัน', 'My listings')}</Link> › {tx('แก้ไข', 'Edit')}</div>
       <h1>{post.dorm_name}</h1>
-      {isAdmin && <div className="alert lock-a">กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที</div>}
+      {isAdmin && <div className="alert lock-a">{tx('กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที', 'Editing someone else\'s listing as admin. Changes apply as soon as you save.')}</div>}
       <form onSubmit={save} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
-        <div className="sec"><h3><span>3</span>ห้อง</h3><div className="in">
+        <div className="sec"><h3><span>3</span>{tx('ห้อง', 'Rooms')}</h3><div className="in">
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
         </div></div>
-        <div className="sec"><h3><span>4</span>รูปภาพ ({photos.length + newPhotos.length}/{MAX_PHOTOS})</h3><div className="in">
+        <div className="sec"><h3><span>4</span>{tx('รูปภาพ', 'Photos')} ({photos.length + newPhotos.length}/{MAX_PHOTOS})</h3><div className="in">
           <div className="thumbs edit-thumbs">
             {photos.map((p) => (
               <div key={p.path} className="thumb-x">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl(p.path)} alt="รูปห้อง" />
-                <button type="button" onClick={() => removePhoto(p.path)} aria-label="ลบรูป">✕</button>
+                <img src={photoUrl(p.path)} alt={tx('รูปห้อง', 'Room photo')} />
+                <button type="button" onClick={() => removePhoto(p.path)} aria-label={tx('ลบรูป', 'Delete photo')}>✕</button>
               </div>
             ))}
           </div>
           {room > 0 && <>
-            <label htmlFor="pphotos" style={{ marginTop: 10 }}>เพิ่มรูป (ได้อีก {room} รูป)</label>
+            <label htmlFor="pphotos" style={{ marginTop: 10 }}>{tx(`เพิ่มรูป (ได้อีก ${room} รูป)`, `Add photos (${room} more allowed)`)}</label>
             <input id="pphotos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setNewPhotos([...(e.target.files ?? [])].slice(0, room))} />
-            {newPhotos.length > 0 && <p className="note">จะเพิ่ม {newPhotos.length} รูปเมื่อกดบันทึก</p>}
+            {newPhotos.length > 0 && <p className="note">{tx(`จะเพิ่ม ${newPhotos.length} รูปเมื่อกดบันทึก`, `${newPhotos.length} photo(s) will be added when you save`)}</p>}
           </>}
         </div></div>
         {err && <div className="alert red">{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
-          <Link className="btn sec" href="/seller" style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>ยกเลิก</Link>
-          <button className="btn" disabled={busy} style={{ flex: 2 }}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+          <Link className="btn sec" href="/seller" style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>{tx('ยกเลิก', 'Cancel')}</Link>
+          <button className="btn" disabled={busy} style={{ flex: 2 }}>{busy ? tx('กำลังบันทึก...', 'Saving...') : tx('บันทึก', 'Save')}</button>
         </div>
       </form>
     </div>

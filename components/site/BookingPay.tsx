@@ -4,20 +4,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import { baht, errText, fmtTime } from '@/lib/db';
+import { baht, errText } from '@/lib/db';
+import { fmtTimeL } from '@/lib/i18n';
+import { useT } from './LangProvider';
 import PromptPayQR from './PromptPayQR';
 
 const PROMPTPAY = process.env.NEXT_PUBLIC_PROMPTPAY_ID;
 
 /** ข้อความกำกับค่าจอง: แสดงทั้งตอนแจ้งเตือนก่อนจองและหน้า QR */
 export function BookingTerms({ amount, resale }: { amount: number; resale: boolean }) {
+  const { t } = useT();
+  const what = resale ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
   return (
     <div className="bterms">
-      <div className="hl"><b>ค่าจอง {baht(amount)} บาท ใช้ลด{resale ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้</b><span>แจ้งรหัสการจองกับเจ้าของหอตอนชำระ{resale ? 'ค่าสัญญา' : 'ค่าห้อง'}</span></div>
+      <div className="hl"><b>{t(`ค่าจอง ${baht(amount)} บาท ใช้ลด${what}ได้`, `The ฿${baht(amount)} booking fee is deducted from your ${what}`)}</b><span>{t(`แจ้งรหัสการจองกับเจ้าของหอตอนชำระ${what}`, `Show your booking code to the owner when you pay the ${what}`)}</span></div>
       <ul>
-        <li>ห้องเต็มหรือเกิดข้อผิดพลาด <b>คืนเงินเต็มจำนวน</b></li>
-        <li>ไม่พอใจ ขอคืนเงินได้ที่หน้าขอความช่วยเหลือ</li>
-        <li>ชำระแล้ว ห้องขึ้น &quot;ติดจอง&quot; และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที</li>
+        <li>{t('ห้องเต็มหรือเกิดข้อผิดพลาด', 'Room taken or something went wrong:')} <b>{t('คืนเงินเต็มจำนวน', 'full refund')}</b></li>
+        <li>{t('ไม่พอใจ ขอคืนเงินได้ที่หน้าขอความช่วยเหลือ', 'Not satisfied? Request a refund on the help page')}</li>
+        <li>{t('ชำระแล้ว ห้องขึ้น "ติดจอง" และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที', 'Once paid, the room shows "Reserved" and you see the poster\'s phone/LINE right away')}</li>
       </ul>
     </div>
   );
@@ -39,6 +43,7 @@ type Props = { requestId: number; amount: number; deadline: string; uid: string;
 export default function BookingPay({ requestId, amount, deadline, uid, resale, pending }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
+  const { lang, t } = useT();
   const ref = `HS${requestId}`;
   const left = useLeft(deadline);
   const [slip, setSlip] = useState<File | null>(null);
@@ -47,11 +52,11 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, p
   const [sent, setSent] = useState(false);
 
   if (pending || sent) return (
-    <div className="alert lock-a"><b>ได้รับสลิปแล้ว ทีมงานกำลังตรวจ</b><br />ห้องยังล็อกไว้ให้คุณ ตรวจเสร็จแล้วระบบจะยืนยันการจองให้เอง</div>
+    <div className="alert lock-a"><b>{t('ได้รับสลิปแล้ว ทีมงานกำลังตรวจ', 'Slip received, our team is checking it')}</b><br />{t('ห้องยังล็อกไว้ให้คุณ ตรวจเสร็จแล้วระบบจะยืนยันการจองให้เอง', 'The room stays held for you. Your booking is confirmed automatically once checked.')}</div>
   );
 
   const send = async () => {
-    if (!slip) return setErr('ยังไม่ได้แนบสลิป');
+    if (!slip) return setErr(t('ยังไม่ได้แนบสลิป', 'Please attach your slip'));
     setErr(''); setBusy(true);
     try {
       const ext = (slip.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
@@ -83,24 +88,24 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, p
 
   return (
     <div className="box paybox" style={{ marginTop: 8 }}>
-      <h3 style={{ margin: 0 }}>ชำระค่าจอง</h3>
-      <div className="amt">{baht(amount)} บาท</div>
-      <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>3% ของ{resale ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'} · ยอดล็อกไว้แล้ว</p>
+      <h3 style={{ margin: 0 }}>{t('ชำระค่าจอง', 'Pay booking fee')}</h3>
+      <div className="amt">{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</div>
+      <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{resale ? t('3% ของมูลค่าสัญญา', '3% of the lease price') : t('3% ของค่าห้องต่อเดือน', '3% of monthly rent')} · {t('ยอดล็อกไว้แล้ว', 'amount locked')}</p>
       {left > 0
-        ? <div className="alert lock-a" style={{ textAlign: 'center' }}>ล็อกห้องไว้ให้คุณ ชำระภายใน <b>{mmss(left)}</b> นาที<br /><span className="note">ถึง {fmtTime(deadline)}</span></div>
-        : <div className="alert red" style={{ textAlign: 'center' }}>หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน</div>}
+        ? <div className="alert lock-a" style={{ textAlign: 'center' }}>{t('ล็อกห้องไว้ให้คุณ ชำระภายใน', 'Room held for you. Pay within')} <b>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
+        : <div className="alert red" style={{ textAlign: 'center' }}>{t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you get a full refund.')}</div>}
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>
-        {PROMPTPAY ? <>สแกน QR หรือโอนพร้อมเพย์ <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (หอชัวร์)</> : 'เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)'}
-        <br />โอนยอด <b style={{ color: 'var(--ink)' }}>{baht(amount)} บาท</b> พอดี ไม่ปัดเศษ
+        {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> ({t('หอชัวร์', 'HorSure')})</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
+        <br />{t('โอนยอด', 'Transfer exactly')} <b style={{ color: 'var(--ink)' }}>{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</b> {t('พอดี ไม่ปัดเศษ', 'with no rounding')}
       </p>
       <BookingTerms amount={amount} resale={resale} />
-      <label htmlFor={`slip-${requestId}`}>โอนแล้วแนบสลิปตรงนี้</label>
+      <label htmlFor={`slip-${requestId}`}>{t('โอนแล้วแนบสลิปตรงนี้', 'After paying, attach your slip here')}</label>
       <input id={`slip-${requestId}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { setSlip(e.target.files?.[0] ?? null); setErr(''); }} />
-      <p className="note">ระบบตรวจสลิปอัตโนมัติ (SlipOK) ใช้สลิปตัวจริงจากแอปธนาคารที่เห็น QR ครบ</p>
+      <p className="note">{t('ระบบตรวจสลิปอัตโนมัติ (SlipOK) ใช้สลิปตัวจริงจากแอปธนาคารที่เห็น QR ครบ', 'Slips are checked automatically (SlipOK). Use the original slip from your banking app with the full QR visible.')}</p>
       {err && <div className="err">{err}</div>}
       <button className="btn" style={{ width: '100%', marginTop: 10 }} disabled={busy || !slip} onClick={send}>
-        {busy ? 'กำลังตรวจสลิป...' : 'ชำระเสร็จสิ้น · ส่งสลิป'}
+        {busy ? t('กำลังตรวจสลิป...', 'Checking slip...') : t('ชำระเสร็จสิ้น · ส่งสลิป', 'Done paying · send slip')}
       </button>
     </div>
   );

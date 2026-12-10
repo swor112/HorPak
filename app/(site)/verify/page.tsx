@@ -7,13 +7,15 @@ import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import LineConnect from '@/components/site/LineConnect';
 import { VERIFY_MAX_BYTES, fmtSize, shrinkImage } from '@/lib/image';
+import { useT } from '@/components/site/LangProvider';
+import { fixed } from '@/lib/i18n';
 
 type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; line_user_id: string | null; line_friend: boolean };
 
-const SIZE_NOTE = 'รูปไม่เกิน 2 MB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด';
 
 /** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 2 MB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
 function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: string; file: File | null; onFile: (f: File | null) => void; pdf?: boolean }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const pick = async (f: File | undefined) => {
@@ -21,16 +23,16 @@ function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: strin
     onFile(null);
     if (!f) return;
     if (!f.type.startsWith('image/')) {
-      if (f.size > VERIFY_MAX_BYTES) return setErr(`ไฟล์ PDF ใหญ่ ${fmtSize(f.size)} เกิน 2 MB · ถ่ายเป็นรูปแทน ระบบจะย่อให้เอง`);
+      if (f.size > VERIFY_MAX_BYTES) return setErr(t(`ไฟล์ PDF ใหญ่ ${fmtSize(f.size)} เกิน 2 MB · ถ่ายเป็นรูปแทน ระบบจะย่อให้เอง`, `This PDF is ${fmtSize(f.size)}, over 2 MB · take a photo instead and we will shrink it`));
       return onFile(f);
     }
     setBusy(true);
-    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof Error ? e.message : 'อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น'); } finally { setBusy(false); }
+    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof Error && e.message.includes('2 MB') ? t(e.message, 'Could not shrink it under 2 MB. Retake or choose another image.') : t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.')); } finally { setBusy(false); }
   };
   return (
     <>
       <input id={id} type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0])} />
-      <p className="note">{busy ? 'กำลังย่อรูป...' : file ? `พร้อมส่ง · ${fmtSize(file.size)}` : pdf ? 'รูปหรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ' : SIZE_NOTE}</p>
+      <p className="note">{busy ? t('กำลังย่อรูป...', 'Shrinking image...') : file ? t(`พร้อมส่ง · ${fmtSize(file.size)}`, `Ready · ${fmtSize(file.size)}`) : pdf ? t('รูปหรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ', 'Image or PDF up to 2 MB · larger images are shrunk automatically') : t('รูปไม่เกิน 2 MB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด', 'Images up to 2 MB · larger ones are shrunk automatically and the ID text stays readable')}</p>
       {err && <div className="err">{err}</div>}
     </>
   );
@@ -43,6 +45,7 @@ function VerifyForm() {
   const router = useRouter();
   const kind = useSearchParams().get('kind') === 'resale' ? 'resale' : 'rent';
   const sb = useMemo(() => createClient(), []);
+  const { lang, t: tx } = useT();
   // รหัสออกโดยเซิร์ฟเวอร์ (ผู้ใช้เลือกเองไม่ได้) กันการใช้รูปคู่บัตรที่ขโมยมา
   const [code, setCode] = useState('');
   const [me, setMe] = useState<Profile | null>(null);
@@ -71,32 +74,32 @@ function VerifyForm() {
     })();
   }, [sb, router, kind]);
 
-  if (!me) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+  if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
 
   // อนุมัติแล้ว: แนะนำเชื่อม LINE ก่อนไปลงประกาศ
   if (me.verify_status === 'approved') return (
     <div className="wrap form" style={{ maxWidth: 560 }}>
-      <div className="alert ok">ทีมงานอนุมัติตัวตนแล้ว ({me.verified_name})</div>
+      <div className="alert ok">{tx('ทีมงานอนุมัติตัวตนแล้ว', 'Your identity is approved')} ({me.verified_name})</div>
       <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after={`/post/new?kind=${kind}`} skipHref={`/post/new?kind=${kind}`} />
-      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${kind}`} style={{ display: 'flex', justifyContent: 'center' }}>ไปลงประกาศ</Link>}
+      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${kind}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
     </div>
   );
   if (me.verify_status === 'pending') return (
-    <div className="wrap form"><div className="alert lock-a"><b>ได้รับข้อมูลแล้ว</b><br />ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้เพื่อเชื่อม LINE รับแจ้งเตือนคนสนใจห้อง แล้วลงประกาศได้เลย</div></div>
+    <div className="wrap form"><div className="alert lock-a"><b>{tx('ได้รับข้อมูลแล้ว', 'We got your details')}</b><br />{tx('ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้เพื่อเชื่อม LINE รับแจ้งเตือนคนสนใจห้อง แล้วลงประกาศได้เลย', 'Our team reviews within 24 hours. Once approved, come back here to connect LINE for alerts, then post your listing.')}</div></div>
   );
 
   const submit = async () => {
     setErr('');
     const miss = [];
-    if (!name.trim()) miss.push('ชื่อ-นามสกุลตามบัตร');
-    if (!phone.trim()) miss.push('เบอร์โทร');
+    if (!name.trim()) miss.push(tx('ชื่อ-นามสกุลตามบัตร', 'full name on ID'));
+    if (!phone.trim()) miss.push(tx('เบอร์โทร', 'phone'));
     if (!line.trim()) miss.push('LINE ID');
-    if (!card) miss.push('รูปหน้าบัตรประชาชน');
-    if (!selfie) miss.push('รูปถ่ายคู่บัตรประชาชน');
-    if (kind === 'resale' && !doc) miss.push('สัญญาเช่า');
-    if (!ok) miss.push('ความยินยอม');
-    if (!code) miss.push('รหัสยืนยัน (ลองโหลดหน้าใหม่)');
-    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
+    if (!card) miss.push(tx('รูปหน้าบัตรประชาชน', 'ID card photo'));
+    if (!selfie) miss.push(tx('รูปถ่ายคู่บัตรประชาชน', 'selfie with ID card'));
+    if (kind === 'resale' && !doc) miss.push(tx('สัญญาเช่า', 'lease contract'));
+    if (!ok) miss.push(tx('ความยินยอม', 'consent'));
+    if (!code) miss.push(tx('รหัสยืนยัน (ลองโหลดหน้าใหม่)', 'verification code (try reloading)'));
+    if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true);
     try {
       const t = Date.now();
@@ -127,37 +130,37 @@ function VerifyForm() {
 
   return (
     <div className="wrap form">
-      <h1>ยืนยันตัวตน</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ทำครั้งเดียวต่อบัญชี คนหาห้องจะได้มั่นใจว่าไม่ใช่ประกาศปลอม</p>
-      {me.verify_status === 'rejected' && <div className="alert red"><b>รอบที่แล้วไม่ผ่าน</b> เพราะ {me.verify_reason}<br />แก้ตามนี้แล้วส่งใหม่ด้านล่างได้เลย</div>}
+      <h1>{tx('ยืนยันตัวตน', 'Verify your identity')}</h1>
+      <p className="note" style={{ marginBottom: 16 }}>{tx('ทำครั้งเดียวต่อบัญชี คนหาห้องจะได้มั่นใจว่าไม่ใช่ประกาศปลอม', 'Once per account, so renters know your listing is not fake.')}</p>
+      {me.verify_status === 'rejected' && <div className="alert red"><b>{tx('รอบที่แล้วไม่ผ่าน', 'Last attempt was rejected')}</b> {tx('เพราะ', 'because:')} {fixed(lang, me.verify_reason)}<br />{tx('แก้ตามนี้แล้วส่งใหม่ด้านล่างได้เลย', 'Fix it and resubmit below.')}</div>}
       <div className="box">
-        <label htmlFor="vname">ชื่อ-นามสกุล ตามบัตรประชาชน <em>*</em></label>
-        <input id="vname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน" />
+        <label htmlFor="vname">{tx('ชื่อ-นามสกุล ตามบัตรประชาชน', 'Full name as on your ID card')} <em>*</em></label>
+        <input id="vname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={tx('ต้องตรงกับบัตรและชื่อบัญชีที่ใช้โอน', 'Must match your ID and the bank account you receive money in')} />
         <div className="grid2" style={{ marginTop: 10 }}>
-          <div><label htmlFor="vphone">เบอร์โทรศัพท์ <em>*</em></label><input id="vphone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div><label htmlFor="vphone">{tx('เบอร์โทรศัพท์', 'Phone')} <em>*</em></label><input id="vphone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
           <div><label htmlFor="vline">LINE ID <em>*</em></label><input id="vline" maxLength={50} value={line} onChange={(e) => setLine(e.target.value)} /></div>
         </div>
-        <div className="howto"><b>1. รูปหน้าบัตรประชาชน</b><ol>
-          <li>วางบัตรบนพื้นเรียบ ถ่ายตรง ๆ ให้เห็นทั้งใบ ตัวหนังสืออ่านออก ไม่สะท้อนแสง</li>
-          <li>ต้องเห็นชื่อ-นามสกุล รูปหน้า และวันหมดอายุชัดเจน</li>
-          <li>ควรปิดช่องศาสนาและหมู่เลือด (ไม่จำเป็นต่อการตรวจ)</li></ol></div>
-        <label htmlFor="vcard">รูปหน้าบัตรประชาชน <em>*</em></label>
+        <div className="howto"><b>{tx('1. รูปหน้าบัตรประชาชน', '1. Photo of your ID card')}</b><ol>
+          <li>{tx('วางบัตรบนพื้นเรียบ ถ่ายตรง ๆ ให้เห็นทั้งใบ ตัวหนังสืออ่านออก ไม่สะท้อนแสง', 'Lay the card flat and shoot straight on: whole card visible, text readable, no glare')}</li>
+          <li>{tx('ต้องเห็นชื่อ-นามสกุล รูปหน้า และวันหมดอายุชัดเจน', 'Name, photo and expiry date must be clear')}</li>
+          <li>{tx('ควรปิดช่องศาสนาและหมู่เลือด (ไม่จำเป็นต่อการตรวจ)', 'Cover the religion and blood type fields (not needed)')}</li></ol></div>
+        <label htmlFor="vcard">{tx('รูปหน้าบัตรประชาชน', 'ID card photo')} <em>*</em></label>
         <FilePick id="vcard" accept="image/jpeg,image/png,image/webp" file={card} onFile={setCard} />
-        <div className="howto"><b>2. รูปถ่ายคู่บัตรประชาชน</b><ol>
-          <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
-          <li>ถือกระดาษเขียนรหัส <b className="vcode">{code || 'กำลังโหลด...'}</b> ไว้ในรูปด้วย</li>
+        <div className="howto"><b>{tx('2. รูปถ่ายคู่บัตรประชาชน', '2. Selfie with your ID card')}</b><ol>
+          <li>{tx('ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว', 'Hold the card in front so your face and the card are both clear in one photo')}</li>
+          <li>{tx('ถือกระดาษเขียนรหัส', 'Also hold a paper with the code')} <b className="vcode">{code || tx('กำลังโหลด...', 'Loading...')}</b> {tx('ไว้ในรูปด้วย', 'in the photo')}</li>
           </ol></div>
-        <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
+        <label htmlFor="vselfie">{tx('รูปถ่ายคู่บัตรประชาชน', 'Selfie with ID card')} <em>*</em></label>
         <FilePick id="vselfie" accept="image/jpeg,image/png,image/webp" file={selfie} onFile={setSelfie} />
-        <div className="howto"><b>3. {kind === 'resale' ? 'สัญญาเช่า' : 'หลักฐานความเป็นเจ้าของหอ'}</b></div>
+        <div className="howto"><b>3. {kind === 'resale' ? tx('สัญญาเช่า', 'Lease contract') : tx('หลักฐานความเป็นเจ้าของหอ', 'Proof of dorm ownership')}</b></div>
         <label htmlFor="vdoc">
-          {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
+          {kind === 'resale' ? <>{tx('สัญญาเช่า (ชื่อตรงกับบัตร)', 'Lease contract (name matches ID)')} <em>*</em></> : tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (building electricity bill or dorm license) · optional, earns the "Dorm verified" badge')}
         </label>
         <FilePick id="vdoc" accept="image/jpeg,image/png,image/webp,application/pdf" file={doc} onFile={setDoc} pdf />
-        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง ผ่าน: เก็บตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ลบอัตโนมัติใน 90 วัน เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
-        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
+        <p className="note">{tx('ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง ผ่าน: เก็บตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ลบอัตโนมัติใน 90 วัน เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก', 'Reviewed by our team within 24 hours · these photos and details are stored privately as anti-fraud evidence. Approved: kept while your account is active · Rejected: deleted automatically within 90 days. Only admins can open them and every access is logged.')}</p>
+        <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> {tx('ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน', 'I agree that HorSure may keep my ID photo, selfie and these details to verify my identity and prevent fraud (read the')} <a href="/privacy" target="_blank">{tx('นโยบายความเป็นส่วนตัว', 'Privacy policy')}</a>)</label>
         {err && <div className="err">{err}</div>}
-        <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>
+        <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? tx('กำลังส่ง...', 'Sending...') : !code ? tx('กำลังโหลดรหัส...', 'Loading code...') : tx('ส่งให้ทีมงานตรวจ', 'Submit for review')}</button>
       </div>
     </div>
   );

@@ -4,25 +4,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import Icon, { type IconName } from './Icon';
+import { useT } from './LangProvider';
+import type { T } from '@/lib/i18n';
 
 type N = { id: number; kind: 'booking' | 'system' | 'admin' | 'news' | 'update'; title: string; body: string | null; link: string | null; created_at: string };
 
-const KIND: Record<N['kind'], { icon: IconName; label: string }> = {
-  booking: { icon: 'calendar', label: 'การจอง' },
-  system: { icon: 'shield', label: 'ระบบ' },
-  admin: { icon: 'megaphone', label: 'จากทีมงาน' },
-  news: { icon: 'news', label: 'ข่าวสาร' },
-  update: { icon: 'sparkles', label: 'อัปเดต' },
+const KIND: Record<N['kind'], { icon: IconName; label: [string, string] }> = {
+  booking: { icon: 'calendar', label: ['การจอง', 'Booking'] },
+  system: { icon: 'shield', label: ['ระบบ', 'System'] },
+  admin: { icon: 'megaphone', label: ['จากทีมงาน', 'From our team'] },
+  news: { icon: 'news', label: ['ข่าวสาร', 'News'] },
+  update: { icon: 'sparkles', label: ['อัปเดต', 'Update'] },
 };
 
-const ago = (t: string) => {
+const ago = (tx: T, en: boolean, t: string) => {
   const m = Math.max(0, Math.round((Date.now() - +new Date(t)) / 60000));
-  if (m < 1) return 'เมื่อกี้';
-  if (m < 60) return `${m} นาทีที่แล้ว`;
+  if (m < 1) return tx('เมื่อกี้', 'just now');
+  if (m < 60) return tx(`${m} นาทีที่แล้ว`, `${m} min ago`);
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} ชม.ที่แล้ว`;
+  if (h < 24) return tx(`${h} ชม.ที่แล้ว`, `${h} h ago`);
   const d = Math.round(h / 24);
-  return d < 7 ? `${d} วันที่แล้ว` : new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+  return d < 7 ? tx(`${d} วันที่แล้ว`, `${d} d ago`) : new Date(t).toLocaleDateString(en ? 'en-GB' : 'th-TH', { day: 'numeric', month: 'short' });
 };
 
 /**
@@ -31,6 +33,8 @@ const ago = (t: string) => {
  */
 export default function NotifBell({ unread: init, seenAt }: { unread: number; seenAt: string | null }) {
   const sb = useMemo(() => createClient(), []);
+  const { lang, t } = useT();
+  const en = lang === 'en';
   const [unread, setUnread] = useState(init);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<N[] | null>(null);
@@ -59,22 +63,22 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
   return (
     <div className="bell" ref={box}>
       <button type="button" className={`bell-b${unread ? ' has' : ''}`} onClick={toggle} aria-expanded={open} aria-haspopup="true"
-        aria-label={unread ? `แจ้งเตือน ยังไม่อ่าน ${unread} รายการ` : 'แจ้งเตือน'}>
+        aria-label={unread ? t(`แจ้งเตือน ยังไม่อ่าน ${unread} รายการ`, `Notifications, ${unread} unread`) : t('แจ้งเตือน', 'Notifications')}>
         <Icon name="bell" size={21} />
         {unread > 0 && <span className="bell-n">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="bell-p" role="dialog" aria-label="แจ้งเตือน">
-          <div className="bell-h"><b>แจ้งเตือน</b></div>
-          {items === null ? <p className="bell-e">กำลังโหลด...</p>
-            : items.length === 0 ? <div className="bell-e"><Icon name="bell" size={28} /><span>ยังไม่มีแจ้งเตือน</span></div>
+        <div className="bell-p" role="dialog" aria-label={t('แจ้งเตือน', 'Notifications')}>
+          <div className="bell-h"><b>{t('แจ้งเตือน', 'Notifications')}</b></div>
+          {items === null ? <p className="bell-e">{t('กำลังโหลด...', 'Loading...')}</p>
+            : items.length === 0 ? <div className="bell-e"><Icon name="bell" size={28} /><span>{t('ยังไม่มีแจ้งเตือน', 'No notifications yet')}</span></div>
             : <ul className="bell-l">
                 {items.map((n) => {
                   const fresh = !lastSeen || +new Date(n.created_at) > +new Date(lastSeen);
                   const inner = <>
                     <span className={`bn-i k-${n.kind}`}><Icon name={KIND[n.kind].icon} size={18} /></span>
-                    <span className="bn-t"><b>{n.title}</b>{n.body && <span>{n.body}</span>}<small>{KIND[n.kind].label} · {ago(n.created_at)}</small></span>
-                    {fresh && <span className="bn-dot" aria-label="ใหม่" />}
+                    <span className="bn-t"><b>{n.title}</b>{n.body && <span>{n.body}</span>}<small>{en ? KIND[n.kind].label[1] : KIND[n.kind].label[0]} · {ago(t, en, n.created_at)}</small></span>
+                    {fresh && <span className="bn-dot" aria-label={t('ใหม่', 'New')} />}
                   </>;
                   return <li key={n.id} className={fresh ? 'new' : undefined}>
                     {n.link ? <Link href={n.link} onClick={() => setOpen(false)}>{inner}</Link> : <div>{inner}</div>}

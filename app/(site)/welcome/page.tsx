@@ -4,17 +4,19 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import { useT } from '@/components/site/LangProvider';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
 type P = { id: string; account_type: AcctType | null; nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null; verify_status: string; role: string };
 
-const TYPE_TH: Record<AcctType, string> = { seeker: 'หาห้อง', owner: 'เจ้าของหอ', resale: 'ขายต่อสัญญา' };
+const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ', 'Dorm owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
 
 /** หลังล็อกอิน Google: กรอกข้อมูลที่ยังขาด → หาห้องกลับไปหน้าที่มา · คนลงประกาศไปยืนยันตัวตนต่อ */
 function Welcome() {
   const router = useRouter();
   const sp = useSearchParams();
   const sb = useMemo(() => createClient(), []);
+  const { lang, t: tx } = useT();
   const raw = sp.get('next') || '/';
   const next = /^\/(?![\/\\])/.test(raw) ? raw : '/';
   const typeParam = sp.get('type') as AcctType | null;
@@ -54,18 +56,18 @@ function Welcome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!me) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+  if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
   const seller = type === 'owner' || type === 'resale';
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const tel = phone.replace(/[^0-9]/g, '');
     const miss = [];
-    if (!name.trim()) miss.push(seller ? 'ชื่อ-นามสกุล' : 'ชื่อเล่น');
-    if (type === 'owner' && !dorm.trim()) miss.push('ชื่อหอพัก');
-    if (!/^0\d{8,9}$/.test(tel)) miss.push('เบอร์โทร (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)');
+    if (!name.trim()) miss.push(seller ? tx('ชื่อ-นามสกุล', 'full name') : tx('ชื่อเล่น', 'nickname'));
+    if (type === 'owner' && !dorm.trim()) miss.push(tx('ชื่อหอพัก', 'dorm name'));
+    if (!/^0\d{8,9}$/.test(tel)) miss.push(tx('เบอร์โทร (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'phone (9–10 digits starting with 0)'));
     if (!line.trim()) miss.push('LINE ID');
-    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
+    if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true); setErr('');
     const { error } = await sb.from('profiles').update({
       account_type: type, nickname: name.trim().slice(0, 120), phone: tel, line_id: line.trim().slice(0, 50),
@@ -79,37 +81,37 @@ function Welcome() {
 
   return (
     <div className="wrap"><div className="box auth">
-      <h2 style={{ marginBottom: 4 }}>ข้อมูลบัญชี</h2>
-      <p className="note" style={{ marginTop: 0 }}>เข้าสู่ระบบด้วย {email} แล้ว กรอกอีกนิดก็ใช้งานได้</p>
+      <h2 style={{ marginBottom: 4 }}>{tx('ข้อมูลบัญชี', 'Account details')}</h2>
+      <p className="note" style={{ marginTop: 0 }}>{tx(`เข้าสู่ระบบด้วย ${email} แล้ว กรอกอีกนิดก็ใช้งานได้`, `Logged in as ${email}. A few more details and you're set.`)}</p>
       <form onSubmit={save} noValidate>
-        <label>ใช้หอชัวร์เพื่อ</label>
+        <label>{tx('ใช้หอชัวร์เพื่อ', 'I want to')}</label>
         <div className="seg">
           {(Object.keys(TYPE_TH) as AcctType[]).map((t) => (
-            <button key={t} type="button" className={type === t ? 'on' : undefined} onClick={() => setType(t)}>{TYPE_TH[t]}</button>
+            <button key={t} type="button" className={type === t ? 'on' : undefined} onClick={() => setType(t)}>{lang === 'en' ? TYPE_TH[t][1] : TYPE_TH[t][0]}</button>
           ))}
         </div>
-        <label htmlFor="wname">{seller ? 'ชื่อ-นามสกุล' : 'ชื่อเล่น'} <em>*</em></label>
-        <input id="wname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={seller ? 'ตามบัตรประชาชน ใช้ตอนยืนยันตัวตน' : 'ให้เจ้าของหอเรียกได้'} />
+        <label htmlFor="wname">{seller ? tx('ชื่อ-นามสกุล', 'Full name') : tx('ชื่อเล่น', 'Nickname')} <em>*</em></label>
+        <input id="wname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={seller ? tx('ตามบัตรประชาชน ใช้ตอนยืนยันตัวตน', 'As on your ID card, used for verification') : tx('ให้เจ้าของหอเรียกได้', 'What the owner can call you')} />
         {type === 'owner' && <>
-          <label htmlFor="wdorm" style={{ marginTop: 10 }}>ชื่อหอพัก <em>*</em></label>
+          <label htmlFor="wdorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก', 'Dorm name')} <em>*</em></label>
           <input id="wdorm" maxLength={120} value={dorm} onChange={(e) => setDorm(e.target.value)} />
         </>}
         <div className="grid2" style={{ marginTop: 10, marginBottom: 0 }}>
-          <div><label htmlFor="wphone">เบอร์โทร <em>*</em></label>
+          <div><label htmlFor="wphone">{tx('เบอร์โทร', 'Phone')} <em>*</em></label>
             <input id="wphone" type="tel" inputMode="tel" autoComplete="tel" maxLength={15} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xxxxxxxx" /></div>
           <div><label htmlFor="wline">LINE ID <em>*</em></label>
             <input id="wline" maxLength={50} value={line} onChange={(e) => setLine(e.target.value)} /></div>
         </div>
         <p className="note" style={{ marginTop: 6 }}>
-          {seller ? 'ลงประกาศฟรี ผู้จองชำระค่าจองแล้ว ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน' : 'เบอร์และ LINE ส่งให้เจ้าของโพสต์เฉพาะห้องที่คุณจองและชำระค่าจองแล้ว'}
+          {seller ? tx('ลงประกาศฟรี ผู้จองชำระค่าจองแล้ว ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน', 'Posting is free. Once a booker pays the fee, you both see each other\'s phone and LINE.') : tx('เบอร์และ LINE ส่งให้เจ้าของโพสต์เฉพาะห้องที่คุณจองและชำระค่าจองแล้ว', 'Your phone and LINE are shared only with posters of rooms you booked and paid for.')}
         </p>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%', marginTop: 12 }}>
-          {busy ? 'กำลังบันทึก...' : seller && me.verify_status !== 'approved' ? 'บันทึกแล้วไปยืนยันตัวตน' : 'เริ่มใช้งาน'}
+          {busy ? tx('กำลังบันทึก...', 'Saving...') : seller && me.verify_status !== 'approved' ? tx('บันทึกแล้วไปยืนยันตัวตน', 'Save and verify identity') : tx('เริ่มใช้งาน', 'Get started')}
         </button>
       </form>
       {seller && me.verify_status !== 'approved' && (
-        <p className="note" style={{ marginTop: 12 }}>ขั้นต่อไป: ยืนยันตัวตน → ทีมงานอนุมัติภายใน 24 ชม. → เชื่อม LINE เพื่อรับแจ้งเตือนเมื่อมีคนสนใจห้อง</p>
+        <p className="note" style={{ marginTop: 12 }}>{tx('ขั้นต่อไป: ยืนยันตัวตน → ทีมงานอนุมัติภายใน 24 ชม. → เชื่อม LINE เพื่อรับแจ้งเตือนเมื่อมีคนสนใจห้อง', 'Next: verify your identity → our team approves within 24 h → connect LINE to get alerts when someone is interested')}</p>
       )}
     </div></div>
   );

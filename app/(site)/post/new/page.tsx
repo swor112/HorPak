@@ -8,6 +8,7 @@ import { baht, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
+import { useT } from '@/components/site/LangProvider';
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -16,6 +17,7 @@ function PostForm() {
   const router = useRouter();
   const sp = useSearchParams();
   const sb = useMemo(() => createClient(), []);
+  const { lang, t: tx } = useT();
   const [uid, setUid] = useState<string | null>(null);
   const [vst, setVst] = useState<string | null>(null);
   const [banned, setBanned] = useState(false);
@@ -49,30 +51,30 @@ function PostForm() {
     })();
   }, [sb, router, sp]);
 
-  if (!uid || !vst || !s) return <div className="wrap form"><p className="note">กำลังโหลด...</p></div>;
+  if (!uid || !vst || !s) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
 
   if (banned) return (
-    <div className="wrap form"><h1>ลงประกาศ</h1>
-      <div className="alert red"><b>บัญชีถูกระงับ</b> ลงประกาศไม่ได้ <Link href="/support">คุยกับทีมงาน</Link></div></div>
+    <div className="wrap form"><h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
+      <div className="alert red"><b>{tx('บัญชีถูกระงับ', 'Account suspended')}</b> {tx('ลงประกาศไม่ได้', 'cannot post')} <Link href="/support">{tx('คุยกับทีมงาน', 'Talk to our team')}</Link></div></div>
   );
 
   if (!kind) return (
     <div className="wrap form">
-      <h1>ลงประกาศ</h1>
-      <p className="note" style={{ marginBottom: 16 }}>ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน</p>
+      <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
+      <p className="note" style={{ marginBottom: 16 }}>{tx('ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน', 'Free, no fees. First choose the listing type.')}</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>เจ้าของหอ</b><span>ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้</span><em>ลงฟรี · ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน</em></button>
-        <button type="button" onClick={() => setKind('resale')}><b>ขายต่อสัญญา</b><span>ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ</span><em>ลงฟรี · ผู้รับช่วงชำระค่าจอง {pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><span>{tx('ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้', 'List several rooms in one post, each with its own price')}</span><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
+        <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><span>{tx('ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ', 'Moving out early? Find someone to take over your room and deposit')}</span><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
       </div>
     </div>
   );
 
   if (vst !== 'approved') return (
     <div className="wrap form">
-      <h1>ลงประกาศ</h1>
+      <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
       {vst === 'pending'
-        ? <div className="alert lock-a"><b>ทีมงานกำลังตรวจตัวตน</b> ปกติไม่เกิน 24 ชม. ผ่านแล้วลงประกาศได้เลย</div>
-        : <div className="alert"><b>ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน</b> ทำครั้งเดียว<br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>ยืนยันตัวตน</Link></div>}
+        ? <div className="alert lock-a"><b>{tx('ทีมงานกำลังตรวจตัวตน', 'Our team is reviewing your identity')}</b> {tx('ปกติไม่เกิน 24 ชม. ผ่านแล้วลงประกาศได้เลย', 'usually within 24 hours. You can post once approved.')}</div>
+        : <div className="alert"><b>{tx('ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน', 'Verify your identity before your first listing')}</b> {tx('ทำครั้งเดียว', '(one time only)')}<br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>{tx('ยืนยันตัวตน', 'Verify identity')}</Link></div>}
     </div>
   );
 
@@ -82,12 +84,12 @@ function PostForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f), ...roomsMissing(rooms, rs)];
-    if (rs && !end) miss.push('วันสิ้นสุดสัญญา');
-    if (rs && !consent) miss.push('ความยินยอมจากหอพัก');
-    if (!photos.length) miss.push('รูปห้อง');
-    if (!real) miss.push('การยืนยันข้อมูล');
-    if (miss.length) return setErr('ยังขาด: ' + miss.join(', '));
+    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang)];
+    if (rs && !end) miss.push(tx('วันสิ้นสุดสัญญา', 'lease end date'));
+    if (rs && !consent) miss.push(tx('ความยินยอมจากหอพัก', 'dorm consent'));
+    if (!photos.length) miss.push(tx('รูปห้อง', 'room photos'));
+    if (!real) miss.push(tx('การยืนยันข้อมูล', 'confirmation that the info is real'));
+    if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
 
     setBusy(true);
     let postId: number | null = null;
@@ -122,30 +124,30 @@ function PostForm() {
 
   return (
     <div className="wrap form">
-      <h1>ลงประกาศ{rs ? 'ขายต่อสัญญา' : 'หอพัก'}</h1>
-      <p className="note" style={{ marginBottom: 14 }}>เลือกผิดแบบ? <button type="button" className="linkbtn" onClick={() => setKind(null)}>เปลี่ยน</button></p>
+      <h1>{rs ? tx('ลงประกาศขายต่อสัญญา', 'Post a lease resale') : tx('ลงประกาศหอพัก', 'Post a dorm')}</h1>
+      <p className="note" style={{ marginBottom: 14 }}>{tx('เลือกผิดแบบ?', 'Wrong type?')} <button type="button" className="linkbtn" onClick={() => setKind(null)}>{tx('เปลี่ยน', 'Change')}</button></p>
       <form onSubmit={submit} noValidate>
         <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
 
-        <div className="sec"><h3><span>3</span>{rs ? 'ห้องและสัญญา' : `ห้อง (${rooms.length})`}</h3><div className="in">
-          {!rs && <p className="note" style={{ marginTop: 0 }}>มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ</p>}
+        <div className="sec"><h3><span>3</span>{rs ? tx('ห้องและสัญญา', 'Room & lease') : tx(`ห้อง (${rooms.length})`, `Rooms (${rooms.length})`)}</h3><div className="in">
+          {!rs && <p className="note" style={{ marginTop: 0 }}>{tx('มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ', 'When a room is booked, only that room is held; the others stay bookable.')}</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
           {rs && <>
-            <div className="fee">คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง {pct(s.booking_rate)}% ของมูลค่าสัญญา{ask0 > 0 && <> = <b>{baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท</b></>} ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้</div>
-            <label htmlFor="pend" style={{ marginTop: 10 }}>สัญญาสิ้นสุด <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />
-            <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> หอพักยินยอมให้โอนสัญญาให้ผู้เช่าคนใหม่แล้ว</label>
+            <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญา`, `You pay no fee · the taker pays a ${pct(s.booking_rate)}% booking fee of the lease price`)}{ask0 > 0 && <> = <b>{tx(`${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))}`)}</b></>} {tx('ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้', 'online, deducted from the lease price')}</div>
+            <label htmlFor="pend" style={{ marginTop: 10 }}>{tx('สัญญาสิ้นสุด', 'Lease ends')} <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> {tx('หอพักยินยอมให้โอนสัญญาให้ผู้เช่าคนใหม่แล้ว', 'The dorm agreed to transfer the lease to a new tenant')}</label>
           </>}
         </div></div>
 
-        <div className="sec"><h3><span>4</span>รูปภาพ</h3><div className="in">
-          <label htmlFor="pphotos">รูปห้องจริง (สูงสุด 8 รูป) <em>*</em></label>
+        <div className="sec"><h3><span>4</span>{tx('รูปภาพ', 'Photos')}</h3><div className="in">
+          <label htmlFor="pphotos">{tx('รูปห้องจริง (สูงสุด 8 รูป)', 'Real room photos (up to 8)')} <em>*</em></label>
           <input id="pphotos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setPhotos([...(e.target.files ?? [])].slice(0, 8))} />
-          <p className="note">เลือกแล้ว {photos.length} รูป รูปแรกเป็นรูปปก ในรูปห้ามมีเบอร์โทรหรือ QR</p>
-          <label className="chk"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} /> รูปและข้อมูลเป็นของห้องนี้จริง ไม่มีช่องทางติดต่อแฝงไว้ (ถ้าฝ่าฝืน บัญชีจะถูกระงับ)</label>
+          <p className="note">{tx(`เลือกแล้ว ${photos.length} รูป รูปแรกเป็นรูปปก ในรูปห้ามมีเบอร์โทรหรือ QR`, `${photos.length} selected. The first is the cover. No phone numbers or QR codes in photos.`)}</p>
+          <label className="chk"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} /> {tx('รูปและข้อมูลเป็นของห้องนี้จริง ไม่มีช่องทางติดต่อแฝงไว้ (ถ้าฝ่าฝืน บัญชีจะถูกระงับ)', 'These photos and details are really of this room, with no hidden contact info (violations get the account suspended)')}</label>
         </div></div>
 
         {err && <div className="alert red">{err}</div>}
-        <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? 'กำลังลงประกาศ...' : 'ลงประกาศ'}</button>
+        <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? tx('กำลังลงประกาศ...', 'Posting...') : tx('ลงประกาศ', 'Post listing')}</button>
       </form>
     </div>
   );
