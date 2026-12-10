@@ -64,7 +64,7 @@ function ResetForm() {
       {state === 'bad' && <>
         <div className="alert red">ลิงก์นี้หมดอายุหรือถูกใช้ไปแล้ว</div>
         <p className="note">ลิงก์ใช้ได้ครั้งเดียวภายใน 1 ชั่วโมง และควรเปิดในเบราว์เซอร์เดียวกับที่กดขอ</p>
-        <Link className="btn" href="/login?mode=forgot" style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>ขอลิงก์ใหม่</Link>
+        <Link className="btn" href="/login" style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>ขอลิงก์ใหม่</Link>
       </>}
       {state === 'done' && <div className="alert ok">ตั้งรหัสผ่านใหม่แล้ว กำลังพาเข้าสู่ระบบ...</div>}
       {state === 'ready' && (

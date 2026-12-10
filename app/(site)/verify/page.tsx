@@ -154,7 +154,7 @@ function VerifyForm() {
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
         <FilePick id="vdoc" accept="image/jpeg,image/png,image/webp,application/pdf" file={doc} onFile={setDoc} pdf />
-        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง (ทั้งกรณีผ่านและไม่ผ่าน) จนกว่าทีมงานจะลบ เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
+        <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง ผ่าน: เก็บตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ลบอัตโนมัติใน 90 วัน เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
         <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy || !code} onClick={submit} style={{ width: '100%', marginTop: 10 }}>{busy ? 'กำลังส่ง...' : !code ? 'กำลังโหลดรหัส...' : 'ส่งให้ทีมงานตรวจ'}</button>

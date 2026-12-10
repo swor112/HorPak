@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { REJECT_REASONS } from '@/lib/config';
 import { errText } from '@/lib/db';
 
-/** อนุมัติ / ไม่อนุมัติ ตัวตน · เก็บรูปคู่บัตรไว้ทั้งสองกรณี จนกว่าแอดมินจะลบ */
+/** อนุมัติ / ไม่อนุมัติ ตัวตน · ผ่าน: เก็บรูปไว้ตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ระบบลบรูปอัตโนมัติใน 90 วัน */
 export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: string | null }) {
   const router = useRouter();
   const [reason, setReason] = useState(REJECT_REASONS[0]);
@@ -19,7 +19,7 @@ export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: strin
     setBusy(true); setErr('');
     const sb = createClient();
     const { error } = await sb.rpc('admin_review_verification', { p_id: id, p_approve: approve, p_reason: text });
-    // ผ่านหรือไม่ผ่าน: เก็บรูปคู่บัตรไว้เป็นหลักฐานจนกว่าแอดมินจะลบเอง (หน้าผู้ใช้ > ดูข้อมูลทั้งหมด)
+    // ผ่าน: เก็บรูปไว้เป็นหลักฐาน · ไม่ผ่าน: ระบบลบอัตโนมัติ 90 วันหลังแจ้งผล (แอดมินลบเองก่อนได้ที่หน้าผู้ใช้)
     setBusy(false);
     if (error) setErr(errText(error)); else router.refresh();
   };
