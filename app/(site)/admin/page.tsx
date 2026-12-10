@@ -13,6 +13,7 @@ import AmenityAdmin from './AmenityAdmin';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
+import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
 import Overview, { PERIODS, type Dash } from './Overview';
@@ -32,10 +33,16 @@ const ACTION_TH: Record<string, string> = {
   amenity_save: 'บันทึกสิ่งอำนวยความสะดวก', amenity_delete: 'ลบสิ่งอำนวยความสะดวก',
   pdpa_export: 'เปิดดู/ส่งออกข้อมูลผู้ใช้', verify_file_delete: 'ลบไฟล์ยืนยันตัวตน', line_broadcast: 'ส่ง LINE ถึงคนลงประกาศ', pdpa_delete: 'ลบข้อมูลผู้ใช้', pdpa_purge: 'ระบบลบไฟล์ครบกำหนด', page_update: 'แก้นโยบายความเป็นส่วนตัว',
 };
-const TABS = [
-  ['overview', 'ภาพรวม'], ['bookings', 'การจอง'], ['verify', 'ตรวจตัวตน'], ['pay', 'ตรวจสลิป'], ['reports', 'รายงานประกาศ'], ['disputes', 'ข้อพิพาท'], ['posts', 'ประกาศ'], ['users', 'ผู้ใช้'],
-  ['support', 'ข้อความช่วยเหลือ'], ['reviews', 'รีวิว'], ['settings', 'ตั้งค่าระบบ'], ['theme', 'หน้าตาเว็บ'], ['amenities', 'สิ่งอำนวยความสะดวก'], ['notify', 'ส่งแจ้งเตือน'], ['line', 'แจ้งเตือน LINE'], ['pdpa', 'ข้อมูลส่วนบุคคล'], ['policy', 'นโยบายความเป็นส่วนตัว'], ['log', 'ประวัติ'],
-] as const;
+/** เมนูแอดมินแบ่งเป็นหมวด: งานที่ต้องจัดการขึ้นก่อน แล้วค่อยข้อมูล การสื่อสาร และการตั้งค่า */
+const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
+  { name: '', tabs: [['overview', 'ภาพรวม', 'home']] },
+  { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
+  { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
+  { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell'], ['line', 'แจ้งเตือน LINE', 'mail']] },
+  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
+  { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
+];
+const TABS = GROUPS.flatMap((g) => g.tabs);
 
 type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string };
 
@@ -63,6 +70,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread), 0);
   const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0 };
 
+  const cur = TABS.find(([k]) => k === tab)!;
+  const todo = Object.values(badge).reduce((a, b) => a + b, 0);
   let body: React.ReactNode = null;
 
   if (tab === 'overview') {
@@ -628,15 +637,40 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   return (
-    <div className="wrap form" style={{ maxWidth: 1000 }}>
-      <h1>หน้าแอดมิน</h1>
-      <nav className="admtabs">
-        {TABS.map(([k, n]) => (
-          <Link key={k} href={`/admin?tab=${k}`} className={tab === k ? 'on' : undefined}>{n}{badge[k] ? <span className="n">{badge[k]}</span> : null}</Link>
-        ))}
-      </nav>
-      {body}
+    <div className="wrap adm-shell">
+      <aside className="adm-side">
+        <details className="adm-menu" key={tab}>
+          <summary>
+            <span className="adm-cur"><Icon name={cur[2]} size={18} /><b>{cur[1]}</b></span>
+            {todo > 0 && <span className="n" title="งานที่รอทั้งหมด">{todo}</span>}
+            <span className="adm-more">เมนู<Icon name="down" size={16} /></span>
+          </summary>
+          <AdminNav tab={tab} badge={badge} />
+        </details>
+        <div className="adm-side-d"><AdminNav tab={tab} badge={badge} /></div>
+      </aside>
+      <main className="adm-main">
+        {tab === 'overview' && <h1>หน้าแอดมิน</h1>}
+        {body}
+      </main>
     </div>
+  );
+}
+
+function AdminNav({ tab, badge }: { tab: string; badge: Record<string, number> }) {
+  return (
+    <nav className="adm-nav" aria-label="เมนูแอดมิน">
+      {GROUPS.map((g) => (
+        <div key={g.name || 'top'} className="adm-g">
+          {g.name && <div className="adm-gh">{g.name}</div>}
+          {g.tabs.map(([k, n, ic]) => (
+            <Link key={k} href={`/admin?tab=${k}`} className={tab === k ? 'on' : undefined} aria-current={tab === k ? 'page' : undefined}>
+              <Icon name={ic} size={17} /><span>{n}</span>{badge[k] ? <span className="n">{badge[k]}</span> : null}
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
   );
 }
 
