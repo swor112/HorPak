@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import { safeNext } from '@/lib/safe-next';
 import { useT } from '@/components/site/LangProvider';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
@@ -17,8 +18,7 @@ function Welcome() {
   const sp = useSearchParams();
   const sb = useMemo(() => createClient(), []);
   const { lang, t: tx } = useT();
-  const raw = sp.get('next') || '/';
-  const next = /^\/(?![\/\\])/.test(raw) ? raw : '/';
+  const next = safeNext(sp.get('next'));
   const typeParam = sp.get('type') as AcctType | null;
   const [me, setMe] = useState<P | null>(null);
   const [email, setEmail] = useState('');
