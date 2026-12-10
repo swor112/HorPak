@@ -6,13 +6,15 @@ import NavLinks, { NavFallback } from './NavLinks';
 import Icon from './Icon';
 import ThemeToggle from './ThemeToggle';
 import NotifBell from './NotifBell';
+import LangToggle from './LangToggle';
+import { getT } from '@/lib/i18n-server';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
  * จอเล็ก: เมนูหลักซ่อน (ใช้แท็บในกล่องค้นหาแทน) เมนูผู้ใช้เหลือแต่ไอคอน
  */
 export default async function Header() {
-  const { sb, user, profile } = await getMe();
+  const [{ sb, user, profile }, { t }] = await Promise.all([getMe(), getT()]);
   const { data: unread } = user ? await sb.rpc('notif_unread') : { data: 0 };
   const banned = !!profile?.banned_at;
   // แสดง "ประกาศของฉัน" ให้บัญชีผู้ลงประกาศ และบัญชีหาห้องที่มีประกาศของตัวเองแล้ว
@@ -23,35 +25,40 @@ export default async function Header() {
   return (
     <>
       <header className="nav2"><div className="wrap"><div className="bar2">
-        <Link href="/" className="brand" aria-label="หอชัวร์ มหาสารคาม หน้าแรก">
+        <Link href="/" className="brand" aria-label={t('หอชัวร์ มหาสารคาม หน้าแรก', 'HorSure Maha Sarakham home')}>
           <span className="mark"><Icon name="home" size={26} /></span>
-          <span className="name"><b>หอชัวร์</b><small>มหาสารคาม</small></span>
+          <span className="name"><b>{t('หอชัวร์', 'HorSure')}</b><small>{t('มหาสารคาม', 'Maha Sarakham')}</small></span>
         </Link>
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
-        <nav className="nav-user" aria-label="บัญชีของฉัน">
+        <nav className="nav-user" aria-label={t('บัญชีของฉัน', 'My account')}>
+          <LangToggle />
           <ThemeToggle />
           {user && <NotifBell unread={Number(unread) || 0} seenAt={(profile as { notif_seen_at?: string } | null)?.notif_seen_at ?? null} />}
-          {user && <Link href="/saved" className="iconlink fav-l" title="ที่ถูกใจ"><Icon name="heart" /><span>ที่ถูกใจ</span></Link>}
-          {user && <Link href="/mine" className="iconlink" title="การจองของฉัน"><Icon name="calendar" /><span>การจองของฉัน</span></Link>}
-          {seller && <Link href="/seller" className="iconlink" title="ประกาศของฉัน"><Icon name="list" /><span>ประกาศของฉัน</span></Link>}
-          {!banned && <Link href="/post/new" className="cta2"><Icon name="plus" size={16} /><span>ลงประกาศ</span></Link>}
+          {user && <Link href="/saved" className="iconlink fav-l" title={t('ที่ถูกใจ', 'Saved')}><Icon name="heart" /><span>{t('ที่ถูกใจ', 'Saved')}</span></Link>}
+          {user && <Link href="/mine" className="iconlink" title={t('การจองของฉัน', 'My bookings')}><Icon name="calendar" /><span>{t('การจองของฉัน', 'My bookings')}</span></Link>}
+          {seller && <Link href="/seller" className="iconlink" title={t('ประกาศของฉัน', 'My listings')}><Icon name="list" /><span>{t('ประกาศของฉัน', 'My listings')}</span></Link>}
+          {!banned && <Link href="/post/new" className="cta2"><Icon name="plus" size={16} /><span>{t('ลงประกาศ', 'Post')}</span></Link>}
           {user ? (
             <details className="acct">
-              <summary aria-label="เมนูบัญชี"><span className="ava"><Icon name="user" size={17} /></span><span className="acct-t">บัญชี</span></summary>
+              <summary aria-label={t('เมนูบัญชี', 'Account menu')}><span className="ava"><Icon name="user" size={17} /></span><span className="acct-t">{t('บัญชี', 'Account')}</span></summary>
               <div className="acct-menu">
-                {profile?.role === 'admin' && <Link href="/admin">หน้าแอดมิน</Link>}
-                <Link href="/account">ข้อมูลของฉัน</Link>
-                <Link href="/support">ติดต่อทีมงาน</Link>
-                <SignOutButton />
+                <div className="am-head">
+                  <span className="ava"><Icon name="user" size={18} /></span>
+                  <span className="am-who"><b>{profile?.nickname || profile?.verified_name || t('บัญชีของฉัน', 'My account')}</b><small>{user.email}</small></span>
+                </div>
+                {profile?.role === 'admin' && <Link href="/admin" className="am-i"><Icon name="shield" /><span>{t('หน้าแอดมิน', 'Admin')}</span></Link>}
+                <Link href="/account" className="am-i"><Icon name="user" /><span>{t('ข้อมูลของฉัน', 'My profile')}</span></Link>
+                <Link href="/support" className="am-i"><Icon name="chat" /><span>{t('ติดต่อทีมงาน', 'Contact us')}</span></Link>
+                <SignOutButton className="am-i am-out" />
               </div>
             </details>
-          ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>เข้าสู่ระบบ</span></Link>}
+          ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>{t('เข้าสู่ระบบ', 'Log in')}</span></Link>}
         </nav>
       </div></div></header>
       {banned && (
         <div className="ban-bar"><div className="wrap">
-          <b>บัญชีนี้ถูกระงับ</b> ({profile?.ban_reason}) ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้
-          {' '}<Link href="/support">คุยกับทีมงาน</Link>
+          <b>{t('บัญชีนี้ถูกระงับ', 'This account is suspended')}</b> ({profile?.ban_reason}) {t('ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้', 'You can still browse, but cannot post, book or pay.')}
+          {' '}<Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link>
         </div></div>
       )}
     </>

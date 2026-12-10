@@ -1,18 +1,23 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
-import { POST_SELECT, baht, fmtTime, pct, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
+import { POST_SELECT, baht, pct, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
 import RoomStatusControl from '@/components/site/RoomStatusControl';
 import LineConnect from '@/components/site/LineConnect';
+import { getT } from '@/lib/i18n-server';
+import { fixed, fmtTimeL } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
 /** จัดการประกาศ: แท็บเจ้าของหอพัก / ปล่อยต่อสัญญา */
 export default async function SellerPage({ searchParams }: { searchParams: Promise<{ tab?: string; posted?: string; saved?: string }> }) {
   const { tab: tabParam, posted, saved } = await searchParams;
-  const { sb, user, profile } = await getMe();
+  const [{ sb, user, profile }, { lang, t }] = await Promise.all([getMe(), getT()]);
+  const fmtTime = (x: string) => fmtTimeL(lang, x);
+  const ac = (air: boolean) => (air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'));
+  const khun = (n: string) => t(`คุณ${n}`, n);
   if (!user || !profile) redirect('/login?next=/seller');
 
   const [{ data: postData }, { data: st }, { data: locked }] = await Promise.all([
@@ -39,13 +44,13 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="wrap form">
-      <h1>ประกาศของฉัน</h1>
+      <h1>{t('ประกาศของฉัน', 'My listings')}</h1>
       {profile.verified_name && <p className="note" style={{ margin: '0 0 12px' }}>{profile.verified_name}</p>}
-      {posted && <div className="alert ok">ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว</div>}
-      {saved && <div className="alert ok">บันทึกการแก้ไขแล้ว</div>}
+      {posted && <div className="alert ok">{t('ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว', 'Posted! Your listing is live.')}</div>}
+      {saved && <div className="alert ok">{t('บันทึกการแก้ไขแล้ว', 'Changes saved')}</div>}
       <div className="dtabs">
-        <Link href="/seller?tab=owner" className={tab === 'owner' ? 'on' : undefined}>เจ้าของหอพัก{tab !== 'owner' && warn('rent') && <span className="cnt-b red">!</span>}</Link>
-        <Link href="/seller?tab=resale" className={tab === 'resale' ? 'on' : undefined}>ปล่อยต่อสัญญา{tab !== 'resale' && warn('resale') && <span className="cnt-b red">!</span>}</Link>
+        <Link href="/seller?tab=owner" className={tab === 'owner' ? 'on' : undefined}>{t('เจ้าของหอพัก', 'Dorm owner')}{tab !== 'owner' && warn('rent') && <span className="cnt-b red">!</span>}</Link>
+        <Link href="/seller?tab=resale" className={tab === 'resale' ? 'on' : undefined}>{t('ปล่อยต่อสัญญา', 'Lease resale')}{tab !== 'resale' && warn('resale') && <span className="cnt-b red">!</span>}</Link>
       </div>
 
       {profile.verify_status === 'approved' && !(profile.line_user_id && profile.line_friend) && (
@@ -53,41 +58,45 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       )}
       {profile.verify_status !== 'approved' && (
         <div className="alert">
-          {profile.verify_status === 'pending' ? <><b>รอทีมงานตรวจสอบตัวตน</b> · ผ่านแล้วจึงลงประกาศได้</>
-            : profile.verify_status === 'rejected' ? <><b>ไม่ผ่านการตรวจสอบตัวตน</b> · {profile.verify_reason} · <Link href={`/verify?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>ส่งใหม่</Link></>
-            : <><b>ยังไม่ได้ยืนยันตัวตน</b> · ต้องยืนยัน 1 ครั้งก่อนลงประกาศ · <Link href={`/verify?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>ยืนยันตัวตน</Link></>}
+          {profile.verify_status === 'pending' ? <><b>{t('รอทีมงานตรวจสอบตัวตน', 'Waiting for identity review')}</b> · {t('ผ่านแล้วจึงลงประกาศได้', 'you can post once approved')}</>
+            : profile.verify_status === 'rejected' ? <><b>{t('ไม่ผ่านการตรวจสอบตัวตน', 'Identity verification rejected')}</b> · {fixed(lang, profile.verify_reason)} · <Link href={`/verify?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>{t('ส่งใหม่', 'Resubmit')}</Link></>
+            : <><b>{t('ยังไม่ได้ยืนยันตัวตน', 'Not verified yet')}</b> · {t('ต้องยืนยัน 1 ครั้งก่อนลงประกาศ', 'verify once before posting')} · <Link href={`/verify?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>{t('ยืนยันตัวตน', 'Verify identity')}</Link></>}
         </div>
       )}
 
       {adminHidden.length > 0 && (
-        <div className="alert red"><b>{adminHidden.length} ประกาศถูกแอดมินซ่อน</b> · ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว <Link href="/support">แจ้งแอดมินให้ตรวจอีกครั้ง</Link></div>
+        <div className="alert red"><b>{t(`${adminHidden.length} ประกาศถูกแอดมินซ่อน`, `${adminHidden.length} listing(s) hidden by admin`)}</b> · {t('ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว', 'see the reason below · fixed it?')} <Link href="/support">{t('แจ้งแอดมินให้ตรวจอีกครั้ง', 'Ask admin to re-check')}</Link></div>
       )}
       <div className="stats">
-        <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>{tab === 'resale' ? 'สัญญาในประกาศ' : 'ห้องในประกาศ'}</span></div>
-        <div><b>{reqs.length}</b><span>การจอง</span></div>
-        <div><b>{paid.length}</b><span>ติดจอง (ชำระค่าจองแล้ว)</span></div>
+        <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>{tab === 'resale' ? t('สัญญาในประกาศ', 'Leases listed') : t('ห้องในประกาศ', 'Rooms listed')}</span></div>
+        <div><b>{reqs.length}</b><span>{t('การจอง', 'Bookings')}</span></div>
+        <div><b>{paid.length}</b><span>{t('ติดจอง (ชำระค่าจองแล้ว)', 'Reserved (fee paid)')}</span></div>
       </div>
-      <div className="box"><h2>ลงประกาศฟรี ไม่มีค่าบริการ</h2>
-        <p style={{ margin: 0 }}>ผู้จองชำระค่าจอง {pct(s.booking_rate)}% ของ{tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'}ให้เว็บ แล้วห้องขึ้น &quot;ติดจอง&quot; ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน (แจ้งทาง LINE ด้วยถ้าเชื่อมไว้)</p>
-        <p className="note">ติดจองครบ {s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น &quot;เต็ม&quot; ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด{tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน</p>
+      <div className="box"><h2>{t('ลงประกาศฟรี ไม่มีค่าบริการ', 'Posting is free, no fees')}</h2>
+        <p style={{ margin: 0 }}>{lang === 'en'
+          ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'lease price' : 'monthly rent'}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs (also sent on LINE if connected).`
+          : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน (แจ้งทาง LINE ด้วยถ้าเชื่อมไว้)`}</p>
+        <p className="note">{lang === 'en'
+          ? `After ${s.reserve_hold_h} h reserved with no refund request, the room switches to "Taken" automatically · you can change room status any time (Available / Reserved / Taken) · bookers are told the fee comes off the ${tab === 'resale' ? 'lease price' : 'rent'}; check their booking code when you get paid · if the room fills while someone has booked, you tell the customer and the fee is refunded in full`
+          : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน`}</p>
       </div>
 
-      <div className="box"><h2>{tab === 'resale' ? 'ประกาศขายต่อ' : 'ประกาศหอพัก'} ({posts.length})</h2>
-        {posts.length === 0 && <p className="note">ยังไม่มีประกาศ{profile.verify_status === 'approved' && <> · <Link href={`/post/new?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>ลงประกาศแรก</Link></>}</p>}
+      <div className="box"><h2>{tab === 'resale' ? t('ประกาศขายต่อ', 'Lease listings') : t('ประกาศหอพัก', 'Dorm listings')} ({posts.length})</h2>
+        {posts.length === 0 && <p className="note">{t('ยังไม่มีประกาศ', 'No listings yet')}{profile.verify_status === 'approved' && <> · <Link href={`/post/new?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>{t('ลงประกาศแรก', 'Post your first')}</Link></>}</p>}
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} ห้อง · {p.admin_hidden ? <span className="pill red">ถูกแอดมินซ่อน · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">ปิดอยู่ (ไม่แสดงบนเว็บ)</span> : <span className="pill ok">แสดงอยู่</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
 </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <Link className="btn sec" href={`/post/${p.id}/edit`}>แก้ไข</Link>
-                <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? 'มีคนรับช่วงแล้ว' : 'ปิดประกาศ'} confirm="ปิดประกาศนี้? การจองที่ยังไม่ชำระจะหมดอายุ" />
+                <Link className="btn sec" href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link>
+                <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? t('มีคนรับช่วงแล้ว', 'Lease taken over') : t('ปิดประกาศ', 'Close listing')} confirm={t('ปิดประกาศนี้? การจองที่ยังไม่ชำระจะหมดอายุ', 'Close this listing? Unpaid bookings will expire.')} />
               </div>
             </div>
             <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
               {p.rooms.map((r) => (
-                <tr key={r.id}><td>ห้อง {r.room_no}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'} ชั้น {r.floor}</td><td>{baht(roomPrice(p, r))} บ.</td>
-                  <td>{openBy.has(r.id) ? <span className="note">จองโดยคุณ{openBy.get(r.id)!.nickname}</span> : lockedSet.has(r.id) ? <span className="pill lockp">มีคนกำลังชำระค่าจอง</span> : null}</td>
+                <tr key={r.id}><td>{t('ห้อง', 'Room')} {r.room_no}</td><td>{ac(r.is_air)} {t('ชั้น', 'floor')} {r.floor}</td><td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td>
+                  <td>{openBy.has(r.id) ? <span className="note">{t('จองโดย', 'Booked by')} {khun(openBy.get(r.id)!.nickname)}</span> : lockedSet.has(r.id) ? <span className="pill lockp">{t('มีคนกำลังชำระค่าจอง', 'Someone is paying the fee')}</span> : null}</td>
                   <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h}
                     booking={openBy.has(r.id) ? { id: openBy.get(r.id)!.id, nickname: openBy.get(r.id)!.nickname, fee: openBy.get(r.id)!.student_fee } : null} /></td></tr>
               ))}
@@ -96,27 +105,27 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         ))}
       </div>
 
-      <div className="box"><h2>การจอง</h2>
-        <p className="note" style={{ marginTop: -6 }}>ผู้จองชำระค่าจองแล้ว ห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน</p>
-        {reqs.length === 0 && <p className="note">ยังไม่มีการจอง</p>}
+      <div className="box"><h2>{t('การจอง', 'Bookings')}</h2>
+        <p className="note" style={{ marginTop: -6 }}>{t('ผู้จองชำระค่าจองแล้ว ห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน', 'Once the booker pays, the room is reserved and you both see each other\'s phone and LINE.')}</p>
+        {reqs.length === 0 && <p className="note">{t('ยังไม่มีการจอง', 'No bookings yet')}</p>}
         {reqs.map((q) => {
           const x = roomOf(q.room_id); if (!x) return null;
-          const item = x.p.kind === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง';
+          const item = x.p.kind === 'resale' ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
           return (
             <div className="ord" key={q.id} style={{ display: 'block' }}>
-              <div><b>คุณ{q.nickname}</b> จองห้อง {x.r.room_no} ({x.p.dorm_name}) · ย้ายเข้า {q.move_month} · งบ {q.budget}<br />
-                <span className="note">จองเมื่อ {fmtTime(q.created_at)}</span><br />
-                {q.status === 'stpay' && <span className="pill lockp">กำลังชำระค่าจอง · ถึง {fmtTime(q.student_deadline!)}</span>}
-                {q.status === 'open' && <span className="pill resv">ติดจอง · ชำระค่าจอง {baht(q.student_fee)} บาทแล้ว</span>}
-                {q.status === 'expired' && <span className="pill">{q.discount_code ? 'ยกเลิกแล้ว · คืนเงินผู้จอง' : 'ไม่ได้ชำระค่าจอง'}</span>}
-                {q.status === 'wait' && <span className="pill">คำขอแบบเก่า</span>}
-                {q.status === 'cancelled' && <span className="pill">ผู้จองยกเลิก · {q.cancel_reason}</span>}
+              <div><b>{khun(q.nickname)}</b> {t('จองห้อง', 'booked room')} {x.r.room_no} ({x.p.dorm_name}) · {t('ย้ายเข้า', 'move-in')} {q.move_month} · {t('งบ', 'budget')} {q.budget}<br />
+                <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(q.created_at)}</span><br />
+                {q.status === 'stpay' && <span className="pill lockp">{t('กำลังชำระค่าจอง · ถึง', 'Paying booking fee · until')} {fmtTime(q.student_deadline!)}</span>}
+                {q.status === 'open' && <span className="pill resv">{t(`ติดจอง · ชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว`, `Reserved · ฿${baht(q.student_fee)} fee paid`)}</span>}
+                {q.status === 'expired' && <span className="pill">{q.discount_code ? t('ยกเลิกแล้ว · คืนเงินผู้จอง', 'Cancelled · booker refunded') : t('ไม่ได้ชำระค่าจอง', 'Fee not paid')}</span>}
+                {q.status === 'wait' && <span className="pill">{t('คำขอแบบเก่า', 'Old-style request')}</span>}
+                {q.status === 'cancelled' && <span className="pill">{t('ผู้จองยกเลิก', 'Cancelled by booker')} · {fixed(lang, q.cancel_reason)}</span>}
               </div>
               {q.status === 'open' && <>
-                <div className="perk" style={{ margin: '8px 0' }}>รหัสการจอง <b>{q.discount_code}</b> · ผู้จองชำระค่าจอง {baht(q.student_fee)} บาทแล้ว ใช้ลด{item}ให้ผู้จองตอนรับเงิน</div>
+                <div className="perk" style={{ margin: '8px 0' }}>{t('รหัสการจอง', 'Booking code')} <b>{q.discount_code}</b> · {t(`ผู้จองชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว ใช้ลด${item}ให้ผู้จองตอนรับเงิน`, `the booker paid a ฿${baht(q.student_fee)} fee; deduct it from the ${item} when you get paid`)}</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                   <ContactReveal requestId={q.id} />
-                  <div><div className="note" style={{ margin: '0 0 4px' }}>สถานะห้อง {x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด &quot;เต็ม&quot;)</div>
+                  <div><div className="note" style={{ margin: '0 0 4px' }}>{t(`สถานะห้อง ${x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด "เต็ม")`, `Room ${x.r.room_no} status (filled while booked → tap "Taken")`)}</div>
                     <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h}
                       booking={{ id: q.id, nickname: q.nickname, fee: q.student_fee }} /></div>
                 </div>

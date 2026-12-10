@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
-import { AREAS, KINDS } from '@/lib/config';
+import { AREAS } from '@/lib/config';
 import { POST_SELECT, baht, bookingFee, pct, photoUrl, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
 import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
 import ReviewForm from './ReviewForm';
-import { fmtTime } from '@/lib/db';
-import { GENDERS, amenityLabel } from '@/lib/amenities';
+import { amenityLabel } from '@/lib/amenities';
+import { getT } from '@/lib/i18n-server';
+import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,8 @@ export const dynamic = 'force-dynamic';
 export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ room?: string }> }) {
   const { id } = await params;
   const { room: roomParam } = await searchParams;
-  const { sb, user, profile, aal } = await getMe();
+  const [{ sb, user, profile, aal }, { lang, t }] = await Promise.all([getMe(), getT()]);
+  const ac = (air: boolean) => (air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'));
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
   const [{ data }, { data: locked }, { data: st }, { data: fav }] = await Promise.all([
     sb.from('posts').select(POST_SELECT).eq('id', Number(id)).maybeSingle(),
@@ -76,14 +78,14 @@ export default async function PostPage({ params, searchParams }: { params: Promi
 
   return (
     <div className="wrap" style={{ paddingTop: 16 }}>
-      <div className="crumb"><Link href="/">หน้าแรก</Link> › มหาสารคาม › {AREAS[p.area].n} › โซน{p.zone}</div>
-      {p.admin_hidden && <div className="alert red"><b>ประกาศนี้ถูกซ่อนโดยทีมงาน</b> เหตุผล: {p.admin_reason}{isOwner && <>. แก้แล้ว <Link href="/support">บอกทีมงาน</Link></>}</div>}
-      {!p.admin_hidden && p.status !== 'active' && <div className="alert red">ประกาศนี้ปิดชั่วคราว{isOwner && <> เปิดกลับได้ที่ <Link href="/seller">ประกาศของฉัน</Link></>}</div>}
-      {isOwner && <div className="alert ok owner-bar"><span><b>นี่คือประกาศของคุณ</b></span><span className="ob-act"><Link className="btn" href={`/post/${p.id}/edit`}>แก้ไขประกาศ</Link><Link className="btn sec" href={`/seller?tab=${p.kind === 'resale' ? 'resale' : 'owner'}`}>ประกาศของฉัน</Link></span></div>}
-      {isAdmin && <div className="alert lock-a">แอดมิน: <Link href={`/post/${p.id}/edit`}>แก้ไข</Link> หรือ <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>ซ่อน/ลบ</Link></div>}
+      <div className="crumb"><Link href="/">{t('หน้าแรก', 'Home')}</Link> › {place(lang, 'มหาสารคาม')} › {place(lang, AREAS[p.area].n)} › {t('โซน', '')}{place(lang, p.zone)}</div>
+      {p.admin_hidden && <div className="alert red"><b>{t('ประกาศนี้ถูกซ่อนโดยทีมงาน', 'This listing was hidden by our team')}</b> {t('เหตุผล:', 'Reason:')} {p.admin_reason}{isOwner && <>. {t('แก้แล้ว', 'Fixed it?')} <Link href="/support">{t('บอกทีมงาน', 'Tell our team')}</Link></>}</div>}
+      {!p.admin_hidden && p.status !== 'active' && <div className="alert red">{t('ประกาศนี้ปิดชั่วคราว', 'This listing is temporarily closed')}{isOwner && <> {t('เปิดกลับได้ที่', '— reopen it in')} <Link href="/seller">{t('ประกาศของฉัน', 'My listings')}</Link></>}</div>}
+      {isOwner && <div className="alert ok owner-bar"><span><b>{t('นี่คือประกาศของคุณ', 'This is your listing')}</b></span><span className="ob-act"><Link className="btn" href={`/post/${p.id}/edit`}>{t('แก้ไขประกาศ', 'Edit listing')}</Link><Link className="btn sec" href={`/seller?tab=${p.kind === 'resale' ? 'resale' : 'owner'}`}>{t('ประกาศของฉัน', 'My listings')}</Link></span></div>}
+      {isAdmin && <div className="alert lock-a">{t('แอดมิน:', 'Admin:')} <Link href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link> {t('หรือ', 'or')} <Link href={`/admin?tab=posts&q=${encodeURIComponent(p.dorm_name)}`}>{t('ซ่อน/ลบ', 'Hide/delete')}</Link></div>}
       <div className="gal">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photos.slice(0, 3).map((ph) => <div className="photo" key={ph.path}><img src={photoUrl(ph.path)} alt="รูปห้อง" /></div>)}
+        {photos.slice(0, 3).map((ph) => <div className="photo" key={ph.path}><img src={photoUrl(ph.path)} alt={t('รูปห้อง', 'Room photo')} /></div>)}
       </div>
       <div className="det"><div>
         <div className="box">
@@ -91,65 +93,65 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             <h1>{p.dorm_name}</h1>
             {!isOwner && <FavButton postId={p.id} liked={!!fav} uid={user?.id ?? null} label />}
           </div>
-          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{KINDS[p.kind]} · {p.kind === 'rent' ? `${available.length} ห้องว่าง` : `ห้อง ${rooms[0]?.room_no}`}</div>
-          <div className="loc" style={{ marginBottom: 8 }}>โซน{p.zone}, {AREAS[p.area].n}, มหาสารคาม{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
-          <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>เปิดแผนที่</a>
-          <div className="note" style={{ margin: '8px 0' }}>ผู้ลงประกาศ: <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
+          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{pick(lang, KIND_L[p.kind])} · {p.kind === 'rent' ? t(`${available.length} ห้องว่าง`, `${available.length} rooms free`) : t(`ห้อง ${rooms[0]?.room_no}`, `Room ${rooms[0]?.room_no}`)}</div>
+          <div className="loc" style={{ marginBottom: 8 }}>{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
+          <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>{t('เปิดแผนที่', 'Open map')}</a>
+          <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
           <div className="badges" style={{ padding: 0 }}>
-            {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{GENDERS[p.gender]}</span>}
-            <span className="vb">ยืนยันตัวตนผู้ลงประกาศแล้ว</span>
-            {p.has_document && <span className="vb">{p.kind === 'resale' ? 'แนบสัญญาเช่าแล้ว' : 'ตรวจสอบที่พักแล้ว'}</span>}
+            {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
+            <span className="vb">{t('ยืนยันตัวตนผู้ลงประกาศแล้ว', 'Poster ID-verified')}</span>
+            {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', 'Dorm verified')}</span>}
           </div>
           {!isOwner && !isAdmin && <ReportPost postId={p.id} loggedIn={!!user} />}
         </div>
 
         {(p.description || p.amenities?.length > 0) && (
-          <div className="box"><h2>รายละเอียดหอ</h2>
+          <div className="box"><h2>{t('รายละเอียดหอ', 'About this dorm')}</h2>
             {p.amenities?.length > 0 && <div className="amen-list">
-              {p.amenities.map((k) => <span key={k} className="amen-chip">{amenityLabel(amenLabels, k)}</span>)}
+              {p.amenities.map((k) => <span key={k} className="amen-chip">{amenEn(lang, k, amenityLabel(amenLabels, k))}</span>)}
             </div>}
             {p.description && <p className="desc">{p.description}</p>}
           </div>
         )}
 
-        <div className="box"><h2>{p.kind === 'rent' ? 'เลือกห้อง' : 'รายละเอียดห้องและสัญญา'}</h2>
-          <table className="rooms-t"><thead><tr><th>ห้อง</th><th>ชั้น</th><th>ประเภท</th><th>{p.kind === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้อง/เดือน'}</th><th>ประกัน</th><th>สถานะ</th></tr></thead>
+        <div className="box"><h2>{p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
+          <table className="rooms-t"><thead><tr><th>{t('ห้อง', 'Room')}</th><th>{t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th><th>{p.kind === 'resale' ? t('มูลค่าสัญญา', 'Lease price') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));
               return (
                 <tr key={r.id} className={r.id === picked?.id ? 'on' : ''}>
-                  <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td><td>{r.floor}</td><td>{r.is_air ? 'แอร์' : 'พัดลม'}</td>
-                  <td>{baht(roomPrice(p, r))} บ.</td><td>{baht(r.deposit)} บ.</td>
-                  <td>{r.status === 'rented' ? <span className="pill red">เต็ม</span>
-                    : r.status === 'reserved' ? <span className="pill resv">ติดจอง{me?.status === 'open' ? ' (คุณจอง)' : ''}</span>
-                    : me ? <span className="pill lockp">ล็อกไว้ให้คุณ รอชำระ</span>
-                    : lk ? <span className="pill lockp">มีผู้สนใจกำลังจอง</span> : <span className="pill ok">ว่าง</span>}</td>
+                  <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td><td>{r.floor}</td><td>{ac(r.is_air)}</td>
+                  <td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td><td>{baht(r.deposit)} {t('บ.', '฿')}</td>
+                  <td>{r.status === 'rented' ? <span className="pill red">{t('เต็ม', 'Taken')}</span>
+                    : r.status === 'reserved' ? <span className="pill resv">{t('ติดจอง', 'Reserved')}{me?.status === 'open' ? t(' (คุณจอง)', ' (yours)') : ''}</span>
+                    : me ? <span className="pill lockp">{t('ล็อกไว้ให้คุณ รอชำระ', 'Held for you, awaiting payment')}</span>
+                    : lk ? <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span> : <span className="pill ok">{t('ว่าง', 'Available')}</span>}</td>
                 </tr>);
             })}</tbody></table>
           <table className="kv" style={{ marginTop: 12 }}>
             <tbody>
-              <tr><th>ค่าน้ำ</th><td>{p.water_rate} บาท/หน่วย</td></tr><tr><th>ค่าไฟ</th><td>{p.elec_rate} บาท/หน่วย</td></tr>
-              {p.kind === 'resale' ? <tr><th>สัญญาสิ้นสุด</th><td>{p.contract_end?.slice(0, 7)}</td></tr> : <tr><th>ของแถมเมื่อจองผ่านเว็บ</th><td>{p.perk || '-'}</td></tr>}
+              <tr><th>{t('ค่าน้ำ', 'Water')}</th><td>{p.water_rate} {t('บาท/หน่วย', '฿/unit')}</td></tr><tr><th>{t('ค่าไฟ', 'Electricity')}</th><td>{p.elec_rate} {t('บาท/หน่วย', '฿/unit')}</td></tr>
+              {p.kind === 'resale' ? <tr><th>{t('สัญญาสิ้นสุด', 'Lease ends')}</th><td>{p.contract_end?.slice(0, 7)}</td></tr> : <tr><th>{t('ของแถมเมื่อจองผ่านเว็บ', 'Perk for booking online')}</th><td>{p.perk || '-'}</td></tr>}
             </tbody></table>
-          {p.kind === 'resale' && <p className="note">การขายต่อสัญญาต้องได้รับความยินยอมจากหอพัก ผู้รับช่วงควรสอบถามหอพักก่อนชำระค่าสัญญา (ค่าจองคืนได้เต็มจำนวนถ้าไม่ได้ข้อสรุป)</p>}
+          {p.kind === 'resale' && <p className="note">{t('การขายต่อสัญญาต้องได้รับความยินยอมจากหอพัก ผู้รับช่วงควรสอบถามหอพักก่อนชำระค่าสัญญา (ค่าจองคืนได้เต็มจำนวนถ้าไม่ได้ข้อสรุป)', 'A lease transfer needs the dorm\'s consent. Check with the dorm before paying for the lease (the booking fee is fully refundable if it falls through).')}</p>}
         </div>
 
-        <div className="box" id="reviews"><h2>รีวิวจากลูกค้า</h2>
+        <div className="box" id="reviews"><h2>{t('รีวิวจากลูกค้า', 'Customer reviews')}</h2>
           {stars ? (
             <div className="revsum">
-              <div className="big"><b>{stars}</b><span className="stars">{'★'.repeat(Math.round(Number(stars)))}<span className="dim">{'★'.repeat(5 - Math.round(Number(stars)))}</span></span><span className="note" style={{ margin: 0 }}>{reviews.length} รีวิว</span></div>
+              <div className="big"><b>{stars}</b><span className="stars">{'★'.repeat(Math.round(Number(stars)))}<span className="dim">{'★'.repeat(5 - Math.round(Number(stars)))}</span></span><span className="note" style={{ margin: 0 }}>{reviews.length} {t('รีวิว', 'reviews')}</span></div>
               <div className="bars5">{dist.map((d) => (
                 <div key={d.n}><span>{d.n} ★</span><i><em style={{ width: `${(d.c / reviews.length) * 100}%` }} /></i><span>{d.c}</span></div>
               ))}</div>
             </div>
-          ) : <p className="note" style={{ marginTop: -6 }}>ยังไม่มีรีวิว ลูกค้าที่จองผ่านเว็บจะรีวิวได้</p>}
+          ) : <p className="note" style={{ marginTop: -6 }}>{t('ยังไม่มีรีวิว ลูกค้าที่จองผ่านเว็บจะรีวิวได้', 'No reviews yet. Customers who book through the site can leave one.')}</p>}
           <ReviewForm postId={p.id} loggedIn={!!user} isOwner={isOwner} customer={customer}
             mine={myReview ? { stars: myReview.stars, body: myReview.body, hidden: myReview.hidden } : null} />
           <div className="revlist">
             {reviews.filter((r) => r.id !== myReview?.id).map((r) => (
               <div className="rev" key={r.id}>
                 <div className="rh"><span className="stars">{'★'.repeat(r.stars)}<span className="dim">{'★'.repeat(5 - r.stars)}</span></span>
-                  <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTime(r.created_at)}{r.updated_at && ' · แก้ไขแล้ว'}</span></div>
+                  <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTimeL(lang, r.created_at)}{r.updated_at && t(' · แก้ไขแล้ว', ' · edited')}</span></div>
                 <p>{r.body}</p>
               </div>
             ))}
@@ -159,8 +161,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
 
       <aside className="side"><div className="box">
         {picked && <>
-          <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? 'บาท' : 'บาท/เดือน'}</small></div>
-          <div className="note" style={{ margin: 0 }}>ห้อง {picked.room_no} · {picked.is_air ? 'แอร์' : 'พัดลม'} ชั้น {picked.floor} · ประกัน {baht(picked.deposit)} บาท</div>
+          <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? t('บาท', '฿') : t('บาท/เดือน', '฿/month')}</small></div>
+          <div className="note" style={{ margin: 0 }}>{t('ห้อง', 'Room')} {picked.room_no} · {ac(picked.is_air)} {t('ชั้น', 'floor')} {picked.floor} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
@@ -168,7 +170,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
             uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)}
-            others={others.map((r) => ({ id: r.id, label: `ห้อง ${r.room_no} · ${r.is_air ? 'แอร์' : 'พัดลม'}`, price: roomPrice(p, r) }))}
+            others={others.map((r) => ({ id: r.id, label: `${t('ห้อง', 'Room')} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />
         </>}
       </div></aside></div>

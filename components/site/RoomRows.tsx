@@ -2,6 +2,8 @@
 
 import { MAXLEN } from '@/lib/amenities';
 import { ContactWarn } from './PostFields';
+import { useT } from './LangProvider';
+import { tr, type Lang } from '@/lib/i18n';
 
 export type RoomIn = {
   id?: number; locked?: boolean;
@@ -18,40 +20,42 @@ export const roomToRow = (r: RoomIn, rs: boolean) => ({
 });
 
 /** ตรวจช่องบังคับของห้อง คืนรายการที่ขาด */
-export const roomsMissing = (rooms: RoomIn[], rs: boolean) => {
+export const roomsMissing = (rooms: RoomIn[], rs: boolean, lang: Lang = 'th') => {
+  const t = tr(lang);
   const miss: string[] = [];
   rooms.forEach((r, i) => {
-    if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`);
-    if (rs && !(Number(r.ask_price) > 0)) miss.push('มูลค่าสัญญา / ราคาขายต่อ');
+    if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(t(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`, `room ${i + 1} (number/rent/deposit)`));
+    if (rs && !(Number(r.ask_price) > 0)) miss.push(t('มูลค่าสัญญา / ราคาขายต่อ', 'lease price'));
   });
-  if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push('เลขห้องห้ามซ้ำ');
+  if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push(t('เลขห้องห้ามซ้ำ', 'unique room numbers'));
   return miss;
 };
 
 /** แถวกรอกข้อมูลห้อง · ห้องที่มีผู้สนใจอยู่ (locked) แก้ราคาไม่ได้ */
 export default function RoomRows({ rooms, onChange, rs }: { rooms: RoomIn[]; onChange: (r: RoomIn[]) => void; rs: boolean }) {
+  const { t } = useT();
   const setRoom = (i: number, k: keyof RoomIn, v: string | boolean) => onChange(rooms.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <>
       {rooms.map((r, i) => (
         <div key={r.id ?? `new-${i}`}>
           <div className="roomrow">
-            <div><label>เลขห้อง <em>*</em></label><input maxLength={MAXLEN.room_no} value={r.room_no} disabled={!!r.id} onChange={(e) => setRoom(i, 'room_no', e.target.value)} placeholder="เช่น 204" /></div>
-            <div><label>ชั้น</label><select value={r.floor} onChange={(e) => setRoom(i, 'floor', e.target.value)}>{Array.from({ length: 10 }, (_, k) => <option key={k + 1}>{k + 1}</option>)}</select></div>
-            <div><label>ประเภท</label><select value={r.is_air ? 'air' : 'fan'} onChange={(e) => setRoom(i, 'is_air', e.target.value === 'air')}><option value="air">แอร์</option><option value="fan">พัดลม</option></select></div>
-            <div><label>ค่าห้อง/เดือน <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.month_price} onChange={(e) => setRoom(i, 'month_price', e.target.value)} /></div>
-            <div><label>{rs ? 'เงินประกันที่ได้ต่อ' : 'ค่าประกัน'} <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.deposit} onChange={(e) => setRoom(i, 'deposit', e.target.value)} /></div>
+            <div><label>{t('เลขห้อง', 'Room no.')} <em>*</em></label><input maxLength={MAXLEN.room_no} value={r.room_no} disabled={!!r.id} onChange={(e) => setRoom(i, 'room_no', e.target.value)} placeholder={t('เช่น 204', 'e.g. 204')} /></div>
+            <div><label>{t('ชั้น', 'Floor')}</label><select value={r.floor} onChange={(e) => setRoom(i, 'floor', e.target.value)}>{Array.from({ length: 10 }, (_, k) => <option key={k + 1}>{k + 1}</option>)}</select></div>
+            <div><label>{t('ประเภท', 'Type')}</label><select value={r.is_air ? 'air' : 'fan'} onChange={(e) => setRoom(i, 'is_air', e.target.value === 'air')}><option value="air">{t('แอร์', 'Air-con')}</option><option value="fan">{t('พัดลม', 'Fan')}</option></select></div>
+            <div><label>{t('ค่าห้อง/เดือน', 'Rent/month')} <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.month_price} onChange={(e) => setRoom(i, 'month_price', e.target.value)} /></div>
+            <div><label>{rs ? t('เงินประกันที่ได้ต่อ', 'Deposit passed on') : t('ค่าประกัน', 'Deposit')} <em>*</em></label><input type="number" inputMode="numeric" min={0} max={1000000} disabled={r.locked} value={r.deposit} onChange={(e) => setRoom(i, 'deposit', e.target.value)} /></div>
             {rs
-              ? <div><label>มูลค่าสัญญา / ราคาขายต่อ <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.ask_price} onChange={(e) => setRoom(i, 'ask_price', e.target.value)} /></div>
-              : <div><label>ค่าห้อง/เทอม</label><input type="number" inputMode="numeric" min={0} max={10000000} disabled={r.locked} value={r.term_price} onChange={(e) => setRoom(i, 'term_price', e.target.value)} placeholder="ถ้ามี" /></div>}
-            {!rs && !r.id && rooms.length > 1 ? <button type="button" className="btn sec" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>ลบ</button> : <span />}
+              ? <div><label>{t('มูลค่าสัญญา / ราคาขายต่อ', 'Lease price')} <em>*</em></label><input type="number" inputMode="numeric" min={1} max={1000000} disabled={r.locked} value={r.ask_price} onChange={(e) => setRoom(i, 'ask_price', e.target.value)} /></div>
+              : <div><label>{t('ค่าห้อง/เทอม', 'Rent/term')}</label><input type="number" inputMode="numeric" min={0} max={10000000} disabled={r.locked} value={r.term_price} onChange={(e) => setRoom(i, 'term_price', e.target.value)} placeholder={t('ถ้ามี', 'optional')} /></div>}
+            {!rs && !r.id && rooms.length > 1 ? <button type="button" className="btn sec" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>{t('ลบ', 'Remove')}</button> : <span />}
           </div>
-          {r.locked && <div className="note">ห้องนี้มีผู้จองอยู่ เลยแก้ราคาไม่ได้ชั่วคราว (ค่าจองคิดจากราคานี้)</div>}
+          {r.locked && <div className="note">{t('ห้องนี้มีผู้จองอยู่ เลยแก้ราคาไม่ได้ชั่วคราว (ค่าจองคิดจากราคานี้)', 'This room has a booking, so its price is locked for now (the booking fee is based on it)')}</div>}
           {!r.id && <ContactWarn text={r.room_no} />}
         </div>
       ))}
       {!rs && <button type="button" className="btn sec" style={{ marginTop: 10 }}
-        onClick={() => onChange([...rooms, { ...blankRoom(), floor: rooms[rooms.length - 1]?.floor ?? '1', is_air: rooms[rooms.length - 1]?.is_air ?? true }])}>+ เพิ่มห้อง</button>}
+        onClick={() => onChange([...rooms, { ...blankRoom(), floor: rooms[rooms.length - 1]?.floor ?? '1', is_air: rooms[rooms.length - 1]?.is_air ?? true }])}>{t('+ เพิ่มห้อง', '+ Add room')}</button>}
     </>
   );
 }

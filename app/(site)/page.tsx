@@ -7,6 +7,8 @@ import { POST_SELECT, type Post } from '@/lib/db';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
+import { getT } from '@/lib/i18n-server';
+import { KIND_L, amenEn, pick, place } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,16 +16,16 @@ type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string
 
 /** ช่วงงบต่อเดือน (บาท) · ไม่มี max = ขึ้นไป */
 const BUDGETS = [
-  { k: '1000-2000', n: '1,000 – 2,000 บาท', min: 1000, max: 2000 },
-  { k: '2000-3000', n: '2,000 – 3,000 บาท', min: 2000, max: 3000 },
-  { k: '3000-4000', n: '3,000 – 4,000 บาท', min: 3000, max: 4000 },
-  { k: '4000-', n: '4,000 บาทขึ้นไป', min: 4000, max: 0 },
+  { k: '1000-2000', n: ['1,000 – 2,000 บาท', '฿1,000 – 2,000'], min: 1000, max: 2000 },
+  { k: '2000-3000', n: ['2,000 – 3,000 บาท', '฿2,000 – 3,000'], min: 2000, max: 3000 },
+  { k: '3000-4000', n: ['3,000 – 4,000 บาท', '฿3,000 – 4,000'], min: 3000, max: 4000 },
+  { k: '4000-', n: ['4,000 บาทขึ้นไป', '฿4,000 and up'], min: 4000, max: 0 },
 ] as const;
-const SORTS = [['', 'ล่าสุด'], ['lo', 'ราคาต่ำ → สูง'], ['hi', 'ราคาสูง → ต่ำ']] as const;
+const SORTS = [['', ['ล่าสุด', 'Newest']], ['lo', ['ราคาต่ำ → สูง', 'Price low → high']], ['hi', ['ราคาสูง → ต่ำ', 'Price high → low']]] as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const f = await searchParams;
-  const { sb, user } = await getMe();
+  const [{ sb, user }, { lang, t }] = await Promise.all([getMe(), getT()]);
 
   let q = sb.from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false);
   if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
@@ -79,51 +81,52 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         <div className="hx-bg" aria-hidden="true" />
         <div className="wrap hx-in">
           <h1 className="hx-title">
-            <span className="b1">หอชัวร์</span> <span className="b2">มหาสารคาม<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span>
+            <span className="b1">{t('หอชัวร์', 'HorSure')}</span> <span className="b2">{t('มหาสารคาม', 'Maha Sarakham')}<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span>
             <svg className="spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 22 3 12M17 15l1-12M26 20l10-8" /></svg>
           </h1>
-          <p className="hx-tag">&ldquo;{theme?.hero_title || DEFAULT_THEME.title}&rdquo;</p>
-          {theme?.hero_sub && <p className="hx-sub">{theme.hero_sub}</p>}
+          {/* ข้อความหัวเว็บแอดมินตั้งเป็นภาษาไทย · โหมดอังกฤษใช้ข้อความแปลคงที่ */}
+          <p className="hx-tag">&ldquo;{lang === 'en' ? 'Easy dorm hunting near MSU and in Maha Sarakham town' : theme?.hero_title || DEFAULT_THEME.title}&rdquo;</p>
+          {lang === 'th' && theme?.hero_sub && <p className="hx-sub">{theme.hero_sub}</p>}
           <ul className="hx-chips">
-            <li><span className="ci"><Icon name="bolt" size={20} /></span><span>ค้นหาง่าย<br />รวดเร็ว</span></li>
-            <li><span className="ci"><Icon name="shield" size={20} /></span><span>ข้อมูลเชื่อถือได้<br /><small>ผู้ลงประกาศยืนยันตัวตน</small></span></li>
-            <li><span className="ci"><Icon name="heart" size={20} /></span><span>ตอบโจทย์<br />ทุกไลฟ์สไตล์</span></li>
+            <li><span className="ci"><Icon name="bolt" size={20} /></span><span>{t('ค้นหาง่าย', 'Quick &')}<br />{t('รวดเร็ว', 'easy search')}</span></li>
+            <li><span className="ci"><Icon name="shield" size={20} /></span><span>{t('ข้อมูลเชื่อถือได้', 'Trusted listings')}<br /><small>{t('ผู้ลงประกาศยืนยันตัวตน', 'ID-verified posters')}</small></span></li>
+            <li><span className="ci"><Icon name="heart" size={20} /></span><span>{t('ตอบโจทย์', 'Fits every')}<br />{t('ทุกไลฟ์สไตล์', 'lifestyle')}</span></li>
           </ul>
         </div>
       </div>
       <div className="wrap">
         <form className="sx" action="/">
-          <div className="sx-tabs" role="tablist" aria-label="ประเภทประกาศ">
-            {Object.entries(KINDS).map(([k, n]) => {
+          <div className="sx-tabs" role="tablist" aria-label={t('ประเภทประกาศ', 'Listing type')}>
+            {Object.keys(KINDS).map((k) => {
               const on = (f.kind ?? 'all') === k;
-              return <Link key={k} href={kindTab(k)} role="tab" aria-selected={on} className={on ? 'on' : undefined}><Icon name={kindIcon[k as keyof typeof kindIcon]} size={19} />{n}</Link>;
+              return <Link key={k} href={kindTab(k)} role="tab" aria-selected={on} className={on ? 'on' : undefined}><Icon name={kindIcon[k as keyof typeof kindIcon]} size={19} />{pick(lang, KIND_L[k as keyof typeof KIND_L])}</Link>;
             })}
           </div>
           {f.kind && <input type="hidden" name="kind" value={f.kind} />}
           {f.area && <input type="hidden" name="area" value={f.area} />}
           {f.sort && <input type="hidden" name="sort" value={f.sort} />}
           <div className="sform sx-form">
-            <div><label htmlFor="sZone">โซน</label>
+            <div><label htmlFor="sZone">{t('โซน', 'Zone')}</label>
               <select id="sZone" name="zone" defaultValue={f.zone ?? ''}>
-                <option value="">ทุกโซน</option>
+                <option value="">{t('ทุกโซน', 'All zones')}</option>
                 {Object.entries(AREAS).map(([k, a]) => (
-                  <optgroup key={k} label={a.n}>{a.z.map((z) => <option key={z} value={z}>{z}</option>)}</optgroup>
+                  <optgroup key={k} label={place(lang, a.n)}>{a.z.map((z) => <option key={z} value={z}>{place(lang, z)}</option>)}</optgroup>
                 ))}
               </select></div>
-            <div><label htmlFor="sAc">ประเภทห้อง</label>
-              <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">ทั้งหมด</option><option value="air">ห้องแอร์</option><option value="fan">ห้องพัดลม</option></select></div>
-            <div><label htmlFor="sMax">งบต่อเดือน</label>
-              <select id="sMax" name="b" defaultValue={f.b ?? ''}><option value="">ไม่จำกัด</option>{BUDGETS.map((x) => <option key={x.k} value={x.k}>{x.n}</option>)}</select></div>
-            <div><label htmlFor="sG">ประเภทหอ</label>
-              <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">ทั้งหมด</option><option value="female">รับผู้หญิง</option><option value="male">รับผู้ชาย</option></select></div>
-            <button className="btn sx-go"><Icon name="search" size={20} />ค้นหา</button>
+            <div><label htmlFor="sAc">{t('ประเภทห้อง', 'Room type')}</label>
+              <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="air">{t('ห้องแอร์', 'Air-con')}</option><option value="fan">{t('ห้องพัดลม', 'Fan')}</option></select></div>
+            <div><label htmlFor="sMax">{t('งบต่อเดือน', 'Monthly budget')}</label>
+              <select id="sMax" name="b" defaultValue={f.b ?? ''}><option value="">{t('ไม่จำกัด', 'Any')}</option>{BUDGETS.map((x) => <option key={x.k} value={x.k}>{pick(lang, x.n)}</option>)}</select></div>
+            <div><label htmlFor="sG">{t('ประเภทหอ', 'Dorm type')}</label>
+              <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="female">{t('รับผู้หญิง', 'Women')}</option><option value="male">{t('รับผู้ชาย', 'Men')}</option></select></div>
+            <button className="btn sx-go"><Icon name="search" size={20} />{t('ค้นหา', 'Search')}</button>
           </div>
           <details className="amen-filter" open={am.length > 0}>
-            <summary><Icon name="filter" size={17} />ต้องมีสิ่งอำนวยความสะดวก{am.length ? ` (เลือกไว้ ${am.length})` : ''}</summary>
+            <summary><Icon name="filter" size={17} />{t('ต้องมีสิ่งอำนวยความสะดวก', 'Must have amenities')}{am.length ? t(` (เลือกไว้ ${am.length})`, ` (${am.length} selected)`) : ''}</summary>
             <div className="amen-pick">
               {amen.active.map((a) => (
                 <label key={a.key} className={`chk amen ${am.includes(a.key) ? 'on' : ''}`}>
-                  <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {a.label}
+                  <input type="checkbox" name="am" value={a.key} defaultChecked={am.includes(a.key)} /> {amenEn(lang, a.key, a.label)}
                 </label>
               ))}
             </div>
@@ -132,13 +135,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       </div>
       <div className="wrap">
         <div className="rhead" id="results">
-          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>พบ <b>{posts.length}</b> ประกาศ{f.kind && f.kind !== 'all' ? <small> · {KINDS[f.kind as keyof typeof KINDS] ?? ''}</small> : null}</h2>
+          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>{t('พบ', 'Found')} <b>{posts.length}</b> {t('ประกาศ', posts.length === 1 ? 'listing' : 'listings')}{f.kind === 'rent' || f.kind === 'resale' ? <small> · {pick(lang, KIND_L[f.kind])}</small> : null}</h2>
           {posts.length > 1 ? (
-            <nav className="sortbar" aria-label="เรียงผลค้นหา">
-              <span className="sb-l"><Icon name="filter" size={16} />เรียง</span>
+            <nav className="sortbar" aria-label={t('เรียงผลค้นหา', 'Sort results')}>
+              <span className="sb-l"><Icon name="filter" size={16} />{t('เรียง', 'Sort')}</span>
               {SORTS.map(([v, n]) => {
                 const on = (f.sort ?? '') === v || (!['lo', 'hi'].includes(f.sort ?? '') && v === '');
-                return <Link key={v} href={sortHref(v)} scroll={false} className={on ? 'on' : undefined} aria-current={on ? 'true' : undefined}>{n}</Link>;
+                return <Link key={v} href={sortHref(v)} scroll={false} className={on ? 'on' : undefined} aria-current={on ? 'true' : undefined}>{pick(lang, n)}</Link>;
               })}
             </nav>
           ) : <svg className="skyline" viewBox="0 0 420 70" aria-hidden="true">
@@ -146,7 +149,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             <circle cx="372" cy="46" r="14" /><path d="M372 60v8M400 68V54" /><circle cx="400" cy="48" r="8" />
           </svg>}
         </div>
-        {error && <div className="alert red">โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>}
+        {error && <div className="alert red">{t('โหลดประกาศไม่สำเร็จ ลองรีเฟรชอีกครั้ง', 'Could not load listings. Please refresh.')}</div>}
         <div className="list">
           {posts.length === 0 && !error && (
             <div className="empty2">
@@ -159,18 +162,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                 <g className="mag"><circle cx="214" cy="100" r="20" /><path d="m229 115 18 18" /></g>
               </svg>
               {filtered ? <>
-                <h3>ไม่เจอห้องที่ตรงเงื่อนไข</h3>
-                <p>ลองเปลี่ยนเงื่อนไขการค้นหา หรือขยายพื้นที่ดูนะ</p>
-                <Link href="/" className="btn ghost"><Icon name="refresh" size={17} />ลองค้นหาใหม่</Link>
+                <h3>{t('ไม่เจอห้องที่ตรงเงื่อนไข', 'No rooms match your search')}</h3>
+                <p>{t('ลองเปลี่ยนเงื่อนไขการค้นหา หรือขยายพื้นที่ดูนะ', 'Try changing your filters or widening the area.')}</p>
+                <Link href="/" className="btn ghost"><Icon name="refresh" size={17} />{t('ลองค้นหาใหม่', 'Start over')}</Link>
               </> : <>
-                <h3>ยังไม่มีห้องว่างตอนนี้</h3>
-                <p>เป็นเจ้าของหอหรือจะปล่อยต่อสัญญา? ลงประกาศได้ฟรี ไม่มีค่าบริการ</p>
-                <Link href="/post/new" className="btn"><Icon name="plus" size={17} />ลงประกาศฟรี</Link>
+                <h3>{t('ยังไม่มีห้องว่างตอนนี้', 'No vacant rooms right now')}</h3>
+                <p>{t('เป็นเจ้าของหอหรือจะปล่อยต่อสัญญา? ลงประกาศได้ฟรี ไม่มีค่าบริการ', 'Own a dorm or want to pass on your lease? Post for free, no fees.')}</p>
+                <Link href="/post/new" className="btn"><Icon name="plus" size={17} />{t('ลงประกาศฟรี', 'Post for free')}</Link>
               </>}
             </div>
           )}
           {posts.map(({ p, rooms }) => (
-            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} />
+            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} />
           ))}
         </div>
       </div>

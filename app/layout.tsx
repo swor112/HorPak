@@ -3,19 +3,23 @@ import { cookies } from 'next/headers';
 import './globals.css';
 import { getTheme } from '@/lib/theme-server';
 import { themeCss } from '@/lib/theme';
+import { getLang } from '@/lib/i18n-server';
+import { LangProvider } from '@/components/site/LangProvider';
 
-export const metadata: Metadata = {
-  title: 'หอชัวร์ มหาสารคาม',
-  description: 'หาหอพักในมหาสารคาม ห้องว่างจากเจ้าของหอ และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getLang()) === 'en'
+    ? { title: 'HorSure Maha Sarakham', description: 'Find dorms in Maha Sarakham: vacant rooms from dorm owners and lease resales from students. Every poster is ID-verified.' }
+    : { title: 'หอชัวร์ มหาสารคาม', description: 'หาหอพักในมหาสารคาม ห้องว่างจากเจ้าของหอ และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว' };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const css = themeCss(await getTheme());
   // ธีมที่ผู้ใช้เลือก (ขาว/ดำ) เก็บในคุกกี้ · ไม่ได้เลือก = ตามการตั้งค่าเครื่อง
   const pick = (await cookies()).get('theme')?.value;
   const mode = pick === 'light' || pick === 'dark' ? pick : undefined;
+  const lang = await getLang();
   return (
-    <html lang="th" data-theme={mode}>
+    <html lang={lang} data-theme={mode}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
@@ -23,7 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* สีและรูปที่แอดมินตั้งในแท็บ "หน้าตาเว็บ" */}
         {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
       </head>
-      <body>{children}</body>
+      <body><LangProvider lang={lang}>{children}</LangProvider></body>
     </html>
   );
 }

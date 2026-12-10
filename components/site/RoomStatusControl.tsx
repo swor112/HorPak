@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { ROOM_STATUS, baht, errText, type RoomStatus } from '@/lib/db';
+import { baht, errText, type RoomStatus } from '@/lib/db';
+import { ROOM_L, pick as pickL } from '@/lib/i18n';
+import { useT } from './LangProvider';
 
 type Booking = { id: number; nickname: string; fee: number | null };
 type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Booking | null; holdH: number };
@@ -15,6 +17,7 @@ type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Book
 export default function RoomStatusControl({ roomId, roomNo, status, booking, holdH }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
+  const { lang, t } = useT();
   const [target, setTarget] = useState<RoomStatus | null>(null);
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string } | null>(null);
   const [told, setTold] = useState(false);
@@ -42,40 +45,40 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
       }
       return;
     }
-    const msg = st === 'rented' ? `ตั้งห้อง ${roomNo} เป็น "เต็ม"? คนอื่นจะจองไม่ได้`
-      : st === 'reserved' ? `ตั้งห้อง ${roomNo} เป็น "ติดจอง"? คนอื่นจะจองไม่ได้ (ครบ ${holdH} ชม. ระบบเปลี่ยนเป็นเต็มให้เอง)`
-      : `ตั้งห้อง ${roomNo} เป็น "ว่าง"? คนอื่นจองได้ทันที`;
+    const msg = st === 'rented' ? t(`ตั้งห้อง ${roomNo} เป็น "เต็ม"? คนอื่นจะจองไม่ได้`, `Set room ${roomNo} to "Taken"? Others will not be able to book it.`)
+      : st === 'reserved' ? t(`ตั้งห้อง ${roomNo} เป็น "ติดจอง"? คนอื่นจะจองไม่ได้ (ครบ ${holdH} ชม. ระบบเปลี่ยนเป็นเต็มให้เอง)`, `Set room ${roomNo} to "Reserved"? Others will not be able to book it (after ${holdH} h it becomes Taken automatically).`)
+      : t(`ตั้งห้อง ${roomNo} เป็น "ว่าง"? คนอื่นจองได้ทันที`, `Set room ${roomNo} to "Available"? Others can book it right away.`);
     if (window.confirm(msg)) run(st, false);
   };
 
   return (
     <div>
-      <div className="rstat" role="group" aria-label={`สถานะห้อง ${roomNo}`}>
+      <div className="rstat" role="group" aria-label={t(`สถานะห้อง ${roomNo}`, `Room ${roomNo} status`)}>
         {(['available', 'reserved', 'rented'] as RoomStatus[]).map((st) => (
-          <button key={st} type="button" disabled={busy} className={`${st}${st === status ? ' on' : ''}`} aria-pressed={st === status} onClick={() => pick(st)}>{ROOM_STATUS[st]}</button>
+          <button key={st} type="button" disabled={busy} className={`${st}${st === status ? ' on' : ''}`} aria-pressed={st === status} onClick={() => pick(st)}>{pickL(lang, ROOM_L[st])}</button>
         ))}
       </div>
       {err && <div className="err">{err}</div>}
 
       <div className={`modal${target ? ' on' : ''}`} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setTarget(null); }}>
         {target && booking && <div className="mbox">
-          <h3 style={{ marginTop: 0 }}>{target === 'rented' ? `ห้อง ${roomNo} เต็มแล้ว?` : `เปิดห้อง ${roomNo} ให้ว่าง?`}</h3>
-          <div className="alert">ห้องนี้มีลูกค้าจองและชำระค่าจองแล้ว <b>{baht(booking.fee)} บาท</b>
-            {target === 'rented' ? ' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน' : ' การเปิดห้องให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน'}</div>
+          <h3 style={{ marginTop: 0 }}>{target === 'rented' ? t(`ห้อง ${roomNo} เต็มแล้ว?`, `Room ${roomNo} is taken?`) : t(`เปิดห้อง ${roomNo} ให้ว่าง?`, `Make room ${roomNo} available?`)}</h3>
+          <div className="alert">{t('ห้องนี้มีลูกค้าจองและชำระค่าจองแล้ว', 'A customer has booked this room and paid')} <b>{t(`${baht(booking.fee)} บาท`, `฿${baht(booking.fee)}`)}</b>
+            {target === 'rented' ? t(' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. If it was taken elsewhere, please tell the customer first; their fee is refunded in full.') : t(' การเปิดห้องให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. Making it available cancels this booking. Please tell the customer first; their fee is refunded in full.')}</div>
           <div className="lock open">
-            <div className="row"><span>ลูกค้า</span><span>{contact?.name ?? booking.nickname}</span></div>
-            <div className="row"><span>โทร</span><span>{contact ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : '...'}</span></div>
+            <div className="row"><span>{t('ลูกค้า', 'Customer')}</span><span>{contact?.name ?? booking.nickname}</span></div>
+            <div className="row"><span>{t('โทร', 'Phone')}</span><span>{contact ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : '...'}</span></div>
             <div className="row"><span>LINE</span><span>{contact?.line_id ?? '...'}</span></div>
           </div>
-          <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} /> ติดต่อแจ้งลูกค้าแล้ว</label>
+          <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} /> {t('ติดต่อแจ้งลูกค้าแล้ว', 'I have told the customer')}</label>
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
             {target === 'rented' && <>
-              <button className="btn" disabled={busy || !told} onClick={() => run('rented', true)}>ห้องเต็ม ลูกค้าไม่ได้ห้อง · คืนเงินลูกค้า</button>
-              <button className="btn sec" disabled={busy} onClick={() => run('rented', false)}>ลูกค้าคนนี้เข้าพักแล้ว (ไม่ต้องคืนเงิน)</button>
+              <button className="btn" disabled={busy || !told} onClick={() => run('rented', true)}>{t('ห้องเต็ม ลูกค้าไม่ได้ห้อง · คืนเงินลูกค้า', 'Taken, customer did not get it · refund customer')}</button>
+              <button className="btn sec" disabled={busy} onClick={() => run('rented', false)}>{t('ลูกค้าคนนี้เข้าพักแล้ว (ไม่ต้องคืนเงิน)', 'This customer moved in (no refund)')}</button>
             </>}
-            {target === 'available' && <button className="btn" disabled={busy || !told} onClick={() => run('available', true)}>ยกเลิกการจอง · คืนเงินลูกค้า · เปิดห้องว่าง</button>}
-            <button className="btn sec" onClick={() => setTarget(null)}>ยังไม่เปลี่ยน</button>
+            {target === 'available' && <button className="btn" disabled={busy || !told} onClick={() => run('available', true)}>{t('ยกเลิกการจอง · คืนเงินลูกค้า · เปิดห้องว่าง', 'Cancel booking · refund · make available')}</button>}
+            <button className="btn sec" onClick={() => setTarget(null)}>{t('ยังไม่เปลี่ยน', 'Keep as is')}</button>
           </div>
         </div>}
       </div>

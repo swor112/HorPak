@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Icon from './Icon';
+import { useT } from '@/components/site/LangProvider';
 
 type Mode = 'light' | 'dark';
 
 /** สลับธีม ขาว (สว่าง) / ดำ (มืด) · จำไว้ในคุกกี้ 1 ปี ทุกหน้าโหลดมาเป็นธีมที่เลือกทันที */
 export default function ThemeToggle() {
+  const { t } = useT();
   const [mode, setMode] = useState<Mode | null>(null);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function ThemeToggle() {
   const dark = mode === 'dark';
   return (
     <button type="button" className="theme-t" onClick={flip} disabled={!mode}
-      aria-label={dark ? 'เปลี่ยนเป็นธีมสว่าง (ขาว)' : 'เปลี่ยนเป็นธีมมืด (ดำ)'} title={dark ? 'ธีมสว่าง (ขาว)' : 'ธีมมืด (ดำ)'}>
+      aria-label={dark ? t('เปลี่ยนเป็นธีมสว่าง (ขาว)', 'Switch to light theme') : t('เปลี่ยนเป็นธีมมืด (ดำ)', 'Switch to dark theme')} title={dark ? t('ธีมสว่าง (ขาว)', 'Light theme') : t('ธีมมืด (ดำ)', 'Dark theme')}>
       <span className={`tt-track${dark ? ' on' : ''}`}><span className="tt-knob"><Icon name={dark ? 'moon' : 'sun'} size={14} /></span></span>
     </button>
   );

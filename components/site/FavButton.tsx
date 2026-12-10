@@ -3,11 +3,13 @@
 import { useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { useT } from '@/components/site/LangProvider';
 
 type Props = { postId: number; liked: boolean; uid: string | null; label?: boolean };
 
 /** ปุ่มหัวใจถูกใจประกาศ · ยังไม่ล็อกอิน → ไปหน้าเข้าสู่ระบบแล้วกลับมาหน้าเดิม */
 export default function FavButton({ postId, liked: init, uid, label }: Props) {
+  const { t } = useT();
   const router = useRouter();
   const path = usePathname();
   const sb = useMemo(() => createClient(), []);
@@ -32,11 +34,11 @@ export default function FavButton({ postId, liked: init, uid, label }: Props) {
 
   return (
     <button type="button" className={`fav${liked ? ' on' : ''}${label ? ' lbl' : ''}`} onClick={toggle}
-      aria-pressed={liked} aria-label={liked ? 'เลิกถูกใจ' : 'ถูกใจ เก็บไว้ดูทีหลัง'} title={liked ? 'เลิกถูกใจ' : 'ถูกใจ เก็บไว้ดูทีหลัง'}>
+      aria-pressed={liked} aria-label={liked ? t('เลิกถูกใจ', 'Unsave') : t('ถูกใจ เก็บไว้ดูทีหลัง', 'Save for later')} title={liked ? t('เลิกถูกใจ', 'Unsave') : t('ถูกใจ เก็บไว้ดูทีหลัง', 'Save for later')}>
       <svg key={bump} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.1 0 3.7 1.1 4.6 2.6.9-1.5 2.5-2.6 4.6-2.6 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" />
       </svg>
-      {label && <span>{liked ? 'ถูกใจแล้ว' : 'ถูกใจ'}</span>}
+      {label && <span>{liked ? t('ถูกใจแล้ว', 'Saved') : t('ถูกใจ', 'Save')}</span>}
     </button>
   );
 }
