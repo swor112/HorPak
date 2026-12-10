@@ -6,8 +6,35 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import LineConnect from '@/components/site/LineConnect';
+import { VERIFY_MAX_BYTES, fmtSize, shrinkImage } from '@/lib/image';
 
 type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; line_user_id: string | null; line_friend: boolean };
+
+const SIZE_NOTE = 'รูปไม่เกิน 2 MB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด';
+
+/** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 2 MB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
+function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: string; file: File | null; onFile: (f: File | null) => void; pdf?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const pick = async (f: File | undefined) => {
+    setErr('');
+    onFile(null);
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      if (f.size > VERIFY_MAX_BYTES) return setErr(`ไฟล์ PDF ใหญ่ ${fmtSize(f.size)} เกิน 2 MB · ถ่ายเป็นรูปแทน ระบบจะย่อให้เอง`);
+      return onFile(f);
+    }
+    setBusy(true);
+    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof Error ? e.message : 'อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น'); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <input id={id} type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0])} />
+      <p className="note">{busy ? 'กำลังย่อรูป...' : file ? `พร้อมส่ง · ${fmtSize(file.size)}` : pdf ? 'รูปหรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ' : SIZE_NOTE}</p>
+      {err && <div className="err">{err}</div>}
+    </>
+  );
+}
 
 const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -115,18 +142,18 @@ function VerifyForm() {
           <li>ต้องเห็นชื่อ-นามสกุล รูปหน้า และวันหมดอายุชัดเจน</li>
           <li>ควรปิดช่องศาสนาและหมู่เลือด (ไม่จำเป็นต่อการตรวจ)</li></ol></div>
         <label htmlFor="vcard">รูปหน้าบัตรประชาชน <em>*</em></label>
-        <input id="vcard" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setCard(e.target.files?.[0] ?? null)} />
+        <FilePick id="vcard" accept="image/jpeg,image/png,image/webp" file={card} onFile={setCard} />
         <div className="howto"><b>2. รูปถ่ายคู่บัตรประชาชน</b><ol>
           <li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li>
           <li>ถือกระดาษเขียนรหัส <b className="vcode">{code || 'กำลังโหลด...'}</b> ไว้ในรูปด้วย</li>
           </ol></div>
         <label htmlFor="vselfie">รูปถ่ายคู่บัตรประชาชน <em>*</em></label>
-        <input id="vselfie" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
+        <FilePick id="vselfie" accept="image/jpeg,image/png,image/webp" file={selfie} onFile={setSelfie} />
         <div className="howto"><b>3. {kind === 'resale' ? 'สัญญาเช่า' : 'หลักฐานความเป็นเจ้าของหอ'}</b></div>
         <label htmlFor="vdoc">
           {kind === 'resale' ? <>สัญญาเช่า (ชื่อตรงกับบัตร) <em>*</em></> : 'หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"'}
         </label>
-        <input id="vdoc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setDoc(e.target.files?.[0] ?? null)} />
+        <FilePick id="vdoc" accept="image/jpeg,image/png,image/webp,application/pdf" file={doc} onFile={setDoc} pdf />
         <p className="note">ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง (ทั้งกรณีผ่านและไม่ผ่าน) จนกว่าทีมงานจะลบ เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก</p>
         <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a>)</label>
         {err && <div className="err">{err}</div>}
