@@ -3,7 +3,7 @@ import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
-import { POST_SELECT, roomPrice, type Post } from '@/lib/db';
+import { POST_SELECT, type Post } from '@/lib/db';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
@@ -49,10 +49,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       p,
       rooms: p.rooms.filter((r) => r.status === 'available'
         && (f.ac !== 'air' || r.is_air) && (f.ac !== 'fan' || !r.is_air)
-        && roomPrice(p, r) >= min && (!max || roomPrice(p, r) <= max)),
+        && r.month_price >= min && (!max || r.month_price <= max)),
     }))
     .filter((x) => x.rooms.length > 0);
-  const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => roomPrice(x.p, r)));
+  const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => r.month_price)); // งบ/เรียงราคา ใช้ค่าห้องต่อเดือน ตรงกับราคาบนการ์ด
   if (f.sort === 'lo') posts.sort((a, b) => minPrice(a) - minPrice(b));
   else if (f.sort === 'hi') posts.sort((a, b) => minPrice(b) - minPrice(a));
   else if (f.sort === 'rev') posts.sort((a, b) => (b.p.reviews?.length ?? 0) - (a.p.reviews?.length ?? 0));

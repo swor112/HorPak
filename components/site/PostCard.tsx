@@ -11,7 +11,10 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
   const photo = [...p.post_photos].sort((a, b) => a.sort - b.sort)[0];
   const free = rooms.filter((r) => !lockedSet.has(r.id));
   const stars = p.reviews?.length ? (p.reviews.reduce((s, r) => s + r.stars, 0) / p.reviews.length).toFixed(1) : null;
-  const lo = rooms.length ? Math.min(...rooms.map((r) => roomPrice(p, r))) : Math.min(...p.rooms.map((r) => roomPrice(p, r)));
+  // ราคาหลักบนการ์ด = ค่าห้องต่อเดือนเสมอ (ทั้งห้องว่างและขายต่อสัญญา) · ขายต่อสัญญาแสดงราคาขายต่อเป็นบรรทัดรอง
+  const shown = rooms.length ? rooms : p.rooms;
+  const lo = Math.min(...shown.map((r) => r.month_price));
+  const ask = p.kind === 'resale' ? Math.min(...shown.map((r) => roomPrice(p, r))) : null;
   return (
     <div className="item-w">
       <Link href={`/p/${p.id}`} className="item">
@@ -38,8 +41,9 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
           </div>
         </div>
         <div className="pr"><div>
-          <div className="price">{rooms.length > 1 ? 'เริ่ม ' : ''}{baht(lo)} <small>{p.kind === 'resale' ? 'บาท' : 'บาท/เดือน'}</small></div>
-          <div className="s">{p.kind === 'resale' ? 'ราคาขายต่อสัญญา' : 'ค่าห้องต่อเดือน'}</div>
+          <div className="price">{rooms.length > 1 ? 'เริ่ม ' : ''}{baht(lo)} <small>บาท/เดือน</small></div>
+          <div className="s">ค่าห้องต่อเดือน</div>
+          {ask != null && <div className="s ask">ขายต่อสัญญา <b>{baht(ask)}</b> บาท</div>}
         </div></div>
       </Link>
       <FavButton postId={p.id} liked={liked} uid={uid} />
