@@ -58,7 +58,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       setF({
         area: p.area as AreaKey, zone: p.zone, dorm: p.dorm_name, mapUrl: p.map_url ?? '', dist: p.distance_text ?? '',
         water: String(p.water_rate), elec: String(p.elec_rate), perk: p.perk ?? '', gender: (p.gender ?? 'mixed') as Gender,
-        amenities: p.amenities ?? [], description: p.description ?? '',
+        amenities: p.amenities ?? [], amenitiesNo: p.amenities_no ?? [], description: p.description ?? '',
       });
       setRooms([...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true })).map((r) => ({
         id: r.id, locked: locked.has(r.id),

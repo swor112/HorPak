@@ -105,10 +105,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           {!isOwner && !isAdmin && <ReportPost postId={p.id} loggedIn={!!user} />}
         </div>
 
-        {(p.description || p.amenities?.length > 0) && (
+        {(p.description || p.amenities?.length > 0 || p.amenities_no?.length > 0) && (
           <div className="box"><h2>{t('รายละเอียดหอ', 'About this dorm')}</h2>
-            {p.amenities?.length > 0 && <div className="amen-list">
-              {p.amenities.map((k) => <span key={k} className="amen-chip">{amenEn(lang, k, amenityLabel(amenLabels, k))}</span>)}
+            {(p.amenities?.length > 0 || p.amenities_no?.length > 0) && <div className="amen-list">
+              {(p.amenities ?? []).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip yes" aria-label={t(`มี${n}`, `Has ${n}`)}><i aria-hidden>✓</i>{n}</span>; })}
+              {(p.amenities_no ?? []).map((k) => { const n = amenEn(lang, k, amenityLabel(amenLabels, k)); return <span key={k} className="amen-chip no" aria-label={t(`ไม่มี${n}`, `No ${n}`)}><i aria-hidden>✗</i>{n}</span>; })}
             </div>}
             {p.description && <p className="desc">{p.description}</p>}
           </div>
