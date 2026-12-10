@@ -43,7 +43,7 @@ export default async function Header() {
     <>
       <header className="nav2"><div className="wrap"><div className="bar2">
         <Link href="/" className="brand" aria-label={t('หอชัวร์ มหาสารคาม หน้าแรก', 'HorSure Maha Sarakham home')}>
-          <span className="mark"><Icon name="home" size={26} /></span>
+          <img src="/logo.png" alt="" className="mark" width={42} height={42} />
           <span className="name"><b>{t('หอชัวร์', 'HorSure')}</b><small>{t('มหาสารคาม', 'Maha Sarakham')}</small></span>
         </Link>
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
