@@ -207,7 +207,7 @@ a.item{color:inherit;text-decoration:none}
 .amen-chip i{font-style:normal;font-weight:700;margin-inline-end:5px}
 .amen-chip.yes{border-color:color-mix(in srgb,#1f9d55 40%,var(--line));background:color-mix(in srgb,#1f9d55 10%,var(--card))}
 .amen-chip.yes i{color:#1f9d55}
-.amen-chip.no{color:var(--mute);background:var(--card)}
+.amen-chip.no{color:light-dark(#b3322a,#ff8a80);border-color:color-mix(in srgb,#d13c2f 40%,var(--line));background:color-mix(in srgb,#d13c2f 9%,var(--card))}
 .amen-chip.no i{color:#d13c2f}
 .amen-yn{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;background:var(--card);font-size:14px}
 .amen-yn .nm{flex:1;min-width:0}
