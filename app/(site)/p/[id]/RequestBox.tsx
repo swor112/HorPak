@@ -99,7 +99,7 @@ export default function RequestBox(p: Props) {
     if (p.locked) return <>{lockedNote}{othersList}</>;
     return <>
       <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>{t(`เข้าสู่ระบบเพื่อจอง${what}`, `Log in to book this ${what}`)}</Link>
-      <p className="note">{t(`ค่าจอง ${p.ratePct}% = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ห้องเต็มคืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}% = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the room is taken.`)}</p>
+      <p className="note">{t(`ค่าจอง ${p.ratePct}%${p.resale ? ' ของมูลค่าสัญญา' : ' ของค่าห้อง/เดือน'} = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ห้องเต็มคืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}%${p.resale ? " of the lease price" : " of monthly rent"} = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the room is taken.`)}</p>
     </>;
   }
 
@@ -183,7 +183,7 @@ export default function RequestBox(p: Props) {
         <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => { setErr(''); setOpen(true); }}>
           {full ? t(`จองค้างชำระครบ ${p.maxReq} ห้องแล้ว`, `You already have ${p.maxReq} unpaid bookings`) : t(`จอง${thisOne}`, `Book ${thisOne}`)}
         </button>
-        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}% = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ห้องเต็มคืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the room is taken`)}</p>
+        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}%{p.resale ? t(' ของมูลค่าสัญญา', ' of the lease price') : t(' ของค่าห้อง/เดือน', ' of monthly rent')} = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ห้องเต็มคืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the room is taken`)}</p>
       </>}
 
       <div className={`modal${open ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bkT" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
