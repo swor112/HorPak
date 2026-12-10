@@ -151,7 +151,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     type NRow = { id: number; kind: string; audience: string; title: string; body: string | null; link: string | null; created_at: string };
     const { data: nsData } = await sb.rpc('admin_list_notifications', { p_limit: 50 });
     const ns = (nsData ?? []) as NRow[];
-    const AUD_TH: Record<string, string> = { all: 'ทุกบัญชี', seeker: 'ผู้หาห้อง', seller: 'คนลงประกาศ' };
+    const AUD_TH: Record<string, string> = { all: 'ทุกบัญชี', seeker: 'ผู้หาห้อง', seller: 'บัญชียืนยันตัวตนแล้ว' };
     const KIND_N: Record<string, string> = { news: 'ข่าวสาร', update: 'อัปเดตเว็บ', admin: 'ประกาศจากทีมงาน' };
     body = (
       <>
