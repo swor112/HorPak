@@ -63,8 +63,8 @@ function PostForm() {
       <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
       <p className="note" style={{ marginBottom: 16 }}>{tx('ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน', 'Free, no fees. First choose the listing type.')}</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><span>{tx('ลงหลายห้องในประกาศเดียว แต่ละห้องตั้งราคาเองได้', 'List several rooms in one post, each with its own price')}</span><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
-        <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><span>{tx('ต้องย้ายออกก่อนครบสัญญา หาคนมารับห้องและเงินประกันต่อ', 'Moving out early? Find someone to take over your room and deposit')}</span><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
+        <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
       </div>
     </div>
   );
