@@ -9,12 +9,12 @@ import { useT } from './LangProvider';
 
 export type PostFieldsValue = {
   area: AreaKey; zone: string; dorm: string; mapUrl: string; dist: string;
-  water: string; elec: string; perk: string; gender: Gender; amenities: string[]; description: string;
+  water: string; elec: string; perk: string; gender: Gender; amenities: string[]; amenitiesNo: string[]; description: string;
 };
 
 export const emptyPostFields = (): PostFieldsValue => ({
   area: 'mu', zone: AREAS.mu.z[0], dorm: '', mapUrl: '', dist: '', water: '', elec: '', perk: '',
-  gender: 'mixed', amenities: [], description: '',
+  gender: 'mixed', amenities: [], amenitiesNo: [], description: '',
 });
 
 /**
@@ -41,8 +41,13 @@ export function ContactWarn({ text }: { text: string }) {
 export default function PostFields({ v, onChange, rs, amenities = AMENITIES as Amenity[] }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; amenities?: Amenity[] }) {
   const { lang, t } = useT();
   const set = <K extends keyof PostFieldsValue>(k: K, val: PostFieldsValue[K]) => onChange({ ...v, [k]: val });
-  const toggle = (key: string) =>
-    set('amenities', v.amenities.includes(key) ? v.amenities.filter((a) => a !== key) : [...v.amenities, key]);
+  /** ✓ = มี, ✗ = ไม่มี, กดซ้ำ = ไม่ระบุ */
+  const mark = (key: string, has: boolean) => {
+    const yes = v.amenities.filter((a) => a !== key), no = v.amenitiesNo.filter((a) => a !== key);
+    const cur = v.amenities.includes(key) ? true : v.amenitiesNo.includes(key) ? false : null;
+    if (cur !== has) (has ? yes : no).push(key);
+    onChange({ ...v, amenities: yes, amenitiesNo: no });
+  };
   const mapBad = v.mapUrl.trim() !== '' && !isGoogleMapsUrl(v.mapUrl.trim());
 
   return (
@@ -79,13 +84,19 @@ export default function PostFields({ v, onChange, rs, amenities = AMENITIES as A
           </select>
         </>}
         <label style={{ marginTop: 10 }}>{t('สิ่งอำนวยความสะดวก', 'Amenities')}</label>
+        <div className="note" style={{ margin: '0 0 4px' }}>{t('กด ✓ ถ้ามี · กด ✗ ถ้าไม่มี · กดซ้ำเพื่อยกเลิก', 'Tap ✓ if available, ✗ if not; tap again to clear')}</div>
         <div className="amen-pick">
           {amenities.length === 0 && <span className="note">{t('ยังไม่มีรายการให้เลือก', 'Nothing to choose yet')}</span>}
-          {amenities.map((a) => (
-            <label key={a.key} className={`chk amen ${v.amenities.includes(a.key) ? 'on' : ''}`}>
-              <input type="checkbox" checked={v.amenities.includes(a.key)} onChange={() => toggle(a.key)} /> {amenEn(lang, a.key, a.label)}
-            </label>
-          ))}
+          {amenities.map((a) => {
+            const yes = v.amenities.includes(a.key), no = v.amenitiesNo.includes(a.key), name = amenEn(lang, a.key, a.label);
+            return (
+              <div key={a.key} className={`amen-yn ${yes ? 'yes' : no ? 'no' : ''}`} role="group" aria-label={name}>
+                <span className="nm">{name}</span>
+                <button type="button" className="y" aria-pressed={yes} aria-label={t(`มี${name}`, `Has ${name}`)} onClick={() => mark(a.key, true)}>✓</button>
+                <button type="button" className="n" aria-pressed={no} aria-label={t(`ไม่มี${name}`, `No ${name}`)} onClick={() => mark(a.key, false)}>✗</button>
+              </div>
+            );
+          })}
         </div>
         <label htmlFor="pdesc" style={{ marginTop: 10 }}>{t('รายละเอียดเพิ่มเติม', 'More details')}</label>
         <textarea id="pdesc" rows={7} maxLength={MAXLEN.description} value={v.description} onChange={(e) => set('description', e.target.value)}
@@ -114,6 +125,7 @@ export const postFieldsToRow = (v: PostFieldsValue, rs: boolean) => ({
   perk: rs ? null : v.perk.trim() || null,
   gender: rs ? 'mixed' : v.gender,
   amenities: v.amenities,
+  amenities_no: v.amenitiesNo.filter((k) => !v.amenities.includes(k)),
   description: v.description.trim() || null,
 });
 
