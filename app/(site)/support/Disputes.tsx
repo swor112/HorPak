@@ -36,6 +36,10 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
+  // มาจากปุ่ม "ขอคืนเงิน": เลื่อนลงมาที่ฟอร์ม (ฟอร์มโหลดทีหลังหน้า จึงเลื่อนเองหลังโหลดเสร็จ)
+  useEffect(() => {
+    if ((pays.length || disps.length) && location.hash === '#refund') document.getElementById('refund')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [pays.length, disps.length]);
 
   const active = new Set(disps.filter((d) => d.status === 'open' || d.status === 'investigating').map((d) => d.payment_id));
   const payLabel = (p: Pay) => en ? `${PAYKIND_EN[p.kind]} ฿${baht(p.amount)} · ${fmtTime(p.reviewed_at)} · ${p.ref}` : `${PAY_KIND[p.kind]} ${baht(p.amount)} บาท · ${fmtTime(p.reviewed_at)} · ${p.ref}`;
@@ -53,7 +57,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
 
   if (!pays.length && !disps.length) return null;
   return (
-    <div className="box">
+    <div className="box" id="refund">
       <h2>{t('ปัญหาการชำระเงิน / ขอเงินคืน', 'Payment problems / refunds')}</h2>
       {disps.map((d) => (
         <div className="adm-row" key={d.id}>

@@ -113,7 +113,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
           const item = x.p.kind === 'resale' ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
           return (
             <div className="ord" key={q.id} style={{ display: 'block' }}>
-              <div><b>{khun(q.nickname)}</b> {t('จองห้อง', 'booked room')} {x.r.room_no} ({x.p.dorm_name}) · {t('ย้ายเข้า', 'move-in')} {q.move_month} · {t('งบ', 'budget')} {q.budget}<br />
+              <div><b>{khun(q.nickname)}</b> {t('จองห้อง', 'booked room')} {x.r.room_no} ({x.p.dorm_name}){q.move_month && <> · {t('ย้ายเข้า', 'move-in')} {q.move_month}</>}{q.budget && <> · {t('งบ', 'budget')} {q.budget}</>}<br />
                 <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(q.created_at)}</span><br />
                 {q.status === 'stpay' && <span className="pill lockp">{t('กำลังชำระค่าจอง · ถึง', 'Paying booking fee · until')} {fmtTime(q.student_deadline!)}</span>}
                 {q.status === 'open' && <span className="pill resv">{t(`ติดจอง · ชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว`, `Reserved · ฿${baht(q.student_fee)} fee paid`)}</span>}

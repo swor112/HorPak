@@ -49,15 +49,17 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   let mine: RequestRow[] = [];
   let activeCount = 0;
   let pendingSlip = new Set<number>();
+  const paidOf = new Map<number, number>();
   if (user) {
     const [{ data: rq }, { data: pays }] = await Promise.all([
       sb.from('requests').select('*').eq('student_id', user.id).order('created_at', { ascending: false }),
-      sb.from('payments').select('request_id').eq('payer_id', user.id).eq('status', 'pending'),
+      sb.from('payments').select('id,request_id,status').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
     ]);
     const all = (rq ?? []) as RequestRow[];
     activeCount = all.filter((r) => r.status === 'stpay').length;
     mine = all.filter((r) => rooms.some((x) => x.id === r.room_id));
-    pendingSlip = new Set((pays ?? []).map((x) => x.request_id as number));
+    pendingSlip = new Set((pays ?? []).filter((x) => x.status === 'pending').map((x) => x.request_id as number));
+    for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) paidOf.set(x.request_id, x.id);
   }
   const isOwner = user?.id === p.owner_id;
   // ห้องที่กำลังชำระค่าจองอยู่แสดงก่อน · ห้องที่จองสำเร็จแล้วกดดูได้จากตาราง (ห้องที่แสดงแรกคือห้องว่างห้องถัดไป)
@@ -119,13 +121,13 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         )}
 
         <div className="box"><h2>{p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
-          <table className="rooms-t"><thead><tr><th>{t('ห้อง', 'Room')}</th><th>{t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th><th>{p.kind === 'resale' ? t('มูลค่าสัญญา', 'Lease price') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
+          <table className="rooms-t"><thead><tr><th>{t('ห้อง', 'Room')}</th><th>{t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));
               return (
                 <tr key={r.id} className={r.id === picked?.id ? 'on' : ''}>
                   <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td><td>{r.floor}</td><td>{ac(r.is_air)}</td>
-                  <td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td><td>{baht(r.deposit)} {t('บ.', '฿')}</td>
+                  {p.kind === 'resale' && <td><b>{baht(roomPrice(p, r))} {t('บ.', '฿')}</b></td>}<td>{baht(r.month_price)} {t('บ.', '฿')}</td><td>{baht(r.deposit)} {t('บ.', '฿')}</td>
                   <td>{r.status === 'rented' ? <span className="pill red">{t('เต็ม', 'Taken')}</span>
                     : r.status === 'reserved' ? <span className="pill resv">{t('ติดจอง', 'Reserved')}{me?.status === 'open' ? t(' (คุณจอง)', ' (yours)') : ''}</span>
                     : me ? <span className="pill lockp">{t('ล็อกไว้ให้คุณ รอชำระ', 'Held for you, awaiting payment')}</span>
@@ -165,15 +167,16 @@ export default async function PostPage({ params, searchParams }: { params: Promi
 
       <aside className="side"><div className="box">
         {picked && <>
+          {p.kind === 'resale' && <div className="note" style={{ margin: 0 }}>{t('มูลค่าสัญญา (ราคาขายต่อ)', 'Lease price (resale)')}</div>}
           <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? t('บาท', '฿') : t('บาท/เดือน', '฿/month')}</small></div>
-          <div className="note" style={{ margin: 0 }}>{t('ห้อง', 'Room')} {picked.room_no} · {ac(picked.is_air)} {t('ชั้น', 'floor')} {picked.floor} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
+          <div className="note" style={{ margin: 0 }}>{t('ห้อง', 'Room')} {picked.room_no} · {ac(picked.is_air)} {t('ชั้น', 'floor')} {picked.floor}{p.kind === 'resale' && <> · {t('ค่าห้อง', 'rent')} {t(`${baht(picked.month_price)} บาท/เดือน`, `฿${baht(picked.month_price)}/month`)}</>} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
             roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
-            uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)}
+            uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)} paidId={myReq ? paidOf.get(myReq.id) ?? null : null}
             others={others.map((r) => ({ id: r.id, label: `${t('ห้อง', 'Room')} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />
         </>}
