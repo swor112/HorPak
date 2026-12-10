@@ -8,6 +8,7 @@ import ThemeToggle from './ThemeToggle';
 import NotifBell from './NotifBell';
 import LangToggle from './LangToggle';
 import { getT } from '@/lib/i18n-server';
+import BookingBar, { type HoldItem } from './BookingBar';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
@@ -22,6 +23,22 @@ export default async function Header() {
     ? await sb.from('posts').select('id', { count: 'exact', head: true }).eq('owner_id', user.id).neq('status', 'closed')
     : { count: 0 };
   const seller = !!user && (profile?.account_type !== 'seeker' || (myPosts ?? 0) > 0);
+  // การจองที่ล็อกห้องไว้รอชำระ → แถบนับถอยหลังใต้หัวเว็บทุกหน้า
+  let holds: HoldItem[] = [];
+  if (user) {
+    const { data: rq } = await sb.from('requests').select('id,room_id,student_deadline,rooms(room_no,post_id,posts(dorm_name,kind))')
+      .eq('student_id', user.id).eq('status', 'stpay').not('student_deadline', 'is', null);
+    const list = (rq ?? []) as unknown as { id: number; room_id: number; student_deadline: string; rooms: { room_no: string; post_id: number; posts: { dorm_name: string; kind: string } } | null }[];
+    if (list.length) {
+      const { data: pend } = await sb.from('payments').select('request_id').eq('payer_id', user.id).eq('status', 'pending').in('request_id', list.map((r) => r.id));
+      const pending = new Set((pend ?? []).map((x) => x.request_id as number));
+      holds = list.filter((r) => r.rooms).map((r) => ({
+        id: r.id, deadline: r.student_deadline, pending: pending.has(r.id),
+        href: `/p/${r.rooms!.post_id}?room=${r.room_id}`,
+        label: `${r.rooms!.posts.dorm_name} ${r.rooms!.posts.kind === 'resale' ? t('(ขายต่อสัญญา)', '(lease resale)') : t(`ห้อง ${r.rooms!.room_no}`, `room ${r.rooms!.room_no}`)}`,
+      }));
+    }
+  }
   return (
     <>
       <header className="nav2"><div className="wrap"><div className="bar2">
@@ -48,6 +65,7 @@ export default async function Header() {
                 </div>
                 {profile?.role === 'admin' && <Link href="/admin" className="am-i"><Icon name="shield" /><span>{t('หน้าแอดมิน', 'Admin')}</span></Link>}
                 <Link href="/account" className="am-i"><Icon name="user" /><span>{t('ข้อมูลของฉัน', 'My profile')}</span></Link>
+                <Link href="/mine" className="am-i"><Icon name="calendar" /><span>{t('การจองของฉัน / ขอคืนเงิน', 'My bookings / refunds')}</span></Link>
                 <Link href="/support" className="am-i"><Icon name="chat" /><span>{t('ติดต่อทีมงาน', 'Contact us')}</span></Link>
                 <SignOutButton className="am-i am-out" />
               </div>
@@ -55,6 +73,7 @@ export default async function Header() {
           ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>{t('เข้าสู่ระบบ', 'Log in')}</span></Link>}
         </nav>
       </div></div></header>
+      {!banned && <BookingBar items={holds} />}
       {banned && (
         <div className="ban-bar"><div className="wrap">
           <b>{t('บัญชีนี้ถูกระงับ', 'This account is suspended')}</b> ({profile?.ban_reason}) {t('ยังดูประกาศได้ แต่ลงประกาศ จองห้อง และชำระเงินไม่ได้', 'You can still browse, but cannot post, book or pay.')}

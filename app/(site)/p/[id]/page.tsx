@@ -49,15 +49,17 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   let mine: RequestRow[] = [];
   let activeCount = 0;
   let pendingSlip = new Set<number>();
+  const paidOf = new Map<number, number>();
   if (user) {
     const [{ data: rq }, { data: pays }] = await Promise.all([
       sb.from('requests').select('*').eq('student_id', user.id).order('created_at', { ascending: false }),
-      sb.from('payments').select('request_id').eq('payer_id', user.id).eq('status', 'pending'),
+      sb.from('payments').select('id,request_id,status').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
     ]);
     const all = (rq ?? []) as RequestRow[];
     activeCount = all.filter((r) => r.status === 'stpay').length;
     mine = all.filter((r) => rooms.some((x) => x.id === r.room_id));
-    pendingSlip = new Set((pays ?? []).map((x) => x.request_id as number));
+    pendingSlip = new Set((pays ?? []).filter((x) => x.status === 'pending').map((x) => x.request_id as number));
+    for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) paidOf.set(x.request_id, x.id);
   }
   const isOwner = user?.id === p.owner_id;
   // ห้องที่กำลังชำระค่าจองอยู่แสดงก่อน · ห้องที่จองสำเร็จแล้วกดดูได้จากตาราง (ห้องที่แสดงแรกคือห้องว่างห้องถัดไป)
@@ -174,7 +176,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
-            uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)}
+            uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)} paidId={myReq ? paidOf.get(myReq.id) ?? null : null}
             others={others.map((r) => ({ id: r.id, label: `${t('ห้อง', 'Room')} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />
         </>}

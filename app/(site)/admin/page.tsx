@@ -117,7 +117,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {' · '}{b.status === 'open' ? <span className="pill ok">ชำระ {baht(b.student_fee)} บาทแล้ว</span>
                 : b.status === 'stpay' ? <span className="pill lockp">รอชำระ {baht(b.student_fee)} บาท ถึง {b.student_deadline && fmtTime(b.student_deadline)}</span>
                 : <span className="pill">{b.status === 'expired' ? 'ยกเลิกแล้ว · ต้องคืนเงิน' : b.status}</span>}
-              <br /><span className="note">จอง {fmtTime(b.created_at)}{b.discount_code && <> · รหัส {b.discount_code}</>} · ย้ายเข้า {b.move_month ?? '-'} · งบ {b.budget ?? '-'}</span>
+              <br /><span className="note">จอง {fmtTime(b.created_at)}{b.discount_code && <> · รหัส {b.discount_code}</>} {b.move_month && <> · ย้ายเข้า {b.move_month}</>}{b.budget && <> · งบ {b.budget}</>}</span>
               <table className="kv" style={{ marginTop: 6 }}><tbody>
                 <tr><th>ผู้จอง</th><td>คุณ{b.nickname} · {st?.phone ?? '-'} · LINE {st?.line_id ?? '-'} · <Link href={`/admin?tab=users&u=${b.student_id}`}>ดูบัญชี</Link></td></tr>
                 <tr><th>ผู้ลงประกาศ</th><td>{post?.poster_name ?? '-'} · {ow?.phone ?? '-'} · LINE {ow?.line_id ?? '-'}</td></tr>

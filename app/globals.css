@@ -799,3 +799,18 @@ header.nav2 .acct-t{display:none}
   .adm-menu .adm-g+.adm-g{border-top:0;padding-top:0;margin-top:0}
 }
 @media(max-width:520px){.adm-menu .adm-nav{grid-template-columns:minmax(0,1fr)}.adm-menu .adm-g+.adm-g{border-top:1px solid var(--line);padding-top:6px}}
+
+/* แถบ "กำลังจอง" ใต้หัวเว็บ: เวลาที่เหลือในการชำระค่าจอง */
+.hold-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;box-shadow:0 -4px 16px rgb(0 0 0/.12);padding-bottom:max(8px,env(safe-area-inset-bottom));background:light-dark(#eef2ff,#1c2240);border-top:1px solid light-dark(#c7d0ff,#2e3768);color:light-dark(#2f3da8,#c7d0ff);padding-top:8px;font-size:14px}
+body:has(.hold-bar){padding-bottom:84px}
+.hold-bar.hot{background:light-dark(#fff4e5,#2c2414);border-color:light-dark(#f5c98a,#5a4420);color:var(--warn)}
+.hold-bar.over{background:light-dark(#fdecec,#3a1717);border-color:light-dark(#f3c2c2,#5c2525);color:light-dark(#8a1f1f,#ffb4b4)}
+.hold-bar.wait{background:var(--okbg);border-color:color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ok)}
+.hold-in{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hold-txt{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.hold-txt>span{font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hold-clock{font:700 17px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.hold-more{font-size:12px;color:inherit;text-decoration:underline}
+.hold-btn{flex:none;background:var(--p);color:#fff;border-radius:999px;padding:8px 14px;font-weight:600;text-decoration:none;white-space:nowrap}
+.hold-bar.hot .hold-btn{background:#c2410c}.hold-bar.over .hold-btn{background:#c62828}.hold-bar.wait .hold-btn{background:var(--ok)}
+.refund-b{border-color:light-dark(#f3c2c2,#5c2525);color:light-dark(#c62828,#ff8a80)}

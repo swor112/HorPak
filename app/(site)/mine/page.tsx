@@ -18,11 +18,14 @@ export default async function MinePage() {
   const [{ data }, { data: st }, { data: pays }] = await Promise.all([
     sb.from('requests').select('*,rooms(*,posts(id,kind,dorm_name))').eq('student_id', user.id).order('created_at', { ascending: false }),
     sb.from('app_settings').select('*').single(),
-    sb.from('payments').select('request_id').eq('payer_id', user.id).eq('status', 'pending'),
+    sb.from('payments').select('id,request_id,status').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
   ]);
   const s = st as Settings;
   const rows = (data ?? []) as unknown as Row[];
-  const pendingReq = new Set((pays ?? []).map((x) => x.request_id));
+  const pendingReq = new Set((pays ?? []).filter((x) => x.status === 'pending').map((x) => x.request_id));
+  // รายการชำระที่สำเร็จของแต่ละการจอง → ปุ่มขอคืนเงินเปิดฟอร์มพร้อมเลือกรายการนี้ไว้ให้
+  const paidOf = new Map<number, number>();
+  for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) paidOf.set(x.request_id, x.id);
   const active = rows.filter((r) => r.status === 'stpay').length;
 
   const pill = (r: Row) => ({
@@ -48,7 +51,7 @@ export default async function MinePage() {
           return (
             <div className="ord" key={r.id} style={{ display: 'block' }}>
               <div><b>{post.dorm_name} {t('ห้อง', 'room')} {r.rooms.room_no}</b> · {r.rooms.is_air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan')}<br />
-                <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(r.created_at)}, {t('ย้ายเข้า', 'move-in')} {r.move_month}{r.student_fee ? t(` · ค่าจอง ${baht(r.student_fee)} บาท`, ` · booking fee ฿${baht(r.student_fee)}`) : ''}</span><br />{pill(r)}
+                <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(r.created_at)}{r.move_month && <>, {t('ย้ายเข้า', 'move-in')} {r.move_month}</>}{r.student_fee ? t(` · ค่าจอง ${baht(r.student_fee)} บาท`, ` · booking fee ฿${baht(r.student_fee)}`) : ''}</span><br />{pill(r)}
                 {r.discount_code && r.status === 'open' && <div className="note" style={{ marginTop: 4 }}>{t('รหัสการจอง', 'Booking code')} <b style={{ color: 'var(--ink)' }}>{r.discount_code}</b> {t(`แจ้งเจ้าของหอเพื่อลดค่าห้อง ${baht(r.student_fee)} บาท`, `show it to the dorm owner to get ฿${baht(r.student_fee)} off your rent`)}</div>}
               </div>
               {r.status === 'stpay' && r.student_deadline && (
@@ -58,7 +61,7 @@ export default async function MinePage() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : t('ดูห้อง', 'View room')}</Link>
                 {r.discount_code && <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}#reviews`}>★ {t('รีวิวหอนี้', 'Review this dorm')}</Link>}
-                {r.discount_code && <Link className="btn sec" href="/support">{t('มีปัญหา / ขอคืนเงิน', 'Problem / refund')}</Link>}
+                {paidOf.has(r.id) && <Link className="btn sec refund-b" href={`/support?pay=${paidOf.get(r.id)}#refund`}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>}
               </div>
             </div>
           );

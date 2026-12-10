@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { CANCEL_REASONS, MONTHS } from '@/lib/config';
+import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
 import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
 import { useT } from '@/components/site/LangProvider';
@@ -13,7 +13,7 @@ import { fixed, type T } from '@/lib/i18n';
 type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean;
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
-  fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean;
+  fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
 };
 
@@ -21,9 +21,6 @@ const left = (t: T, ms: number) => {
   const m = Math.max(1, Math.ceil(ms / 60000));
   return m >= 60 ? `${Math.floor(m / 60)} ${t('ชม.', 'h')}${m % 60 ? ` ${m % 60} ${t('นาที', 'min')}` : ''}` : `${m} ${t('นาที', 'min')}`;
 };
-/** งบที่ส่งเข้าฐานข้อมูลเป็นภาษาไทย (เจ้าของหออ่าน) · แสดงตามภาษาที่เลือก */
-const BUDGET_OPTS: [string, string][] = [['ไม่ระบุ', 'Not specified'], ['ไม่เกิน 2,500', 'Up to 2,500'], ['2,500–3,000', '2,500–3,000'], ['3,000–3,500', '3,000–3,500'], ['3,500 ขึ้นไป', '3,500 and up']];
-const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** นับถอยหลังเวลาที่จองห้องเดิมซ้ำได้ (อัปเดตทุก 30 วินาที) */
 function useCountdown(until: string | null) {
@@ -48,19 +45,13 @@ export default function RequestBox(p: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [f, setF] = useState({ nick: '', phone: '', line: '', move: '', budget: 'ไม่ระบุ', ok: false });
+  const [f, setF] = useState({ nick: '', phone: '', line: '', ok: false });
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
   const waitMs = useCountdown(p.againAt);
   const what = p.resale ? t('สัญญา', 'lease') : t('ห้อง', 'room');
   const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
   const thisOne = p.resale ? t('สัญญานี้', 'this lease') : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
-
-  const months = useMemo(() => {
-    const now = new Date();
-    // ค่าที่บันทึกเป็นภาษาไทย (เจ้าของหออ่าน) · label ตามภาษาที่เลือก
-    return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); return { v: `${MONTHS[d.getMonth()]} ${(d.getFullYear() + 543) % 100}`, en: `${MONTHS_EN[d.getMonth()]} ${d.getFullYear()}` }; });
-  }, []);
 
   // เปิดหน้าแจ้งยอด: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
   useEffect(() => {
@@ -118,7 +109,8 @@ export default function RequestBox(p: Props) {
         <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>{t('รหัสการจอง', 'Booking code')}</div><code>{contact?.discount_code ?? r.discount_code}</code>
           <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของหอ ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the dorm owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
         {contact && <div className="alert" style={{ marginTop: 8 }}>{t(`ตอนโอน${priceWord} ชื่อบัญชีปลายทางต้องเป็น`, `When you pay the ${priceWord}, the receiving account name must be`)} <b>{contact.name}</b> {t('ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว', 'If it differs, do not transfer and')}<Link href="/support">{t('แจ้งทีมงาน', 'tell our team')}</Link></div>}
-        <p className="note">{t('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ', 'Room taken, a mistake, or not satisfied?')} <Link href="/support">{t('ขอคืนเงินเต็มจำนวน', 'Request a full refund')}</Link> {t(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`)}</p>
+        <p className="note">{t('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund')} {t(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`)}</p>
+        <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
       </div>
       {othersList}
     </>
@@ -165,7 +157,7 @@ export default function RequestBox(p: Props) {
   const book = async () => {
     if (!f.nick.trim() || !f.phone.trim() || !f.line.trim() || !f.ok) return setErr(t('กรอกชื่อเล่น เบอร์โทร LINE ID แล้วติ๊กช่องยินยอมก่อน', 'Fill in nickname, phone and LINE ID, then tick the consent box.'));
     setErr(''); setBusy(true);
-    const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: f.move || months[0].v, p_budget: f.budget });
+    const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: null, p_budget: null });
     setBusy(false);
     if (error) return setErr(errText(error));
     setOpen(false);
@@ -200,8 +192,6 @@ export default function RequestBox(p: Props) {
             <div className="grid2" style={{ margin: '10px 0' }}>
               <div><label htmlFor="mPhone">{t('เบอร์โทร', 'Phone')} <em>*</em></label><input id="mPhone" type="tel" inputMode="tel" maxLength={20} value={f.phone} onChange={set('phone')} /></div>
               <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
-              <div><label htmlFor="mMove">{t('ย้ายเข้าเดือน', 'Move-in month')}</label><select id="mMove" value={f.move} onChange={set('move')}>{months.map((m) => <option key={m.v} value={m.v}>{lang === 'en' ? m.en : m.v}</option>)}</select></div>
-              <div><label htmlFor="mBud">{t('งบต่อเดือน', 'Monthly budget')}</label><select id="mBud" value={f.budget} onChange={set('budget')}>{BUDGET_OPTS.map(([v, en]) => <option key={v} value={v}>{lang === 'en' ? en : v}</option>)}</select></div>
             </div>
             <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> {t('ยินยอมให้เจ้าของโพสต์และทีมงานเห็นชื่อเล่น เบอร์ และ LINE หลังชำระค่าจอง', 'I agree that the poster and our team can see my nickname, phone and LINE after I pay')}</label>
           </div>
