@@ -96,11 +96,13 @@ export function UserActions({ userId, banned, role, isSelf }: { userId: string; 
   );
 }
 
-/* ---------------- รีวิว: ซ่อน / เปิดคืน ---------------- */
-export function ReviewToggle({ id, hidden }: { id: number; hidden: boolean }) {
+/* ---------------- รีวิว: ซ่อน / เปิดคืน · ลบคำตอบของเจ้าของโพสต์ ---------------- */
+export function ReviewToggle({ id, hidden, hasReply = false }: { id: number; hidden: boolean; hasReply?: boolean }) {
   const { busy, err, run } = useRpc();
-  return <span>
+  return <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
     <button className="btn sec" disabled={busy} onClick={() => run('admin_set_review_hidden', { p_id: id, p_hidden: !hidden })}>{hidden ? 'เปิดรีวิวคืน' : 'ซ่อนรีวิว'}</button>
+    {hasReply && <button className="btn sec" disabled={busy}
+      onClick={() => confirm('ลบคำตอบของผู้ลงประกาศ? (ย้อนกลับไม่ได้ · เจ้าของตอบใหม่ได้)') && run('admin_clear_review_reply', { p_id: id })}>ลบคำตอบ</button>}
     {err && <span className="err">{err}</span>}
   </span>;
 }
