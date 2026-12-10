@@ -10,8 +10,8 @@
 // ค่าลับตั้งใน Supabase > Edge Functions > Secrets:
 //   SLIPOK_BRANCH_ID   รหัสสาขาจากหน้า SlipOK (ตัวเลขท้าย URL ของ API)
 //   SLIPOK_API_KEY     API key ของสาขานั้น
-//   PROMPTPAY_ID       เลขพร้อมเพย์ที่รับเงิน (ค่าเดียวกับ NEXT_PUBLIC_PROMPTPAY_ID) · ใช้เทียบบัญชีผู้รับในสลิปอีกชั้น
-//                      ไม่ตั้งค่านี้ = สลิปที่ยอดถูกต้องจะไปรอทีมงานตรวจเอง (ไม่อนุมัติอัตโนมัติ)
+//   PROMPTPAY_ID       (ไม่บังคับ) เลขพร้อมเพย์ที่รับเงิน ใช้เทียบบัญชีผู้รับในสลิปอีกชั้น
+//                      ไม่ตั้ง = ใช้เลขเดียวกับ NEXT_PUBLIC_PROMPTPAY_ID ด้านล่าง (เลขนี้เปิดเผยอยู่แล้วในหน้าชำระเงิน)
 // ตั้งบัญชีรับเงิน (พร้อมเพย์เดียวกับ NEXT_PUBLIC_PROMPTPAY_ID) ในหน้า SlipOK ด้วย SlipOK จะตรวจบัญชีผู้รับให้
 // ถ้ายังไม่ตั้งค่า SlipOK ระบบยังใช้ได้: ทุกสลิปจะไปรอทีมงานตรวจในหน้าแอดมิน
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -40,6 +40,9 @@ const HARD_FAIL: Record<number, string> = {
   1014: 'บัญชีผู้รับในสลิปไม่ใช่บัญชีของหอชัวร์ กรุณาสแกน QR ในหน้าชำระเงินแล้วโอนใหม่',
 };
 
+/** เลขพร้อมเพย์ของเว็บ (ตรงกับ NEXT_PUBLIC_PROMPTPAY_ID) · ถ้าเปลี่ยนเลข ให้แก้ทั้งสองที่หรือตั้ง secret PROMPTPAY_ID */
+const PROMPTPAY_DEFAULT = '0630344102';
+
 /** ตัวเลขที่เห็นในเลขบัญชีผู้รับของสลิป (ปิดบางหลักเป็น x) ตรงกับเลขพร้อมเพย์ของเว็บไหม (เทียบจากท้าย)
  *  'match' = หลักที่เห็นตรงทั้งหมดและเห็นอย่างน้อย 4 หลัก · 'mismatch' = มีหลักที่ไม่ตรง · 'unknown' = ข้อมูลไม่พอ */
 function maskedMatch(masked: unknown, id: string): 'match' | 'mismatch' | 'unknown' {
@@ -58,8 +61,7 @@ function maskedMatch(masked: unknown, id: string): 'match' | 'mismatch' | 'unkno
 
 /** บัญชีผู้รับในสลิปเป็นพร้อมเพย์ของเว็บไหม (ไม่พึ่งการตั้งค่าในหน้า SlipOK อย่างเดียว) */
 function receiverCheck(receiver: any): 'match' | 'mismatch' | 'unknown' {
-  const id = env('PROMPTPAY_ID');
-  if (!id) return 'unknown';
+  const id = env('PROMPTPAY_ID') || PROMPTPAY_DEFAULT;
   // ชี้ขาดด้วยเลขพร้อมเพย์ (proxy) · เลขบัญชีธนาคารที่ผูกไว้อาจไม่ใช่เลขเดียวกัน จึงใช้ได้แค่ยืนยันว่าตรง ไม่ใช้ปฏิเสธ
   const proxy = maskedMatch(receiver?.proxy?.value, id);
   if (proxy !== 'unknown') return proxy;
@@ -161,7 +163,7 @@ Deno.serve(async (req) => {
     if (recv === 'unknown') {
       // ยืนยันบัญชีผู้รับเองไม่ได้ → ไม่อนุมัติอัตโนมัติ ให้ทีมงานตรวจ
       if (rq.status !== 'stpay') return json({ error: 'ระบบยืนยันบัญชีผู้รับไม่ได้ กรุณาติดต่อทีมงานที่หน้าขอความช่วยเหลือ' }, 400);
-      return toManual(user, requestId, path, `ยืนยันบัญชีผู้รับไม่ได้ (${env('PROMPTPAY_ID') ? 'ข้อมูลในสลิปไม่พอ' : 'ยังไม่ได้ตั้ง PROMPTPAY_ID'})`, null);
+      return toManual(user, requestId, path, 'ยืนยันบัญชีผู้รับไม่ได้ (ข้อมูลในสลิปไม่พอ)', null);
     }
     const check = {
       transRef: d.transRef, amount: d.amount, transDate: d.transDate, transTime: d.transTime,

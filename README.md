@@ -131,7 +131,7 @@ LINE (`ไลน์`, `line id`, `@ไอดี`), โซเชียล (เฟ
 Edge Function `supabase/functions/slip` ส่งสลิปไปตรวจกับ SlipOK (ยอดต้องตรง · บัญชีผู้รับต้องเป็นของเว็บ · สลิปห้ามซ้ำ) ผ่านแล้วยืนยันการจองทันที
 
 1. สมัคร SlipOK → สร้างสาขา → ผูกบัญชีรับเงินพร้อมเพย์เดียวกับ `NEXT_PUBLIC_PROMPTPAY_ID`
-2. Supabase → Edge Functions → Secrets: `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY`, `PROMPTPAY_ID` (เลขเดียวกับ `NEXT_PUBLIC_PROMPTPAY_ID` · ไม่ตั้ง = สลิปไปรอแอดมินตรวจ ไม่อนุมัติอัตโนมัติ)
+2. Supabase → Edge Functions → Secrets: `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY` · (ไม่บังคับ) `PROMPTPAY_ID` ถ้าเปลี่ยนเลขพร้อมเพย์ (ค่าเริ่มต้นเขียนไว้ใน `supabase/functions/slip/index.ts` ต้องตรงกับ `NEXT_PUBLIC_PROMPTPAY_ID`)
 3. Deploy: `supabase functions deploy slip` และ `supabase functions deploy line` (ข้อความแจ้งเตือนเปลี่ยน)
 
 ยังไม่ตั้งค่า SlipOK / SlipOK ล่ม / ธนาคารล่าช้า → สลิปไปรอที่แท็บ "ตรวจสลิป" ให้แอดมินอนุมัติเอง (ห้องยังล็อกไว้ให้)
