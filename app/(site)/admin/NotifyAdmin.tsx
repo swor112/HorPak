@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 
 const KINDS = { news: 'ข่าวสาร', update: 'อัปเดตเว็บ', admin: 'ประกาศจากทีมงาน' } as const;
-const AUD = { all: 'ทุกบัญชี', seeker: 'ผู้หาห้อง', seller: 'เจ้าของหอ + คนขายต่อสัญญา' } as const;
+const AUD = { all: 'ทุกบัญชี', seeker: 'ผู้หาห้อง', seller: 'ผู้ลงประกาศ + เจ้าของหอ (ยืนยันตัวตนแล้ว)' } as const;
 
 /** แอดมินส่งแจ้งเตือนขึ้นกระดิ่ง: เลือกประเภท/กลุ่ม → ดูตัวอย่าง → ยืนยันส่ง */
 export function NotifySend() {
