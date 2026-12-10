@@ -35,7 +35,7 @@ function PostForm() {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
-      if (!user) { const k = sp.get('kind'); return router.replace(`/login?mode=up${k === 'resale' ? '&type=resale' : k === 'rent' ? '&type=owner' : ''}&next=/post/new`); }
+      if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' ? '&type=owner' : ''}`); }
       setUid(user.id);
       const [{ data: p }, { data: st }, { data: am }] = await Promise.all([
         sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),

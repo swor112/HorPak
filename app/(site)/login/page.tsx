@@ -1,18 +1,14 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
-import Icon, { type IconName } from '@/components/site/Icon';
+import Icon from '@/components/site/Icon';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
 
-const TYPES: { id: AcctType; title: string; desc: string; icon: IconName }[] = [
-  { id: 'seeker', title: 'หาห้อง', desc: 'นักศึกษา / คนที่กำลังหาหอหรือรับสัญญาต่อ', icon: 'search' },
-  { id: 'owner', title: 'เจ้าของหอ', desc: 'ลงประกาศห้องว่าง หลายห้องในประกาศเดียว', icon: 'building' },
-  { id: 'resale', title: 'ขายต่อสัญญา', desc: 'ย้ายออกก่อนครบสัญญา หาคนมารับห้องต่อ', icon: 'swap' },
-];
+const TYPES = ['seeker', 'owner', 'resale'] as const;
 
 /** ส่วนหัวแบบเดียวกับหน้าแรก (รูปอาคาร + ชื่อเว็บ) แล้ววางการ์ดทับ */
 function Shell({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
@@ -46,32 +42,19 @@ function GoogleBtn({ label, onClick, busy }: { label: string; onClick: () => voi
   );
 }
 
-/** เข้าสู่ระบบ / สมัคร ด้วยบัญชี Google · สมัครใหม่เลือกประเภทบัญชีก่อน แล้วกรอกข้อมูลต่อที่หน้า /welcome */
+/** เข้าสู่ระบบด้วยบัญชี Google อย่างเดียว · ผู้ใช้ใหม่เลือกประเภทบัญชีและกรอกข้อมูลต่อที่หน้า /welcome */
 function LoginForm() {
-  const router = useRouter();
   const sp = useSearchParams();
   // รับเฉพาะ path ภายในเว็บ (ขึ้นต้นด้วย / ตัวเดียว) กันลิงก์หลอกพาไปเว็บปลอมหลังล็อกอิน
   const raw = sp.get('next') || '/';
   const next = /^\/(?![\/\\])/.test(raw) ? raw : '/';
-  const preType = sp.get('type');
-  const [mode, setMode] = useState<'in' | 'up' | 'email' | 'forgot'>(
-    sp.get('mode') === 'email' ? 'email' : sp.get('mode') === 'forgot' ? 'forgot' : sp.get('mode') === 'up' || preType ? 'up' : 'in');
+  // มาจากปุ่มลงประกาศ: ส่งประเภทบัญชีต่อไปให้หน้า /welcome เลือกไว้ให้
+  const t = sp.get('type');
+  const type = (TYPES as readonly string[]).includes(t ?? '') ? (t as AcctType) : null;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(sp.get('error') === 'google' ? 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองอีกครั้ง' : '');
-  const [info, setInfo] = useState('');
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
-  const [cool, setCool] = useState(0);
 
-  useEffect(() => {
-    if (cool <= 0) return;
-    const t = setTimeout(() => setCool(cool - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cool]);
-
-  const switchMode = (m: typeof mode) => { setMode(m); setErr(''); setInfo(''); };
-
-  const google = async (type?: AcctType) => {
+  const google = async () => {
     setBusy(true); setErr('');
     const after = type ? `/welcome?type=${type}&next=${encodeURIComponent(next)}` : `/welcome?next=${encodeURIComponent(next)}`;
     const { error } = await createClient().auth.signInWithOAuth({
@@ -81,87 +64,13 @@ function LoginForm() {
     if (error) { setBusy(false); setErr(error.message.includes('not enabled') ? 'ระบบเข้าสู่ระบบด้วย Google ยังไม่เปิด ทีมงานกำลังตั้งค่า' : errText(error)); }
   };
 
-  // บัญชีเดิมที่สมัครด้วยอีเมล (เช่น แอดมิน) ยังเข้าได้
-  const emailLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErr(''); setBusy(true);
-    const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password: pw });
-    setBusy(false);
-    if (error) return setErr(error.message.includes('Invalid login') ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : errText(error));
-    router.push(next); router.refresh();
-  };
-
-  const forgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setErr('ใส่อีเมลที่ใช้สมัครให้ถูกต้องก่อน');
-    setErr(''); setBusy(true);
-    const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/reset-password` });
-    setBusy(false);
-    if (error) return setErr(errText(error));
-    setCool(60);
-    setInfo(`ถ้ามีบัญชีของ ${email.trim()} ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ไปแล้ว เช็กกล่องจดหมาย (และกล่องสแปม)`);
-  };
-
-  const tabs = (
-    <div className="seg" role="tablist" aria-label="เข้าสู่ระบบหรือสมัครสมาชิก">
-      <button type="button" role="tab" aria-selected={mode === 'in'} className={mode === 'in' ? 'on' : ''} onClick={() => switchMode('in')}><Icon name="login" />เข้าสู่ระบบ</button>
-      <button type="button" role="tab" aria-selected={mode === 'up'} className={mode === 'up' ? 'on' : ''} onClick={() => switchMode('up')}><Icon name="userplus" />สมัครสมาชิก</button>
-    </div>
-  );
-  const msgs = <>{err && <div className="err">{err}</div>}{info && <div className="okmsg">{info}</div>}</>;
-
-  if (mode === 'email' || mode === 'forgot') return (
-    <Shell title={mode === 'email' ? 'เข้าด้วยอีเมล' : 'ลืมรหัสผ่าน'} sub={mode === 'email' ? 'สำหรับบัญชีเดิมที่สมัครด้วยอีเมล' : 'ใส่อีเมลที่ใช้สมัคร ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ให้'}>
-      <h2 className="ac-h"><span className="ac-i"><Icon name="mail" size={20} /></span>{mode === 'email' ? 'เข้าด้วยอีเมล (บัญชีเดิม)' : 'ลืมรหัสผ่าน'}</h2>
-      <form onSubmit={mode === 'email' ? emailLogin : forgot} noValidate>
-        <label htmlFor="email">อีเมล</label>
-        <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {mode === 'email' && <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 10 }}>
-            <label htmlFor="pw" style={{ margin: 0 }}>รหัสผ่าน</label>
-            <button type="button" className="linkbtn" style={{ fontSize: 13 }} onClick={() => switchMode('forgot')}>ลืมรหัสผ่าน?</button>
-          </div>
-          <input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        </>}
-        {msgs}
-        <button className="btn big" disabled={busy || (mode === 'forgot' && cool > 0)} style={{ width: '100%', marginTop: 16 }}>
-          {busy ? 'กำลังดำเนินการ...' : mode === 'email' ? 'เข้าสู่ระบบ' : cool > 0 ? `ขอลิงก์ใหม่ได้ใน ${cool} วินาที` : 'ส่งลิงก์ตั้งรหัสผ่านใหม่'}
-        </button>
-      </form>
-      <button type="button" className="btn sec big" style={{ width: '100%', marginTop: 10 }} onClick={() => switchMode('in')}>กลับไปเข้าสู่ระบบด้วย Google</button>
-    </Shell>
-  );
-
-  if (mode === 'up') return (
-    <Shell title="สมัครสมาชิกฟรี" sub="เลือกว่าคุณจะใช้หอชัวร์ทำอะไร แล้วสมัครด้วยบัญชี Google ได้เลย">
-      {tabs}
-      <p className="ac-lead">คุณจะใช้หอชัวร์ทำอะไร?</p>
-      <div className="typebtns">
-        {TYPES.map((t) => (
-          <button key={t.id} type="button" disabled={busy} onClick={() => google(t.id)} className={`typebtn t-${t.id}${preType === t.id ? ' on' : ''}`}>
-            <span className="tb-i"><Icon name={t.icon} size={24} /></span>
-            <span className="tb-t"><b>{t.title}</b><span>{t.desc}</span></span>
-            <span className="tb-go"><Icon name="right" size={20} /></span>
-          </button>
-        ))}
-      </div>
-      {busy && <p className="note" style={{ textAlign: 'center' }}>กำลังไปหน้า Google...</p>}
-      {msgs}
-      <p className="ac-foot">การสมัครถือว่ายอมรับ <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> · เปลี่ยนประเภทบัญชีทีหลังได้</p>
-    </Shell>
-  );
-
   return (
-    <Shell title="ยินดีต้อนรับกลับมา" sub="เข้าสู่ระบบเพื่อจองห้อง ดูการจอง และหอที่ถูกใจ">
-      {tabs}
-      <p className="ac-lead">เข้าสู่ระบบด้วยบัญชี Google ไม่ต้องตั้งรหัสผ่าน</p>
-      <GoogleBtn label="เข้าสู่ระบบด้วย Google" busy={busy} onClick={() => google()} />
-      {msgs}
-      <div className="ac-or"><span>หรือ</span></div>
-      <div className="ac-alt">
-        <button type="button" className="btn sec" onClick={() => switchMode('up')}><Icon name="userplus" size={18} />สมัครสมาชิกใหม่</button>
-        <button type="button" className="btn sec" onClick={() => switchMode('email')}><Icon name="mail" size={18} />บัญชีเดิมที่ใช้อีเมล</button>
-      </div>
+    <Shell title="เข้าสู่ระบบ" sub="เข้าสู่ระบบเพื่อจองห้อง ลงประกาศ และดูหอที่ถูกใจ">
+      <h2 className="ac-h"><span className="ac-i"><Icon name="login" size={20} /></span>เข้าสู่ระบบด้วยบัญชี Google</h2>
+      <p className="ac-lead">ไม่ต้องตั้งรหัสผ่าน · ใช้ครั้งแรกระบบสร้างบัญชีให้อัตโนมัติ</p>
+      <GoogleBtn label="เข้าสู่ระบบด้วย Google" busy={busy} onClick={google} />
+      {err && <div className="err">{err}</div>}
+      <p className="ac-foot">การเข้าสู่ระบบถือว่ายอมรับ <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></p>
     </Shell>
   );
 }
