@@ -749,3 +749,19 @@ header.nav2 .acct-menu{min-width:230px;padding:6px;gap:2px}
   header.nav2 .acct summary::after{display:none}.brand{min-width:0;flex-shrink:1}.brand .name{white-space:nowrap;min-width:0}
   .brand .name small{display:none}
   .nav-user .iconlink{padding:8px 6px}.bell-b{width:34px}.nav-user{gap:0}}
+
+/* หัวเว็บจอกว้าง: ไม่ให้ข้อความตัดบรรทัด · ลิงก์ส่วนตัว (ที่ถูกใจ/การจอง/ประกาศของฉัน) เป็นไอคอน มีป้ายชื่อเมื่อชี้ */
+@media(min-width:521px){
+.brand,.nav-main,.nav-main a,.nav-user>*{flex:none}
+.brand .name,.nav-main a,.cta2,.acct summary{white-space:nowrap}
+.nav-user{gap:2px}
+.nav-user .iconlink:not(.login-l){position:relative;padding:9px;width:40px;height:40px;justify-content:center}
+.nav-user .iconlink:not(.login-l) span{position:absolute;top:calc(100% + 6px);left:50%;transform:translate(-50%,-4px);background:var(--ink);color:var(--card);
+  font-size:12px;font-weight:500;padding:4px 8px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:30}
+.nav-user .iconlink:not(.login-l):is(:hover,:focus-visible) span{opacity:1;transform:translate(-50%,0)}
+.nav-user .lang-t,.nav-user .theme-t{margin-inline:4px}
+.nav-user .cta2{margin-inline-start:6px}
+header.nav2 .acct{margin-inline-start:4px}
+header.nav2 .acct-t{display:none}
+@media(max-width:1240px){.nav-main a{padding:10px 11px}.bar2{gap:10px}}
+}
