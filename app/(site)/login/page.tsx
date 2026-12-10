@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import { safeNext } from '@/lib/safe-next';
 import Icon from '@/components/site/Icon';
 import { useT } from '@/components/site/LangProvider';
 
@@ -50,8 +51,7 @@ function LoginForm() {
   const sp = useSearchParams();
   const { t: tx } = useT();
   // รับเฉพาะ path ภายในเว็บ (ขึ้นต้นด้วย / ตัวเดียว) กันลิงก์หลอกพาไปเว็บปลอมหลังล็อกอิน
-  const raw = sp.get('next') || '/';
-  const next = /^\/(?![\/\\])/.test(raw) ? raw : '/';
+  const next = safeNext(sp.get('next'));
   // มาจากปุ่มลงประกาศ: ส่งประเภทบัญชีต่อไปให้หน้า /welcome เลือกไว้ให้
   const t = sp.get('type');
   const type = (TYPES as readonly string[]).includes(t ?? '') ? (t as AcctType) : null;

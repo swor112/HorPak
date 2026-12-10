@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { safeNext } from '@/lib/safe-next';
 import { useT } from '@/components/site/LangProvider';
 
 /** กลับจาก LINE Login: ส่งโค้ดให้ Edge Function "line" ผูกบัญชี (ค่าลับของ LINE อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น) */
@@ -19,7 +20,8 @@ function Callback() {
     (async () => {
       let saved = ''; let back = '/seller';
       try { saved = sessionStorage.getItem('line_state') ?? ''; back = sessionStorage.getItem('line_after') || '/seller'; } catch { /* */ }
-      setAfter(/^\/(?![\/\\])/.test(back) ? back : '/seller');
+      try { sessionStorage.removeItem('line_state'); } catch { /* */ }
+      setAfter(safeNext(back, '/seller'));
       if (sp.get('error')) { setState('error'); setMsg(t('คุณยกเลิกการเชื่อม LINE', 'You cancelled the LINE connection')); return; }
       const code = sp.get('code');
       if (!code || !saved || sp.get('state') !== saved) { setState('error'); setMsg(t('ลิงก์ไม่ถูกต้องหรือหมดอายุ ลองกดเชื่อมต่อใหม่', 'Invalid or expired link. Try connecting again.')); return; }

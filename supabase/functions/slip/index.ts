@@ -10,6 +10,8 @@
 // ค่าลับตั้งใน Supabase > Edge Functions > Secrets:
 //   SLIPOK_BRANCH_ID   รหัสสาขาจากหน้า SlipOK (ตัวเลขท้าย URL ของ API)
 //   SLIPOK_API_KEY     API key ของสาขานั้น
+//   PROMPTPAY_ID       เลขพร้อมเพย์ที่รับเงิน (ค่าเดียวกับ NEXT_PUBLIC_PROMPTPAY_ID) · ใช้เทียบบัญชีผู้รับในสลิปอีกชั้น
+//                      ไม่ตั้งค่านี้ = สลิปที่ยอดถูกต้องจะไปรอทีมงานตรวจเอง (ไม่อนุมัติอัตโนมัติ)
 // ตั้งบัญชีรับเงิน (พร้อมเพย์เดียวกับ NEXT_PUBLIC_PROMPTPAY_ID) ในหน้า SlipOK ด้วย SlipOK จะตรวจบัญชีผู้รับให้
 // ถ้ายังไม่ตั้งค่า SlipOK ระบบยังใช้ได้: ทุกสลิปจะไปรอทีมงานตรวจในหน้าแอดมิน
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -37,6 +39,32 @@ const HARD_FAIL: Record<number, string> = {
   1013: 'ยอดเงินในสลิปไม่ตรงกับค่าจอง',
   1014: 'บัญชีผู้รับในสลิปไม่ใช่บัญชีของหอชัวร์ กรุณาสแกน QR ในหน้าชำระเงินแล้วโอนใหม่',
 };
+
+/** ตัวเลขที่เห็นในเลขบัญชีผู้รับของสลิป (ปิดบางหลักเป็น x) ตรงกับเลขพร้อมเพย์ของเว็บไหม (เทียบจากท้าย)
+ *  'match' = หลักที่เห็นตรงทั้งหมดและเห็นอย่างน้อย 4 หลัก · 'mismatch' = มีหลักที่ไม่ตรง · 'unknown' = ข้อมูลไม่พอ */
+function maskedMatch(masked: unknown, id: string): 'match' | 'mismatch' | 'unknown' {
+  const m = String(masked ?? '').toLowerCase().replace(/[^0-9x]/g, '');
+  const want = id.replace(/[^0-9]/g, '');
+  if (!m || !want || m.length !== want.length) return 'unknown';
+  let seen = 0;
+  for (let i = 1; i <= m.length; i++) {
+    const c = m[m.length - i];
+    if (c === 'x') continue;
+    if (c !== want[want.length - i]) return 'mismatch';
+    seen++;
+  }
+  return seen >= 4 ? 'match' : 'unknown';
+}
+
+/** บัญชีผู้รับในสลิปเป็นพร้อมเพย์ของเว็บไหม (ไม่พึ่งการตั้งค่าในหน้า SlipOK อย่างเดียว) */
+function receiverCheck(receiver: any): 'match' | 'mismatch' | 'unknown' {
+  const id = env('PROMPTPAY_ID');
+  if (!id) return 'unknown';
+  // ชี้ขาดด้วยเลขพร้อมเพย์ (proxy) · เลขบัญชีธนาคารที่ผูกไว้อาจไม่ใช่เลขเดียวกัน จึงใช้ได้แค่ยืนยันว่าตรง ไม่ใช้ปฏิเสธ
+  const proxy = maskedMatch(receiver?.proxy?.value, id);
+  if (proxy !== 'unknown') return proxy;
+  return maskedMatch(receiver?.account?.value, id) === 'match' ? 'match' : 'unknown';
+}
 
 async function caller(req: Request) {
   const auth = req.headers.get('Authorization') ?? '';
@@ -117,11 +145,23 @@ Deno.serve(async (req) => {
 
   const d = out?.data;
   if (res.ok && out?.success && d?.success) {
-    const amount = Math.round(Number(d.amount));
-    if (amount !== rq.student_fee) {
+    // เทียบยอดจริง ไม่ปัดเศษ (99.50 ต้องไม่ผ่านค่าจอง 100)
+    const amount = Number(d.amount);
+    if (!Number.isFinite(amount) || amount !== rq.student_fee) {
       await log(user, requestId, 'rejected', 1013, `ยอดในสลิป ${d.amount}`);
       await admin.storage.from('slips').remove([path]);
       return json({ error: `ยอดเงินในสลิป (${d.amount} บาท) ไม่ตรงกับค่าจอง ${rq.student_fee} บาท` }, 400);
+    }
+    const recv = receiverCheck(d.receiver);
+    if (recv === 'mismatch') {
+      await log(user, requestId, 'rejected', 1014, `ผู้รับในสลิป ${JSON.stringify(d.receiver ?? null)}`);
+      await admin.storage.from('slips').remove([path]);
+      return json({ error: HARD_FAIL[1014], code: 1014 }, 400);
+    }
+    if (recv === 'unknown') {
+      // ยืนยันบัญชีผู้รับเองไม่ได้ → ไม่อนุมัติอัตโนมัติ ให้ทีมงานตรวจ
+      if (rq.status !== 'stpay') return json({ error: 'ระบบยืนยันบัญชีผู้รับไม่ได้ กรุณาติดต่อทีมงานที่หน้าขอความช่วยเหลือ' }, 400);
+      return toManual(user, requestId, path, `ยืนยันบัญชีผู้รับไม่ได้ (${env('PROMPTPAY_ID') ? 'ข้อมูลในสลิปไม่พอ' : 'ยังไม่ได้ตั้ง PROMPTPAY_ID'})`, null);
     }
     const check = {
       transRef: d.transRef, amount: d.amount, transDate: d.transDate, transTime: d.transTime,
