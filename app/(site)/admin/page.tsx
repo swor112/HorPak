@@ -4,7 +4,7 @@ import { getMe } from '@/lib/supabase/server';
 import { baht, fmtTime, type Settings } from '@/lib/db';
 import { KINDS } from '@/lib/config';
 import { PaymentReview, VerifyReview } from './Review';
-import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
+import { CaptchaToggle, PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
 import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
@@ -604,6 +604,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="box"><h2>ตั้งค่าระบบ</h2>
         <p className="note" style={{ marginTop: -6 }}>เปลี่ยนแล้วมีผลกับการจองใหม่ทันที · การจองที่รอชำระอยู่ยังใช้ยอดเดิม · ทุกการแก้ไขบันทึกในแท็บ &quot;ประวัติ&quot;</p>
         <SettingsForm s={s as Settings} />
+        <CaptchaToggle on={!!(s as Settings).captcha_booking} />
       </div>
     );
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -8,6 +8,7 @@ import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
 import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
 import { useT } from '@/components/site/LangProvider';
+import Turnstile, { TURNSTILE_SITE_KEY, type TurnstileHandle } from '@/components/site/Turnstile';
 import { fixed, type T } from '@/lib/i18n';
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
+  /** แอดมินเปิดให้ยืนยันว่าไม่ใช่บอทก่อนจอง */
+  captcha?: boolean;
 };
 
 const left = (t: T, ms: number) => {
@@ -49,6 +52,10 @@ export default function RequestBox(p: Props) {
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
   const waitMs = useCountdown(p.againAt);
+  const captchaOn = !!p.captcha;
+  const [cToken, setCToken] = useState('');
+  const [cFail, setCFail] = useState(false);
+  const ts = useRef<TurnstileHandle>(null);
   const what = p.resale ? t('สัญญา', 'lease') : t('ห้อง', 'room');
   const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
   const thisOne = p.resale ? t('สัญญานี้', 'this lease') : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
@@ -156,7 +163,19 @@ export default function RequestBox(p: Props) {
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
   const book = async () => {
     if (!f.nick.trim() || !f.phone.trim() || !f.line.trim() || !f.ok) return setErr(t('กรอกชื่อเล่น เบอร์โทร LINE ID แล้วติ๊กช่องยินยอมก่อน', 'Fill in nickname, phone and LINE ID, then tick the consent box.'));
+    if (captchaOn && !cToken) return setErr(t('กรุณารอให้ช่องยืนยันว่าไม่ใช่บอทขึ้นเครื่องหมายถูกก่อน', 'Please wait for the "not a robot" check to show a tick first.'));
     setErr(''); setBusy(true);
+    if (captchaOn) {
+      // ส่ง token ไปตรวจ → ได้ใบผ่าน 5 นาที ใช้จองได้ 1 ครั้ง (ฐานข้อมูลบังคับเอง)
+      const { data: cr, error: ce } = await sb.functions.invoke('captcha', { body: { token: cToken } });
+      ts.current?.reset();
+      if (ce || !cr?.ok) {
+        setBusy(false);
+        const ctx = (ce as { context?: Response } | null)?.context;
+        const msg = ctx ? ((await ctx.json().catch(() => null)) as { error?: string } | null)?.error : (cr as { error?: string } | null)?.error;
+        return setErr(msg || t('ยืนยันไม่ผ่าน ลองใหม่อีกครั้ง', 'Verification failed. Please try again.'));
+      }
+    }
     const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: null, p_budget: null });
     setBusy(false);
     if (error) return setErr(errText(error));
@@ -195,10 +214,14 @@ export default function RequestBox(p: Props) {
             </div>
             <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> {t('ยินยอมให้เจ้าของโพสต์และทีมงานเห็นชื่อเล่น เบอร์ และ LINE หลังชำระค่าจอง', 'I agree that the poster and our team can see my nickname, phone and LINE after I pay')}</label>
           </div>
+          {captchaOn && (TURNSTILE_SITE_KEY
+            ? <Turnstile ref={ts} action="booking" lang={lang} onToken={setCToken} onError={() => setCFail(true)} />
+            : <div className="err">{t('ระบบยืนยันว่าไม่ใช่บอทยังตั้งค่าไม่ครบ แจ้งทีมงานได้ที่หน้าขอความช่วยเหลือ', 'The "not a robot" check is not set up yet. Please contact our team.')}</div>)}
+          {captchaOn && cFail && <div className="note">{t('โหลดช่องยืนยันไม่ได้ ลองรีเฟรชหน้า หรือปิดตัวบล็อกโฆษณาชั่วคราว', 'Could not load the check. Refresh the page or pause your ad blocker.')}</div>}
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <button className="btn sec" style={{ flex: 1 }} onClick={() => setOpen(false)}>{t('ยกเลิก', 'Cancel')}</button>
-            <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={book}>{busy ? t('กำลังล็อกห้อง...', 'Holding room...') : t('ดำเนินการต่อ', 'Continue')}</button>
+            <button className="btn" style={{ flex: 2 }} disabled={busy || (captchaOn && !cToken)} onClick={book}>{busy ? t('กำลังล็อกห้อง...', 'Holding room...') : t('ดำเนินการต่อ', 'Continue')}</button>
           </div>
         </div>}
       </div>

@@ -8,6 +8,8 @@ export type Settings = {
   /** ติดจองกี่ชั่วโมงแล้วเปลี่ยนเป็นเต็มเอง (ถ้าไม่มีเรื่องขอคืนเงิน) */
   reserve_hold_h: number;
   open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
+  /** ต้องยืนยันว่าไม่ใช่บอท (Turnstile) ก่อนจองห้อง */
+  captcha_booking?: boolean;
 };
 
 /** สถานะห้อง: ว่าง · ติดจอง (มีผู้ชำระค่าจองแล้ว หรือเจ้าของตั้งเอง) · เต็ม */

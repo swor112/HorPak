@@ -185,3 +185,23 @@ export function SettingsForm({ s }: { s: Settings }) {
     </div>
   );
 }
+
+/* ---------------- กันบอท: ยืนยันว่าไม่ใช่บอทก่อนจองห้อง ---------------- */
+export function CaptchaToggle({ on }: { on: boolean }) {
+  const { busy, err, run } = useRpc();
+  const hasKey = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  return (
+    <div style={{ marginTop: 18, borderTop: '1px dashed var(--line)', paddingTop: 12 }}>
+      <b>ยืนยันว่าไม่ใช่บอทก่อนจองห้อง (Cloudflare Turnstile)</b>
+      <p className="note" style={{ margin: '4px 0 8px' }}>
+        ตอนนี้: <b>{on ? 'เปิด' : 'ปิด'}</b> · กันบอทสมัครหลายบัญชีแล้วไล่ล็อกห้องว่าง · ผู้ใช้ส่วนใหญ่ผ่านเองโดยไม่ต้องคลิก
+        <br />เปิดได้หลังตั้ง NEXT_PUBLIC_TURNSTILE_SITE_KEY (Vercel) และ TURNSTILE_SECRET (Supabase Edge Functions) แล้วเท่านั้น ไม่งั้นจะจองไม่ได้ทั้งเว็บ
+      </p>
+      {!hasKey && !on && <div className="alert">ยังไม่พบ NEXT_PUBLIC_TURNSTILE_SITE_KEY ในเว็บนี้ ตั้งค่าก่อนแล้ว deploy ใหม่</div>}
+      <button className={on ? 'btn sec' : 'btn'} disabled={busy || (!on && !hasKey)} onClick={() => run('admin_set_captcha', { p_on: !on })}>
+        {busy ? 'กำลังบันทึก...' : on ? 'ปิดการยืนยัน' : 'เปิดการยืนยัน'}
+      </button>
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
