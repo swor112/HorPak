@@ -9,10 +9,22 @@ const env = (k: string) => Deno.env.get(k) ?? '';
 const SITE = env('SITE_URL') || 'https://horpak-beta.vercel.app';
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const cors = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+// CORS: เบราว์เซอร์เรียกฟังก์ชันนี้ได้เฉพาะจากเว็บของเราเอง (เดิมเปิด '*' ให้ทุกเว็บ)
+//   ค่าเริ่มต้น = SITE_URL (หรือ https://horpak-beta.vercel.app) + http://localhost:3000
+//   เพิ่มโดเมนอื่น (เช่นโดเมนจริง, preview ของ Vercel) ใน secret ALLOWED_ORIGINS คั่นด้วยจุลภาค
+//   ผู้ที่เรียกจากเซิร์ฟเวอร์ (LINE webhook, ตัวตั้งเวลา, ฐานข้อมูล) ไม่เกี่ยวกับ CORS จึงไม่กระทบ
+const ORIGINS = [Deno.env.get('SITE_URL') || 'https://horpak-beta.vercel.app', 'http://localhost:3000', ...(Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',')]
+  .map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+function withCors(req: Request, res: Response) {
+  const origin = req.headers.get('Origin') ?? '';
+  res.headers.set('Access-Control-Allow-Origin', ORIGINS.includes(origin) ? origin : ORIGINS[0]);
+  res.headers.set('Vary', 'Origin');
+  return res;
+}
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -159,11 +171,19 @@ async function quota(req: Request) {
   return json({ configured: true, limit: q.type === 'limited' ? q.value : null, used: c.totalUsage ?? 0 });
 }
 
+/** เทียบลายเซ็นแบบใช้เวลาเท่ากันทุกครั้ง (กันเดาลายเซ็นทีละตัวจากเวลาตอบกลับ) */
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 // ---------- webhook จาก LINE OA: เพิ่มเพื่อน / บล็อก ----------
 async function webhook(raw: string, signature: string) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env('LINE_MESSAGING_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw)))));
-  if (!env('LINE_MESSAGING_SECRET') || sig !== signature) return json({ error: 'bad signature' }, 401);
+  if (!env('LINE_MESSAGING_SECRET') || !safeEqual(sig, signature)) return json({ error: 'bad signature' }, 401);
   for (const ev of JSON.parse(raw).events ?? []) {
     const uid = ev.source?.userId;
     if (!uid || (ev.type !== 'follow' && ev.type !== 'unfollow')) continue;
@@ -172,7 +192,7 @@ async function webhook(raw: string, signature: string) {
   return json({ ok: true });
 }
 
-Deno.serve(async (req) => {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   try {
@@ -192,4 +212,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
-});
+};
+
+Deno.serve(async (req) => withCors(req, await handle(req)));

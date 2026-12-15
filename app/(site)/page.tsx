@@ -3,8 +3,9 @@ import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
-import { POST_SELECT, type Post } from '@/lib/db';
+import type { Post } from '@/lib/db';
 import { getAmenities } from '@/lib/amenities-server';
+import { getActivePosts, getAmenitiesCached, getLockedRoomIds, type PostFilter } from '@/lib/public-data';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
 import { getT } from '@/lib/i18n-server';
@@ -12,7 +13,7 @@ import { KIND_L, amenEn, pick, place } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
-type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
+type SP = { page?: string; area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
 
 /** ช่วงงบต่อเดือน (บาท) · ไม่มี max = ขึ้นไป */
 const BUDGETS = [
@@ -21,32 +22,39 @@ const BUDGETS = [
   { k: '3000-4000', n: ['3,000 – 4,000 บาท', '฿3,000 – 4,000'], min: 3000, max: 4000 },
   { k: '4000-', n: ['4,000 บาทขึ้นไป', '฿4,000 and up'], min: 4000, max: 0 },
 ] as const;
+/** การ์ดต่อหน้า · หน้ายาวเกินทำให้มือถือโหลดช้าและกินเน็ต */
+const PER_PAGE = 24;
 const SORTS = [['', ['ล่าสุด', 'Newest']], ['lo', ['ราคาต่ำ → สูง', 'Price low → high']], ['hi', ['ราคาสูง → ต่ำ', 'Price high → low']]] as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const f = await searchParams;
   const [{ sb, user }, { lang, t }] = await Promise.all([getMe(), getT()]);
 
-  let q = sb.from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false);
-  if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
-  if (f.zone) q = q.eq('zone', f.zone);
-  if (f.kind === 'rent' || f.kind === 'resale') q = q.eq('kind', f.kind);
-  if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
-  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
-  if (am.length) q = q.contains('amenities', am);
-  const [{ data, error }, { data: locked }, theme, { data: favs }, amen] = await Promise.all([
-    q, sb.rpc('locked_room_ids'), getTheme(),
+  // สิ่งอำนวยความสะดวกต้องโหลดก่อน เพราะใช้ตรวจค่าตัวกรอง am จาก URL
+  const amen = await getAmenitiesCached().catch(() => getAmenities(sb));
+  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a)).sort();
+  const filter: PostFilter = {
+    area: f.area === 'city' || f.area === 'mu' ? f.area : undefined,
+    // รับเฉพาะโซนที่มีจริง · ค่ามั่วจาก URL จะไม่สร้างแคชใหม่ไม่รู้จบ
+    zone: f.zone && Object.values(AREAS).some((a) => (a.z as readonly string[]).includes(f.zone!)) ? f.zone : undefined,
+    kind: f.kind === 'rent' || f.kind === 'resale' ? f.kind : undefined,
+    g: f.g === 'female' || f.g === 'male' ? f.g : undefined,
+    am: am.length ? am : undefined,
+  };
+  const [{ data, error }, locked, theme, { data: favs }] = await Promise.all([
+    getActivePosts(filter).catch(() => ({ data: null, error: true })),
+    getLockedRoomIds().catch(() => [] as number[]),
+    getTheme(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
-    getAmenities(sb),
   ]);
-  const lockedSet = new Set<number>((locked as number[] | null) ?? []);
+  const lockedSet = new Set<number>(locked);
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
   // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
   const bud = BUDGETS.find((x) => x.k === f.b);
   const min = bud?.min ?? 0;
   const max = bud ? bud.max : Number(f.max) || 0; // f.max = ลิงก์แบบเก่า
-  const posts = ((data ?? []) as unknown as Post[])
+  const posts = ((data ?? []) as Post[])
     .map((p) => ({
       p,
       rooms: p.rooms.filter((r) => r.status === 'available'
@@ -60,9 +68,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   else if (f.sort === 'rev') posts.sort((a, b) => (b.p.reviews?.length ?? 0) - (a.p.reviews?.length ?? 0));
   else posts.sort((a, b) => +new Date(b.p.created_at) - +new Date(a.p.created_at));
 
+  const pages = Math.max(1, Math.ceil(posts.length / PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(f.page)) || 1));
+  const shown = posts.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const pageHref = (n: number) => {
+    const sp = new URLSearchParams();
+    Object.entries({ ...f, page: n > 1 ? String(n) : '' }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
+    return `/?${sp}#results`;
+  };
+
   const kindTab = (k: string) => {
     const sp = new URLSearchParams();
-    Object.entries({ ...f, kind: k }).forEach(([key, v]) => (Array.isArray(v) ? v : [v]).forEach((x) => x && sp.append(key, x)));
+    Object.entries({ ...f, kind: k, page: '' }).forEach(([key, v]) => (Array.isArray(v) ? v : [v]).forEach((x) => x && sp.append(key, x)));
     if (k === 'all') sp.delete('kind');
     return `/?${sp}`;
   };
@@ -70,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.b || f.max || f.g || am.length);
   const sortHref = (v: string) => {
     const sp = new URLSearchParams();
-    Object.entries({ ...f, sort: v }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
+    Object.entries({ ...f, sort: v, page: '' }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
     return `/?${sp}#results`;
   };
   const kindIcon = { all: 'home', rent: 'bed', resale: 'swap' } as const;
@@ -172,10 +189,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               </>}
             </div>
           )}
-          {posts.map(({ p, rooms }) => (
+          {shown.map(({ p, rooms }) => (
             <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} />
           ))}
         </div>
+        {pages > 1 && (
+          <nav className="pager" aria-label={t('หน้าผลค้นหา', 'Result pages')}>
+            {page > 1 && <Link href={pageHref(page - 1)} className="btn ghost">{t('‹ ก่อนหน้า', '‹ Previous')}</Link>}
+            <span>{t(`หน้า ${page} / ${pages}`, `Page ${page} of ${pages}`)}</span>
+            {page < pages && <Link href={pageHref(page + 1)} className="btn ghost">{t('ถัดไป ›', 'Next ›')}</Link>}
+          </nav>
+        )}
       </div>
     </section>
   );

@@ -19,10 +19,22 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const env = (k: string) => Deno.env.get(k) ?? '';
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const cors = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+// CORS: เบราว์เซอร์เรียกฟังก์ชันนี้ได้เฉพาะจากเว็บของเราเอง (เดิมเปิด '*' ให้ทุกเว็บ)
+//   ค่าเริ่มต้น = SITE_URL (หรือ https://horpak-beta.vercel.app) + http://localhost:3000
+//   เพิ่มโดเมนอื่น (เช่นโดเมนจริง, preview ของ Vercel) ใน secret ALLOWED_ORIGINS คั่นด้วยจุลภาค
+//   ผู้ที่เรียกจากเซิร์ฟเวอร์ (LINE webhook, ตัวตั้งเวลา, ฐานข้อมูล) ไม่เกี่ยวกับ CORS จึงไม่กระทบ
+const ORIGINS = [Deno.env.get('SITE_URL') || 'https://horpak-beta.vercel.app', 'http://localhost:3000', ...(Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',')]
+  .map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+function withCors(req: Request, res: Response) {
+  const origin = req.headers.get('Origin') ?? '';
+  res.headers.set('Access-Control-Allow-Origin', ORIGINS.includes(origin) ? origin : ORIGINS[0]);
+  res.headers.set('Vary', 'Origin');
+  return res;
+}
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -98,7 +110,7 @@ async function toManual(user: string, requestId: number, path: string, why: stri
   return json({ status: 'pending', payment_id: (data as { payment_id: number }).payment_id });
 }
 
-Deno.serve(async (req) => {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
 
@@ -188,4 +200,6 @@ Deno.serve(async (req) => {
   // ธนาคารล่าช้า / โควตาหมด / SlipOK ขัดข้อง → ทีมงานตรวจเอง
   if (rq.status !== 'stpay') return json({ error: 'ระบบตรวจสลิปขัดข้องชั่วคราว ลองใหม่ในอีกสักครู่' }, 503);
   return toManual(user, requestId, path, `SlipOK ${res.status} ${code ?? ''} ${out?.message ?? ''}`.trim(), code);
-});
+};
+
+Deno.serve(async (req) => withCors(req, await handle(req)));

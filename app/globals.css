@@ -840,3 +840,4 @@ body:has(.hold-bar){padding-bottom:84px}
 .lb-thumbs button.on{border-color:#fff;opacity:1}
 .lb-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:600px){.lb-nav{width:40px;height:40px;font-size:26px}.lb-nav.prev{left:6px}.lb-nav.next{right:6px}}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:0 0 30px;flex-wrap:wrap}

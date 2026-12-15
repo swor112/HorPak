@@ -7,10 +7,22 @@ const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const BUCKETS = ['room-photos', 'id-verification', 'slips'];
 const cors = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+// CORS: เบราว์เซอร์เรียกฟังก์ชันนี้ได้เฉพาะจากเว็บของเราเอง (เดิมเปิด '*' ให้ทุกเว็บ)
+//   ค่าเริ่มต้น = SITE_URL (หรือ https://horpak-beta.vercel.app) + http://localhost:3000
+//   เพิ่มโดเมนอื่น (เช่นโดเมนจริง, preview ของ Vercel) ใน secret ALLOWED_ORIGINS คั่นด้วยจุลภาค
+//   ผู้ที่เรียกจากเซิร์ฟเวอร์ (LINE webhook, ตัวตั้งเวลา, ฐานข้อมูล) ไม่เกี่ยวกับ CORS จึงไม่กระทบ
+const ORIGINS = [Deno.env.get('SITE_URL') || 'https://horpak-beta.vercel.app', 'http://localhost:3000', ...(Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',')]
+  .map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+function withCors(req: Request, res: Response) {
+  const origin = req.headers.get('Origin') ?? '';
+  res.headers.set('Access-Control-Allow-Origin', ORIGINS.includes(origin) ? origin : ORIGINS[0]);
+  res.headers.set('Vary', 'Origin');
+  return res;
+}
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -70,7 +82,7 @@ async function deleteUser(req: Request, body: { user_id?: string; confirm_email?
   return json({ ok: true, files, ...(summary as object) });
 }
 
-Deno.serve(async (req) => {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   try {
@@ -85,4 +97,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
-});
+};
+
+Deno.serve(async (req) => withCors(req, await handle(req)));
