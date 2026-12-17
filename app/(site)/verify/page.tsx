@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import LineConnect from '@/components/site/LineConnect';
-import { VERIFY_MAX_BYTES, fmtSize, shrinkImage } from '@/lib/image';
+import { NotImageError, VERIFY_MAX_BYTES, fmtSize, shrinkImage, sniffFile } from '@/lib/image';
 import { useT } from '@/components/site/LangProvider';
 import { fixed } from '@/lib/i18n';
 
@@ -22,12 +22,17 @@ function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: strin
     setErr('');
     onFile(null);
     if (!f) return;
-    if (!f.type.startsWith('image/')) {
+    // ตรวจชนิดจากหัวไฟล์จริง ไม่เชื่อนามสกุล
+    const kind = await sniffFile(f);
+    if (kind === 'pdf' && pdf) {
       if (f.size > VERIFY_MAX_BYTES) return setErr(t(`ไฟล์ PDF ใหญ่ ${fmtSize(f.size)} เกิน 2 MB · ถ่ายเป็นรูปแทน ระบบจะย่อให้เอง`, `This PDF is ${fmtSize(f.size)}, over 2 MB · take a photo instead and we will shrink it`));
-      return onFile(f);
+      return onFile(new File([f], 'doc.pdf', { type: 'application/pdf' }));
+    }
+    if (kind !== 'jpeg' && kind !== 'png' && kind !== 'webp') {
+      return setErr(pdf ? t('ไฟล์นี้ไม่ใช่รูปหรือ PDF เลือกไฟล์ JPG, PNG, WebP หรือ PDF', 'This is not an image or PDF. Choose a JPG, PNG, WebP or PDF file.') : t('ไฟล์นี้ไม่ใช่รูปภาพ เลือกรูป JPG, PNG หรือ WebP', 'This is not an image. Choose a JPG, PNG or WebP photo.'));
     }
     setBusy(true);
-    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof Error && e.message.includes('2 MB') ? t(e.message, 'Could not shrink it under 2 MB. Retake or choose another image.') : t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.')); } finally { setBusy(false); }
+    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof NotImageError ? t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.') : t('ย่อรูปให้ไม่เกิน 2 MB ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น', 'Could not shrink it under 2 MB. Retake or choose another image.')); } finally { setBusy(false); }
   };
   return (
     <>
@@ -38,7 +43,8 @@ function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: strin
   );
 }
 
-const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** ไฟล์ผ่าน FilePick แล้วเป็น JPEG ที่วาดใหม่ หรือ PDF ที่ตรวจหัวไฟล์แล้วเท่านั้น */
+const ext = (f: File) => (f.type === 'application/pdf' ? 'pdf' : 'jpg');
 
 /** ยืนยันตัวตนผู้ลงประกาศ: รูปคู่บัตร + รหัส → แอดมินตรวจภายใน 24 ชม. */
 function VerifyForm() {
@@ -104,15 +110,15 @@ function VerifyForm() {
     try {
       const t = Date.now();
       const selfiePath = `${me.id}/selfie-${t}.${ext(selfie!)}`;
-      const up1 = await sb.storage.from('id-verification').upload(selfiePath, selfie!, { contentType: selfie!.type });
+      const up1 = await sb.storage.from('id-verification').upload(selfiePath, selfie!, { contentType: selfie!.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' });
       if (up1.error) throw up1.error;
       const cardPath = `${me.id}/card-${t}.${ext(card!)}`;
-      const up0 = await sb.storage.from('id-verification').upload(cardPath, card!, { contentType: card!.type });
+      const up0 = await sb.storage.from('id-verification').upload(cardPath, card!, { contentType: card!.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' });
       if (up0.error) throw up0.error;
       let docPath: string | null = null;
       if (doc) {
         docPath = `${me.id}/doc-${t}.${ext(doc)}`;
-        const up2 = await sb.storage.from('id-verification').upload(docPath, doc, { contentType: doc.type });
+        const up2 = await sb.storage.from('id-verification').upload(docPath, doc, { contentType: doc.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' });
         if (up2.error) throw up2.error;
       }
       const { error } = await sb.rpc('submit_verification', {
