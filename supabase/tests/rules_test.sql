@@ -595,5 +595,93 @@ begin
   msg := msg || case when bad = '' then E'\n[60] ข้อความปกติใกล้เคียงตัวคั่นใหม่ 15 แบบไม่โดนจับผิด ✓' else E'\n[60] FAIL จับผิด:' || bad end;
   execute 'reset role';
 
+  -- [61–64] ข้อความช่วยเหลือ → แจ้งเตือนแอดมิน (20261217000007) · ใช้ผู้ใช้ใหม่ q3 ที่ยังไม่มีห้องแชต
+  perform set_config('request.jwt.claims', '', true);
+  q3 := gen_random_uuid();
+  insert into auth.users (id, email, aud, role) values (q3, 't-q3s@example.test', 'authenticated', 'authenticated');
+  update public.profiles set nickname = 'น้องแชต' where id = q3;
+  nmark := coalesce((select max(id) from public.notifications), 0);
+  -- [61] กฎ: แจ้งแอดมินครั้งเดียวต่อรอบที่ยังไม่อ่าน (ลบเงื่อนไข exists → ได้ 2 · ลบการแจ้งแอดมิน → ได้ 0)
+  execute format(as_user, q3); execute 'set local role authenticated';
+  insert into public.support_messages (user_id, body) values (q3, 'ขอเลขบัญชี 123-4-56789-0 qa-support-secret');
+  insert into public.support_messages (user_id, body) values (q3, 'ข้อความที่สองติดกัน');
+  execute 'reset role';
+  select count(*) into n from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support';
+  bad := case when exists (select 1 from public.notifications where id > nmark and (body like '%qa-support-secret%' or body like '%123-4-56789-0%'))
+    then ' [แจ้งเตือนมีเนื้อหาข้อความผู้ใช้]' else '' end;
+  msg := msg || case when n = 1 and bad = '' then format(E'\n[61] ผู้ใช้ส่ง 2 ข้อความติดกัน แอดมินได้แจ้งเตือน 1 รายการ ไม่มีเนื้อหาข้อความ ✓ (%s)',
+      (select body from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support' limit 1))
+    else format(E'\n[61] FAIL แอดมินได้แจ้งเตือน %s รายการ (ต้องเป็น 1)%s', n, bad) end;
+  -- [62] กฎ: ข้อความจากแอดมินแจ้งผู้ใช้เหมือนเดิม และไม่สร้างแจ้งเตือนให้แอดมิน
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_reply_support(q3, 'ทีมงานตอบแล้วครับ');
+  execute 'reset role';
+  select format(' ผู้ใช้ได้ %s (ต้อง 1) · แอดมินได้เพิ่ม %s (ต้อง 0) · ค้างอ่าน %s (ต้อง 0)', x.u, x.ad, x.un),
+         case when x.u = 1 and x.ad = 0 and x.un = 0 then '' else 'x' end into tx, bad
+  from (select
+    (select count(*) from public.notifications where id > nmark and user_id = q3 and kind = 'admin' and title = 'ข้อความจากทีมงาน'
+       and body = 'ทีมงานตอบแล้วครับ' and link = '/support') u,
+    (select count(*) from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support') - n ad,
+    (select count(*) from public.support_messages where user_id = q3 and not from_admin and not read_by_admin) un) x;
+  msg := msg || case when bad = '' then E'\n[62] แอดมินตอบ: ผู้ใช้ได้แจ้งเตือนเหมือนเดิม แอดมินไม่ได้แจ้งเตือนจากข้อความของทีมงาน ✓'
+    else E'\n[62] FAIL' || tx end;
+  -- [63] กฎ: หลังแอดมินอ่าน/ตอบแล้ว ข้อความใหม่ของผู้ใช้เริ่มรอบใหม่ → แจ้งอีก 1
+  execute format(as_user, q3); execute 'set local role authenticated';
+  insert into public.support_messages (user_id, body) values (q3, 'ถามต่ออีกเรื่อง');
+  execute 'reset role';
+  select count(*) into n from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support';
+  msg := msg || case when n = 2 then E'\n[63] แอดมินตอบแล้วผู้ใช้ส่งใหม่ แอดมินได้แจ้งเตือนรอบใหม่ (รวม 2) ✓'
+    else format(E'\n[63] FAIL แอดมินได้แจ้งเตือนรวม %s รายการ (ต้องเป็น 2)', n) end;
+  -- [64] กฎ: แอดมินทดสอบส่งในฐานะผู้ใช้ ไม่แจ้งตัวเอง (ห้องแชตของแอดมินไม่มีข้อความค้างอ่าน จึงต่างกันแค่ "ผู้ส่งเป็นแอดมินเอง")
+  delete from public.support_messages where user_id = a and not from_admin;
+  execute format(as_user, a); execute 'set local role authenticated';
+  insert into public.support_messages (user_id, body) values (a, 'แอดมินลองส่งเอง');
+  execute 'reset role';
+  select count(*) into i from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support';
+  msg := msg || case when i = n then E'\n[64] แอดมินส่งข้อความช่วยเหลือเอง ไม่ได้แจ้งเตือนตัวเอง ✓'
+    else format(E'\n[64] FAIL แอดมินได้แจ้งเตือนตัวเอง %s รายการ', i - n) end;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- [65] policy ของ support_messages กันการปลอม (ตัวแจ้งเตือนแอดมินอาศัย read_by_admin/from_admin)
+  --   เคสเทียบ: q3 ส่ง (user_id=q3, body) ผ่าน · แต่ละเคสปลอมต่างจากเคสเทียบแค่ 1 คอลัมน์ และต้องโดนปฏิเสธด้วย RLS (42501) เท่านั้น
+  --   q3 ส่งเองแล้ว 3 รายการจาก [61]/[63] + เคสเทียบ 1 = 4 จึงไม่ชนเพดาน 30/วัน (ห้องมีคำตอบแอดมินจาก [62] อีก 1 → รวม 5)
+  --   เก็บลายนิ้วมือห้อง q3 ก่อนเริ่ม เพื่อยืนยันว่า update/delete ไม่เปลี่ยนแถวเดิมจริง
+  select md5(string_agg(concat_ws('|', id, from_admin, admin_id, read_by_admin, body), ',' order by id)) into h from public.support_messages where user_id = q3;
+  insert into public.support_messages (user_id, body) values (s1, 'ห้องแชตของ s1');   -- ห้องของผู้ใช้อื่นที่มีข้อมูลจริง
+  bad := '';
+  execute format(as_user, q3); execute 'set local role authenticated';
+  begin insert into public.support_messages (user_id, body) values (q3, 'เคสเทียบ');
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบล้ม: ' || e || ']'; end;
+  begin insert into public.support_messages (user_id, body, from_admin) values (q3, 'ปลอม', true); bad := bad || ' [ส่ง from_admin=true ได้]';
+  exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [from_admin ล้มด้วยเหตุอื่น ' || e || ']'; end if; end;
+  begin insert into public.support_messages (user_id, body, read_by_admin) values (q3, 'ปลอม', true); bad := bad || ' [ส่ง read_by_admin=true ได้]';
+  exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [read_by_admin ล้มด้วยเหตุอื่น ' || e || ']'; end if; end;
+  begin insert into public.support_messages (user_id, body, admin_id) values (q3, 'ปลอม', a); bad := bad || ' [ส่ง admin_id=แอดมิน ได้]';
+  exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [admin_id ล้มด้วยเหตุอื่น ' || e || ']'; end if; end;
+  begin insert into public.support_messages (user_id, body) values (s1, 'ปลอม'); bad := bad || ' [ส่งในนามผู้ใช้อื่นได้]';
+  exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [user_id ล้มด้วยเหตุอื่น ' || e || ']'; end if; end;
+  -- update/delete แถวของตัวเอง → ไม่มี policy จึงกระทบ 0 แถว
+  update public.support_messages set read_by_admin = true, from_admin = true where user_id = q3;
+  get diagnostics i = row_count; if i <> 0 then bad := bad || format(' [แก้แถวตัวเองได้ %s แถว]', i); end if;
+  delete from public.support_messages where user_id = q3;
+  get diagnostics i = row_count; if i <> 0 then bad := bad || format(' [ลบแถวตัวเองได้ %s แถว]', i); end if;
+  -- select ห้องของผู้ใช้อื่น → 0 แถว (เทียบ: ห้องตัวเองเห็น)
+  select count(*) into i from public.support_messages where user_id = s1;
+  if i <> 0 then bad := bad || format(' [เห็นห้องผู้ใช้อื่น %s แถว]', i); end if;
+  select count(*) into i from public.support_messages where user_id = q3;
+  if i = 0 then bad := bad || ' [เคสเทียบ: มองไม่เห็นห้องตัวเอง]'; end if;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  select count(*) into i from public.support_messages where user_id = q3;
+  if i <> 5 then bad := bad || format(' [ห้อง q3 มี %s แถว (ต้อง 5)]', i); end if;
+  if h is distinct from (select md5(string_agg(concat_ws('|', id, from_admin, admin_id, read_by_admin, body), ',' order by id))
+      from public.support_messages where user_id = q3 and body <> 'เคสเทียบ') then bad := bad || ' [แถวเดิมในห้อง q3 ถูกแก้/ลบ]'; end if;
+  if not exists (select 1 from public.support_messages where user_id = q3 and body = 'เคสเทียบ' and not from_admin and not read_by_admin and admin_id is null)
+    then bad := bad || ' [เคสเทียบถูกแก้หรือหาย]'; end if;
+  if exists (select 1 from public.support_messages where body = 'ปลอม') then bad := bad || ' [มีแถวปลอมหลุดเข้าไป]'; end if;
+  msg := msg || case when bad = '' then E'\n[65] support_messages: ปลอม from_admin/read_by_admin/admin_id/user_id ไม่ได้ · แก้/ลบแถวตัวเองไม่ได้ · ไม่เห็นห้องคนอื่น ✓'
+    else E'\n[65] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
