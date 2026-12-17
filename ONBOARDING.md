@@ -1,37 +1,37 @@
-# Welcome to HorPak
+# ยินดีต้อนรับสู่ทีม HorPak
 
-## How We Use Claude
+## ทีมเราใช้ Claude ทำอะไร
 
-Based on Claude's usage over the last 30 days:
+จากการใช้งานของ Claude ใน 30 วันที่ผ่านมา:
 
-Work Type Breakdown:
-  Build Feature  ████████████████████  100%
+ประเภทงาน:
+  สร้างฟีเจอร์ใหม่  ████████████████████  100%
 
-Top Skills & Commands:
-  _(none used yet)_
+คำสั่งที่ใช้บ่อย:
+  _(ยังไม่มี)_
 
-Top MCP Servers:
-  _(none used yet)_
+MCP Server ที่ใช้บ่อย:
+  _(ยังไม่มี)_
 
-## Your Setup Checklist
+## รายการที่ต้องเตรียม
 
-### Codebases
+### โค้ด
 - [ ] horpak — https://github.com/swor112/horpak
 
-### MCP Servers to Activate
-_None required yet._
+### MCP Server ที่ต้องเปิดใช้
+_ยังไม่ต้องใช้_
 
-### Skills to Know About
-- /team — Calls up the 6-person IT team (frontend, backend, security, QA, devops + tech lead). The lead reviews every change and keeps only work that passes. Usage: `/team <task>`
-- /team-onboarding — Generates this onboarding guide.
+### คำสั่งที่ควรรู้
+- /team — เรียกทีม IT 6 คน (frontend, backend, security, QA, devops + หัวหน้าทีม) มาทำงาน หัวหน้าทีมจะตรวจทุกงานและคัดเฉพาะงานที่ผ่านเกณฑ์ วิธีใช้: `/team <โจทย์งาน>`
+- /team-onboarding — สร้างคู่มือเริ่มต้นฉบับนี้
 
-## Team Tips
+## เคล็ดลับของทีม
 
-_TODO_
+_รอเติม_
 
-## Get Started
+## เริ่มงานแรก
 
-_TODO_
+_รอเติม_
 
 <!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the
 team uses Claude Code. You're their onboarding buddy — warm, conversational,
