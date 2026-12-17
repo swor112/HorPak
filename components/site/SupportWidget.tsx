@@ -1,0 +1,224 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import Icon from '@/components/site/Icon';
+import { createClient } from '@/lib/supabase/client';
+import { errText } from '@/lib/db';
+import { fmtTimeL } from '@/lib/i18n';
+import { useT } from '@/components/site/LangProvider';
+
+type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
+
+const SEEN_KEY = 'sw_seen';
+const POLL_MS = 15_000;
+
+/* localStorage อาจใช้ไม่ได้ (โหมดส่วนตัวบางเบราว์เซอร์) จึงห่อ try ไว้
+   เก็บเป็น {uid, at} และเชื่อเฉพาะของบัญชีตัวเอง · เครื่องสาธารณะ บัญชี B จะไม่พลาดจุดแดงเพราะค่าของ A */
+const readSeen = (uid: string) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null') as { uid?: unknown; at?: unknown } | null;
+    return v && v.uid === uid && typeof v.at === 'string' ? v.at : null;
+  } catch { return null; }
+};
+const writeSeen = (uid: string, at: string) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify({ uid, at })); } catch { /* ไม่เป็นไร แค่จุดแดงไม่จำ */ } };
+const clearSeen = () => { try { localStorage.removeItem(SEEN_KEY); } catch { /* ไม่เป็นไร */ } };
+const isNewer = (a: string, b: string | null) => !b || new Date(a).getTime() > new Date(b).getTime();
+
+/** ปุ่มแชทลอยมุมขวาล่าง: คุยกับทีมงานผ่าน support_messages ชุดเดียวกับหน้า /support */
+export default function SupportWidget() {
+  const pathname = usePathname() || '/';
+  // ซ่อนที่ /login ด้วย: กดล็อกอินจากหน้า login จะทำให้ next เดิมหาย
+  const hidden = /^\/(support|admin|login)(\/|$)/.test(pathname);
+  const qs = useSearchParams()?.toString();
+  const here = qs ? `${pathname}?${qs}` : pathname;
+  const sb = useMemo(() => createClient(), []);
+  const { lang, t } = useT();
+  // undefined = ยังเช็กไม่เสร็จ, null = ยังไม่ล็อกอิน
+  const [uid, setUid] = useState<string | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  // ผูกกับเจ้าของบัญชี: เปลี่ยนบัญชีแล้วไม่โชว์ของบัญชีเก่าแม้แต่ render เดียว
+  const [unreadFor, setUnreadFor] = useState<string | null>(null);
+  const [box, setBox] = useState<{ owner: string; rows: Msg[] } | null>(null);
+  const [coarse, setCoarse] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const fab = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const loginBtn = useRef<HTMLAnchorElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
+  const openRef = useRef(open);
+  openRef.current = open;
+  const wasOpen = useRef(false);
+  const lastCount = useRef(-1);
+
+  /* สถานะล็อกอิน: เช็กครั้งแรก + ฟังการเข้า/ออกจากระบบ */
+  useEffect(() => {
+    let alive = true;
+    sb.auth.getUser().then(({ data: { user } }) => { if (alive) setUid(user?.id ?? null); });
+    const { data: { subscription } } = sb.auth.onAuthStateChange((_e, session) => {
+      setUid(session?.user?.id ?? null);
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, [sb]);
+
+  const msgs = uid && box?.owner === uid ? box.rows : null;
+  const unread = !!uid && unreadFor === uid;
+
+  /* เปลี่ยนบัญชี/ออกจากระบบ → ล้างข้อความของบัญชีเดิม · ออกจากระบบ → ลบค่า "เห็นแล้ว" */
+  useEffect(() => {
+    setBox(null); setUnreadFor(null); setErr(''); lastCount.current = -1;
+    if (uid === null) clearSeen();
+  }, [uid]);
+
+  /* มือถือ/จอสัมผัส: Enter = ขึ้นบรรทัดใหม่ ส่งด้วยปุ่มเท่านั้น (อ่านฝั่ง client หลัง mount กัน hydration mismatch) */
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const on = () => setCoarse(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
+  /* จุดแดง: ดึงแค่ข้อความทีมงานล่าสุด 1 แถว ไม่ดึงประวัติจนกว่าจะเปิดกล่อง */
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    sb.from('support_messages').select('created_at').eq('user_id', uid).eq('from_admin', true)
+      .order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => {
+        const last = data?.[0]?.created_at as string | undefined;
+        if (alive && last && !openRef.current && isNewer(last, readSeen(uid))) setUnreadFor(uid);
+      });
+    return () => { alive = false; };
+  }, [sb, uid]);
+
+  const load = useCallback(async () => {
+    const id = uidRef.current;
+    if (!id) return;
+    const { data, error } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', id).order('created_at');
+    if (uidRef.current !== id) return; // เปลี่ยนบัญชีระหว่างรอ ทิ้งผลเก่า
+    if (error) return setErr(errText(error));
+    const rows = (data ?? []) as Msg[];
+    setBox({ owner: id, rows });
+    // เปิดกล่องอยู่ = ถือว่าเห็นข้อความทีมงานแล้ว
+    const lastAdmin = [...rows].reverse().find((m) => m.from_admin)?.created_at;
+    if (openRef.current && lastAdmin && isNewer(lastAdmin, readSeen(id))) writeSeen(id, lastAdmin);
+    if (openRef.current) setUnreadFor(null);
+    // เลื่อนลงล่างเฉพาะตอนมีข้อความเพิ่ม ไม่กระชากจอตอนผู้ใช้เลื่อนอ่านย้อนหลัง
+    if (rows.length !== lastCount.current) {
+      lastCount.current = rows.length;
+      requestAnimationFrame(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; });
+    }
+  }, [sb]);
+
+  /* เปิดกล่อง: โหลดข้อความ + รีเฟรชทุก 15 วิ เฉพาะตอนแท็บมองเห็น */
+  useEffect(() => {
+    if (!open || !uid) return;
+    lastCount.current = -1;
+    load();
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') load(); }, POLL_MS);
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(tick); document.removeEventListener('visibilitychange', onVis); };
+  }, [open, uid, load]);
+
+  /* Esc ปิด · โฟกัสช่องพิมพ์ตอนเปิด คืนโฟกัสปุ่มตอนปิด */
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      const f = requestAnimationFrame(() => (input.current ?? loginBtn.current)?.focus());
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+      document.addEventListener('keydown', onKey);
+      return () => { cancelAnimationFrame(f); document.removeEventListener('keydown', onKey); };
+    }
+    if (wasOpen.current) { wasOpen.current = false; fab.current?.focus(); }
+  }, [open, uid]);
+
+  /* เปลี่ยนหน้าไป /support หรือ /admin ขณะเปิดอยู่ → ปิดกล่อง */
+  useEffect(() => { if (hidden) setOpen(false); }, [hidden]);
+
+  const send = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const body = text.trim();
+    if (!body || !uid || busy) return;
+    setBusy(true); setErr('');
+    const { error } = await sb.from('support_messages').insert({ user_id: uid, body });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    setText('');
+    await load();
+    input.current?.focus();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // จอสัมผัส: Enter ขึ้นบรรทัดใหม่ตามปกติ · กำลังพิมพ์ผ่าน IME (เช่นแป้นไทยบางแบบ) ยังไม่ส่ง
+    if (coarse || e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    send();
+  };
+
+  if (hidden) return null;
+  const title = t('คุยกับทีมงาน', 'Chat with our team');
+
+  return (
+    <div className="sw">
+      {open && (
+        <div className="sw-box" role="dialog" aria-modal="false" aria-labelledby="sw-title">
+          <div className="sw-head">
+            <b id="sw-title">{title}</b>
+            <Link href="/support" className="sw-full" onClick={() => setOpen(false)}>{t('เปิดหน้าเต็ม', 'Open full page')}</Link>
+            <button type="button" className="sw-x" onClick={() => setOpen(false)} aria-label={t('ปิดแชท', 'Close chat')}>✕</button>
+          </div>
+
+          {uid === undefined && <p className="note sw-pad">{t('กำลังโหลด...', 'Loading...')}</p>}
+
+          {uid === null && (
+            <div className="sw-pad sw-guest">
+              <p>{t('เข้าสู่ระบบก่อน แล้วพิมพ์คุยกับทีมงานได้เลย เรื่องจอง จ่ายเงิน หรือเจอประกาศแปลกๆ', 'Log in to chat with our team about bookings, payments or suspicious listings.')}</p>
+              <Link ref={loginBtn} className="btn" href={`/login?next=${encodeURIComponent(here)}`}>{t('เข้าสู่ระบบเพื่อคุยกับทีมงาน', 'Log in to chat with us')}</Link>
+            </div>
+          )}
+
+          {uid && (
+            <>
+              <div className="sw-list" ref={list} aria-live="polite">
+                {msgs === null && !err && <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
+                {msgs?.length === 0 && (
+                  <div className="bubble them"><b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b><div>{t('สวัสดีครับ มีอะไรให้ทีมงานช่วย พิมพ์ถามได้เลย ปกติตอบภายใน 1 วัน', 'Hi! How can we help? Just type your question. We usually reply within 1 day.')}</div></div>
+                )}
+                {msgs?.map((m) => (
+                  <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
+                    {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}
+                    <div>{m.body}</div>
+                    <small>{fmtTimeL(lang, m.created_at)}</small>
+                  </div>
+                ))}
+              </div>
+              <form className="sw-form" onSubmit={send}>
+                {err && <div className="err" role="alert">{err} · {t('ลองใหม่อีกครั้ง หรือเปิดหน้าเต็ม', 'Please try again or open the full page.')}</div>}
+                <div className="sw-row">
+                  <textarea ref={input} rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
+                    aria-label={t('ข้อความถึงทีมงาน', 'Message to our team')} placeholder={coarse ? t('พิมพ์ข้อความ แล้วกดปุ่มส่ง', 'Type a message, then tap Send') : t('พิมพ์ข้อความ (Shift+Enter ขึ้นบรรทัดใหม่)', 'Type a message (Shift+Enter for new line)')} />
+                  <button className="btn" disabled={busy || !text.trim()}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
+                </div>
+                {text.length > 1800 && <div className="note sw-cnt">{text.length.toLocaleString()}/2,000</div>}
+              </form>
+            </>
+          )}
+        </div>
+      )}
+
+      <button ref={fab} type="button" className="sw-fab" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        aria-label={open ? t('ปิดแชทกับทีมงาน', 'Close team chat') : unread ? t('คุยกับทีมงาน (มีข้อความใหม่)', 'Chat with our team (new message)') : title}>
+        <Icon name="chat" size={26} />
+        {unread && !open && <span className="sw-dot" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
