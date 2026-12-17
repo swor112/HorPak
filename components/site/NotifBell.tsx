@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Icon, { type IconName } from './Icon';
 import { useT } from './LangProvider';
@@ -16,6 +17,8 @@ const KIND: Record<N['kind'], { icon: IconName; label: [string, string] }> = {
   news: { icon: 'news', label: ['ข่าวสาร', 'News'] },
   update: { icon: 'sparkles', label: ['อัปเดต', 'Update'] },
 };
+
+const POLL_MS = 30_000;
 
 const ago = (tx: T, en: boolean, t: string) => {
   const m = Math.max(0, Math.round((Date.now() - +new Date(t)) / 60000));
@@ -40,8 +43,36 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
   const [items, setItems] = useState<N[] | null>(null);
   const [lastSeen, setLastSeen] = useState(seenAt);
   const box = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const openRef = useRef(open);
+  openRef.current = open;
+  // เพิ่มค่าทุกครั้งที่เปิดกล่อง (ก่อน mark seen) → ผลนับที่ยิงไปก่อนหน้าแล้วกลับมาทีหลังจะถูกทิ้ง ไม่ทำให้ตัวเลขเด้งกลับ
+  const epoch = useRef(0);
+  const firstPath = useRef(true);
 
   useEffect(() => { setUnread(init); }, [init]);
+
+  /* กระดิ่งอยู่ใน layout ไม่ remount → เช็กตัวเลขซ้ำทุก 30 วิ (แท็บมองเห็น) ตอนกลับมาที่แท็บ และตอนเปลี่ยนหน้า
+     เปิดกล่องอยู่ไม่เช็ก เพราะกำลังนับว่าอ่านแล้ว */
+  const check = useRef(async () => {});
+  check.current = async () => {
+    if (openRef.current) return;
+    const at = epoch.current;
+    const { data, error } = await sb.rpc('notif_unread');
+    if (error || openRef.current || epoch.current !== at) return;
+    setUnread(Number(data) || 0);
+  };
+  useEffect(() => {
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') check.current(); }, POLL_MS);
+    const onVis = () => { if (document.visibilityState === 'visible') check.current(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(tick); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+  useEffect(() => {
+    // รอบแรกค่าจาก server สดอยู่แล้ว ไม่ต้องยิงซ้ำ
+    if (firstPath.current) { firstPath.current = false; return; }
+    check.current();
+  }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -55,6 +86,7 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
     const next = !open;
     setOpen(next);
     if (!next) return;
+    epoch.current++;
     const { data } = await sb.from('notifications').select('id,kind,title,body,link,created_at').order('created_at', { ascending: false }).limit(30);
     setItems((data as N[] | null) ?? []);
     if (unread > 0) { await sb.rpc('notif_mark_seen'); setUnread(0); setTimeout(() => setLastSeen(new Date().toISOString()), 4000); }

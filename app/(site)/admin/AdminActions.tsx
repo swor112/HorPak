@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import type { Settings } from '@/lib/db';
+import { useT } from '@/components/site/LangProvider';
+import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
 function useRpc() {
   const router = useRouter();
@@ -109,22 +111,165 @@ export function ReviewToggle({ id, hidden, hasReply = false }: { id: number; hid
 }
 
 /* ---------------- ข้อความช่วยเหลือ: ตอบกลับ ---------------- */
-export function SupportReply({ userId, messages }: { userId: string; messages: { id: number; from_admin: boolean; body: string; created_at: string }[] }) {
-  const { busy, err, run } = useRpc();
+type SMsg = { id: number; from_admin: boolean; body: string; created_at: string };
+const SUPPORT_POLL_MS = 5_000;
+const FRESH_MS = 8_000;
+/* รวมตาม id แล้วเรียงตามเวลา: ผล poll ที่มาช้ากว่าข้อมูลจาก router.refresh จะไม่ทำให้ข้อความหาย */
+const mergeMsgs = (a: SMsg[], b: SMsg[]) => {
+  const m = new Map<number, SMsg>();
+  for (const x of a) m.set(x.id, x);
+  for (const x of b) m.set(x.id, x);
+  return [...m.values()].sort((x, y) => (+new Date(x.created_at) - +new Date(y.created_at)) || x.id - y.id);
+};
+const maxCustomerId = (rows: SMsg[]) => rows.reduce((n, m) => (m.from_admin ? n : Math.max(n, m.id)), 0);
+
+/* support_messages ไม่อยู่ใน realtime → poll ทุก 5 วิตอนแท็บมองเห็น ให้ข้อความลูกค้าขึ้นเองขณะเปิดห้องค้างไว้ */
+export function SupportReply({ userId, messages }: { userId: string; messages: SMsg[] }) {
+  const { sb, busy, err, run } = useRpc();
+  const { t } = useT();
+  const coarse = useCoarsePointer();
   const [text, setText] = useState('');
+  const [box, setBox] = useState<{ owner: string; rows: SMsg[] }>({ owner: userId, rows: messages });
+  const rows = box.owner === userId ? box.rows : messages;
+  const [pollErr, setPollErr] = useState(false);
+  const [jump, setJump] = useState(false);
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set());
+  const [missed, setMissed] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const userRef = useRef(userId);
+  userRef.current = userId;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const seq = useRef(0);
+  const seenMax = useRef(maxCustomerId(messages));
+  const atBottom = useRef(true); // อัปเดตตอนเลื่อน · เนื้อหายาวขึ้นไม่ทำให้ค่านี้เปลี่ยน
+  const forceBottom = useRef(false); // เพิ่งส่งเอง → เลื่อนลงล่างเสมอ
+  const lastLen = useRef(-1);
+  const missedRef = useRef(0);
+  missedRef.current = missed;
+  const baseTitle = useRef<string | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  /* แท็บไม่ได้โฟกัส → บอกจำนวนข้อความใหม่บนชื่อแท็บ · ตั้งซ้ำหลังโหลดเพราะ router.refresh อาจตั้ง title ทับ */
+  const applyTitle = useCallback(() => {
+    const n = missedRef.current;
+    if (n > 0) {
+      if (baseTitle.current === null) baseTitle.current = document.title;
+      document.title = tRef.current(`(${n}) ข้อความใหม่ · ${baseTitle.current}`, `(${n}) new message${n > 1 ? 's' : ''} · ${baseTitle.current}`);
+    } else if (baseTitle.current !== null) {
+      document.title = baseTitle.current;
+      baseTitle.current = null;
+    }
+  }, []);
+
+  const accept = useCallback((incoming: SMsg[], owner: string) => {
+    if (owner !== userRef.current) return;
+    setBox((prev) => ({ owner, rows: mergeMsgs(prev.owner === owner ? prev.rows : [], incoming) }));
+    const ids = incoming.filter((m) => !m.from_admin && m.id > seenMax.current).map((m) => m.id);
+    if (!ids.length) return;
+    seenMax.current = Math.max(seenMax.current, ...ids);
+    setFresh((s) => new Set([...s, ...ids]));
+    timers.current.push(setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((id) => n.delete(id)); return n; }), FRESH_MS));
+    if (!document.hasFocus()) setMissed((n) => n + ids.length);
+  }, []);
+
+  const load = useCallback(async () => {
+    const owner = userRef.current;
+    const my = ++seq.current;
+    const { data, error } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', owner).order('created_at');
+    // เปลี่ยนห้องระหว่างรอ หรือมีรอบใหม่กว่าแล้ว → ทิ้งผลนี้
+    if (my !== seq.current || owner !== userRef.current) return;
+    if (error) { setPollErr(true); return; }
+    setPollErr(false);
+    accept((data ?? []) as SMsg[], owner);
+    applyTitle();
+  }, [sb, accept, applyTitle]);
+
+  /* router.refresh ไม่ล้าง useState → รับ prop ใหม่มารวมเอง */
+  useEffect(() => { accept(messages, userId); }, [messages, userId, accept]);
+
+  useEffect(() => {
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') load(); }, SUPPORT_POLL_MS);
+    const onVis = () => { if (document.visibilityState === 'visible') { setMissed(0); load(); } };
+    const onFocus = () => setMissed(0);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [userId, load]);
+
+  useEffect(() => { applyTitle(); }, [missed, applyTitle]);
+  useEffect(() => () => {
+    timers.current.forEach(clearTimeout);
+    if (baseTitle.current !== null) document.title = baseTitle.current;
+  }, []);
+
+  /* มีข้อความเพิ่ม: อยู่ล่างสุดอยู่แล้ว/เพิ่งส่งเอง → เลื่อนตาม · กำลังอ่านย้อนหลัง → ไม่กระชากจอ แสดงปุ่มแทน */
+  useLayoutEffect(() => {
+    const n = rows.length;
+    if (n > lastLen.current) {
+      const el = list.current;
+      if (lastLen.current < 0 || atBottom.current || forceBottom.current) {
+        if (el) el.scrollTop = el.scrollHeight;
+        atBottom.current = true;
+        setJump(false);
+      } else setJump(true);
+    }
+    forceBottom.current = false;
+    lastLen.current = n;
+  }, [rows.length]);
+
+  const onScroll = () => {
+    const el = list.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (atBottom.current) setJump(false);
+  };
+  const toBottom = () => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    atBottom.current = true;
+    setJump(false);
+  };
+
+  const send = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy || !text.trim()) return;
+    const ok = await run('admin_reply_support', { p_user: userId, p_body: text });
+    if (!ok) return;
+    setText('');
+    forceBottom.current = true;
+    load();
+  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!isSendEnter(e, coarse)) return;
+    e.preventDefault();
+    send();
+  };
+
   return (
     <div>
-      <div className="chat" style={{ maxHeight: 360 }}>
-        {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.from_admin ? 'me' : 'them'}`}>
-            <div>{m.body}</div><small>{m.from_admin ? 'แอดมิน · ' : ''}{fmtTime(m.created_at)}</small>
-          </div>
-        ))}
+      <div className="chat-wrap">
+        <div className="chat" style={{ maxHeight: 360 }} ref={list} onScroll={onScroll} aria-live="polite">
+          {rows.map((m) => (
+            <div key={m.id} className={`bubble ${m.from_admin ? 'me' : 'them'}${fresh.has(m.id) ? ' fresh' : ''}`}>
+              <div>{m.body}</div><small>{m.from_admin ? t('แอดมิน · ', 'Admin · ') : ''}{fmtTime(m.created_at)}</small>
+            </div>
+          ))}
+        </div>
+        {jump && <button type="button" className="btn chat-jump" onClick={toBottom}>{t('ข้อความใหม่ ↓', 'New messages ↓')}</button>}
       </div>
-      <textarea rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ตอบกลับ" style={{ marginTop: 8 }} />
-      <button className="btn" disabled={busy || !text.trim()} style={{ marginTop: 6 }}
-        onClick={() => run('admin_reply_support', { p_user: userId, p_body: text }).then((ok) => ok && setText(''))}>ส่งคำตอบ</button>
-      {err && <div className="err">{err}</div>}
+      {pollErr && <p className="note" role="status">{t('โหลดข้อความใหม่ไม่สำเร็จ จะลองใหม่อัตโนมัติ', "Couldn't load new messages. Retrying automatically.")}</p>}
+      <form onSubmit={send}>
+        <textarea rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} style={{ marginTop: 8 }}
+          aria-label={t('ข้อความตอบกลับถึงผู้ใช้', 'Reply to user')}
+          placeholder={coarse ? t('พิมพ์ตอบกลับ แล้วกดปุ่มส่ง', 'Type a reply, then tap Send') : t('พิมพ์ตอบกลับ (Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่)', 'Type a reply (Enter to send · Shift+Enter for new line)')} />
+        <button className="btn" disabled={busy || !text.trim()} style={{ marginTop: 6 }}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งคำตอบ', 'Send reply')}</button>
+      </form>
+      {err && <div className="err" role="alert">{err} · {t('ลองกดส่งใหม่อีกครั้ง', 'Please try sending again.')}</div>}
     </div>
   );
 }

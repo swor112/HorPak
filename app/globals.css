@@ -231,6 +231,10 @@ a.item{color:inherit;text-decoration:none}
 .bubble.me{align-self:flex-end;background:var(--p);color:#fff}
 .bubble.them{align-self:flex-start;background:var(--soft);border:1px solid var(--line)}
 .bubble small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+/* แชทแอดมิน: ปุ่มข้อความใหม่ลอยเหนือกล่อง · ฟองข้อความลูกค้าที่เพิ่งเข้ามาไฮไลต์ชั่วคราว (ลดการเคลื่อนไหว → ไม่กะพริบ แต่ยังมีกรอบ) */
+.chat-wrap{position:relative}
+.chat-jump{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);min-height:44px;border-radius:99px;padding:0 16px;box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 22%,transparent);white-space:nowrap;z-index:1}
+.bubble.fresh{outline:2px solid var(--warn);outline-offset:1px;background:var(--warnbg);animation:pulse 1s 3}
 .admtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
 .admtabs a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 14px;text-decoration:none;font-size:14px}
 .admtabs a.on{border-color:var(--p);color:var(--p);background:color-mix(in srgb,var(--p) 10%,var(--card));font-weight:600}
