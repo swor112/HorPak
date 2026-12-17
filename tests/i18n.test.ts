@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixed, isLang, place, tr } from '@/lib/i18n';
+import { fixed, isLang, place, REPORT_EN, REVIEW_REPORT_EN, RSTATUS_EN, tr } from '@/lib/i18n';
+import { REPORT_REASONS, REPORT_STATUS, REVIEW_REPORT_REASONS } from '@/lib/moderation';
 
 describe('i18n', () => {
   it('picks the right language', () => {
@@ -17,5 +18,11 @@ describe('i18n', () => {
     expect(place('en', 'ที่ใหม่')).toBe('ที่ใหม่');
     expect(fixed('en', 'เปลี่ยนใจ')).toBe('Changed my mind');
     expect(fixed('en', null)).toBe('');
+  });
+  it('has an English label for every report reason (same keys as the database check)', () => {
+    expect(Object.keys(REPORT_EN).sort()).toEqual(Object.keys(REPORT_REASONS).sort());
+    expect(Object.keys(REVIEW_REPORT_EN).sort()).toEqual(Object.keys(REVIEW_REPORT_REASONS).sort());
+    expect(Object.keys(RSTATUS_EN).sort()).toEqual(Object.keys(REPORT_STATUS).sort());
+    expect(REPORT_REASONS).toHaveProperty('spam');
   });
 });

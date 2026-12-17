@@ -1,0 +1,21 @@
+# อัปเดต dependency อัตโนมัติ · รวม minor/patch เป็น PR เดียวเพื่อไม่ให้ PR ท่วม
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      timezone: Asia/Bangkok
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Bangkok
+    groups:
+      actions:
+        update-types: [major, minor, patch]

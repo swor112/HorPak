@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
+import { ContactWarn } from '@/components/site/PostFields';
 
 type Mine = { stars: number; body: string; hidden: boolean } | null;
 type Props = { postId: number; loggedIn: boolean; isOwner: boolean; customer: boolean; mine: Mine };
@@ -87,6 +88,7 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
       <textarea id="rvb" rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)}
         placeholder={t('เล่าประสบการณ์ เช่น ห้องตรงกับรูปไหม เจ้าของหอเป็นยังไง ความสะอาด ความปลอดภัย', 'Share your experience: does the room match the photos, how is the owner, cleanliness, safety')} />
       <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{body.length}/1000 · {t('ห้ามใส่เบอร์โทรหรือ LINE', 'No phone numbers or LINE IDs')}</div>
+      <ContactWarn text={body} review />
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
         {mine && <button type="button" className="btn sec" onClick={() => { setEdit(false); setErr(''); }}>{t('ยกเลิก', 'Cancel')}</button>}

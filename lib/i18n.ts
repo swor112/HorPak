@@ -62,8 +62,14 @@ export const fixed = (lang: Lang, th: string | null | undefined) => (th == null 
 /** ป้ายภาษาอังกฤษของตัวเลือกใน lib/moderation.ts (key เดียวกัน) */
 export const REPORT_EN = {
   fake: 'Fake listing / room does not exist', scam: 'Asks for money transfer (scam)', wrong_info: 'Wrong info or price',
-  contact_in_post: 'Phone / LINE hidden in post or photo', unavailable: 'Room no longer available but still listed', other: 'Other',
+  contact_in_post: 'Phone / LINE hidden in post or photo', unavailable: 'Room no longer available but still listed',
+  spam: 'Spam / gambling or outside-site ads', other: 'Other',
 } as const;
+export const REVIEW_REPORT_EN = {
+  spam: 'Spam / gambling or outside-site ads', contact_in_review: 'Phone / LINE hidden in review', abusive: 'Abusive / insulting / defamatory',
+  fake: 'Fake review / never stayed here', privacy: "Reveals someone's personal info", other: 'Other',
+} as const;
+export const RSTATUS_EN = { open: 'Pending review', actioned: 'Hidden', dismissed: 'Dismissed' } as const;
 export const DISPUTE_EN = {
   refund: 'Refund request', no_contact: 'Paid but cannot reach the other party', scam: 'Scammed / dishonest party', wrong_info: 'Room does not match listing', other: 'Other',
 } as const;

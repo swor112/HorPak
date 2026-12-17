@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
+import { ContactWarn } from '@/components/site/PostFields';
 import { fmtTimeL } from '@/lib/i18n';
 
 type Props = { reviewId: number; reply: string | null; replyAt: string | null; isOwner: boolean };
@@ -38,6 +39,7 @@ export default function ReviewReply({ reviewId, reply, replyAt, isOwner }: Props
       <textarea id={`rr${reviewId}`} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} autoFocus
         placeholder={t('ขอบคุณลูกค้า ชี้แจง หรือบอกสิ่งที่ปรับปรุงแล้ว', 'Thank the customer, clarify, or say what you have improved')} />
       <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{text.length}/1000 · {t('ห้ามใส่เบอร์โทรหรือ LINE', 'No phone numbers or LINE IDs')}</div>
+      <ContactWarn text={text} review />
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
         <button type="button" className="btn sec" disabled={busy} onClick={() => { setEdit(false); setText(reply ?? ''); setErr(''); }}>{t('ยกเลิก', 'Cancel')}</button>
