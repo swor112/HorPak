@@ -7,7 +7,7 @@ declare
   pid bigint; rpid bigint; r1 bigint; r2 bigint; r3 bigint; req public.requests; req2 public.requests; req3 public.requests;
   pay public.payments; res jsonb; n int; msg text := ''; c record; calls0 int; vid_dummy uuid;
   rid bigint; tx text; bad text; h text; e text;
-  q1 uuid; q2 uuid; q3 uuid; w uuid; ws uuid[] := '{}'; v bigint[] := '{}'; nmark bigint; i int; rr public.review_reports;
+  q1 uuid; q2 uuid; q3 uuid; w uuid; ws uuid[] := '{}'; v bigint[] := '{}'; nmark bigint; m1 bigint; m2 bigint; i int; rr public.review_reports;
   as_user text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'')::text, true)';
 begin
   insert into auth.users (id, email, aud, role) values
@@ -682,6 +682,77 @@ begin
   if exists (select 1 from public.support_messages where body = 'ปลอม') then bad := bad || ' [มีแถวปลอมหลุดเข้าไป]'; end if;
   msg := msg || case when bad = '' then E'\n[65] support_messages: ปลอม from_admin/read_by_admin/admin_id/user_id ไม่ได้ · แก้/ลบแถวตัวเองไม่ได้ · ไม่เห็นห้องคนอื่น ✓'
     else E'\n[65] FAIL' || bad end;
+
+  -- [66] admin_mark_support_read (20261217000008): แอดมินเปิดอ่านห้องแชต = อ่านแล้ว
+  --   สถานะก่อนเริ่ม (จาก [61]–[65]): ห้อง q3 มีข้อความผู้ใช้ค้างอ่าน 2 ('ถามต่ออีกเรื่อง', 'เคสเทียบ') · ห้อง s1 ค้างอ่าน 1
+  --   เพิ่มข้อความระบบ from_admin ที่ read_by_admin = false ในห้อง q3 เพื่อพิสูจน์ว่าฟังก์ชันไม่แตะข้อความทีมงาน
+  perform set_config('request.jwt.claims', '', true);
+  insert into public.support_messages (user_id, from_admin, body, read_by_admin) values (q3, true, 'ข้อความระบบ qa66', false);
+  bad := '';
+  if (select count(*) from public.support_messages where user_id = q3 and not from_admin and not read_by_admin) <> 2
+    then bad := bad || ' [สถานะตั้งต้นห้อง q3 ไม่ใช่ค้างอ่าน 2]'; end if;
+  select count(*) into i from public.support_messages where user_id = s1 and not from_admin and not read_by_admin;
+  if i = 0 then bad := bad || ' [สถานะตั้งต้นห้อง s1 ไม่มีค้างอ่าน]'; end if;
+  -- ผู้ใช้ทั่วไป → ต้องโดนการตรวจ is_admin (ข้อความแอดมิน) ไม่ใช่ล้มเพราะไม่มีสิทธิ์เรียก
+  execute format(as_user, s1); execute 'set local role authenticated';
+  begin perform public.admin_mark_support_read(q3, 9223372036854775807); bad := bad || ' [ผู้ใช้ทั่วไปเรียกได้]';
+  exception when others then get stacked diagnostics e = message_text;
+    if e <> 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)' then bad := bad || ' [ผู้ใช้ทั่วไปล้มด้วยเหตุอื่น: ' || e || ']'; end if; end;
+  execute 'reset role';
+  -- anon → ต้องถูกปฏิเสธที่สิทธิ์ execute (42501) ก่อนถึงตัวฟังก์ชัน
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
+  begin perform public.admin_mark_support_read(q3, 9223372036854775807); bad := bad || ' [anon เรียกได้]';
+  exception when others then get stacked diagnostics e = returned_sqlstate;
+    if e <> '42501' then bad := bad || ' [anon ล้มด้วยเหตุอื่น ' || e || ' ไม่ใช่ไม่มีสิทธิ์ execute]'; end if; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  if (select count(*) from public.support_messages where user_id = q3 and not from_admin and not read_by_admin) <> 2
+    then bad := bad || ' [ผู้ใช้/anon ทำให้ห้อง q3 ถูกอ่าน]'; end if;
+  -- ขอบบน p_upto: ข้อความผู้ใช้ค้างอ่าน 2 ข้อความในห้อง q3 → m1 (แรก) < m2 (ถัดไป = "มาถึงหลังจอโหลด")
+  select min(id), max(id) into m1, m2 from public.support_messages where user_id = q3 and not from_admin and not read_by_admin;
+  if m1 is null or m1 >= m2 then bad := bad || ' [หาข้อความค้างอ่าน 2 ข้อความในห้อง q3 ไม่ได้]'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  -- p_upto null → ไม่แตะอะไร คืน 0
+  n := public.admin_mark_support_read(q3, null);
+  if n <> 0 then bad := bad || format(' [p_upto null คืน %s (ต้อง 0)]', n); end if;
+  if (select t.unread from public.admin_support_threads() t where t.user_id = q3) is distinct from 2::bigint
+    then bad := bad || ' [p_upto null ทำให้ห้อง q3 ถูกอ่าน]'; end if;
+  -- p_upto = m1 → คืน 1 · m1 อ่านแล้ว · m2 (id > p_upto) ยังไม่อ่าน
+  n := public.admin_mark_support_read(q3, m1);
+  if n <> 1 then bad := bad || format(' [p_upto = ข้อความแรก คืน %s (ต้อง 1)]', n); end if;
+  if (select t.unread from public.admin_support_threads() t where t.user_id = q3) is distinct from 1::bigint
+    then bad := bad || ' [p_upto = ข้อความแรก ห้อง q3 ไม่เหลือค้างอ่าน 1]'; end if;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  if not (select read_by_admin from public.support_messages where id = m1) then bad := bad || ' [ข้อความแรกยังไม่ถูกอ่าน]'; end if;
+  if (select read_by_admin from public.support_messages where id = m2) then bad := bad || ' [ข้อความ id > p_upto ถูกนับว่าอ่านแล้ว]'; end if;
+  -- แอดมินเห็นข้อความถัดไปแล้ว (p_upto = m2) → คืน 1 · ห้อง q3 ค้างอ่าน 0 · ห้อง s1 คงเดิม · เรียกซ้ำคืน 0
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  n := public.admin_mark_support_read(q3, m2);
+  if n <> 1 then bad := bad || format(' [p_upto = ข้อความถัดไป คืน %s (ต้อง 1)]', n); end if;
+  if (select t.unread from public.admin_support_threads() t where t.user_id = q3) is distinct from 0
+    then bad := bad || ' [admin_support_threads ห้อง q3 ยังค้างอ่าน]'; end if;
+  if (select t.unread from public.admin_support_threads() t where t.user_id = s1) is distinct from i::bigint
+    then bad := bad || ' [ห้อง s1 ถูกกระทบ]'; end if;
+  n := public.admin_mark_support_read(q3, m2);
+  if n <> 0 then bad := bad || format(' [เรียกซ้ำคืน %s (ต้อง 0)]', n); end if;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  if (select read_by_admin from public.support_messages where user_id = q3 and body = 'ข้อความระบบ qa66') then bad := bad || ' [ข้อความ from_admin ถูกตั้งเป็นอ่านแล้ว]'; end if;
+  if (select count(*) from public.support_messages where user_id = s1 and not from_admin and not read_by_admin) <> i
+    then bad := bad || ' [แถวห้อง s1 ถูกแก้]'; end if;
+  -- หลังแอดมินอ่าน ผู้ใช้ส่งใหม่ → แอดมินได้แจ้งเตือนรอบใหม่ 1 รายการ (ห้องไม่มีค้างอ่าน notif_on_support จึงแจ้ง)
+  nmark := coalesce((select max(id) from public.notifications), 0);
+  execute format(as_user, q3); execute 'set local role authenticated';
+  insert into public.support_messages (user_id, body) values (q3, 'ถามใหม่หลังแอดมินอ่าน');
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  select count(*) into n from public.notifications where id > nmark and user_id = a and link = '/admin?tab=support';
+  if n <> 1 then bad := bad || format(' [ส่งใหม่หลังอ่าน แอดมินได้แจ้งเตือน %s (ต้อง 1)]', n); end if;
+  msg := msg || case when bad = '' then E'\n[66] admin_mark_support_read: ผู้ใช้/anon เรียกไม่ได้ · p_upto null คืน 0 · อ่านถึงข้อความแรกคืน 1 ข้อความ id > p_upto ยังไม่อ่าน · อ่านถึงข้อความถัดไปห้องนั้นค้างอ่าน 0 ห้องอื่นไม่กระทบ · ไม่แตะข้อความทีมงาน · เรียกซ้ำคืน 0 · ส่งใหม่หลังอ่านแจ้งแอดมิน 1 ✓'
+    else E'\n[66] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
