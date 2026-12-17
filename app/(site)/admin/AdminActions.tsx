@@ -122,33 +122,59 @@ const mergeMsgs = (a: SMsg[], b: SMsg[]) => {
   return [...m.values()].sort((x, y) => (+new Date(x.created_at) - +new Date(y.created_at)) || x.id - y.id);
 };
 const maxCustomerId = (rows: SMsg[]) => rows.reduce((n, m) => (m.from_admin ? n : Math.max(n, m.id)), 0);
+const maxMsgId = (rows: SMsg[]) => rows.reduce((n, m) => Math.max(n, m.id), 0);
+/* แอดมิน "เห็นจริง" = แท็บมองเห็น และหน้าต่างนี้โฟกัสอยู่ */
+const adminSees = () => document.visibilityState === 'visible' && document.hasFocus();
+/* RPC ยังไม่ถูก deploy → ไม่ต้องลองซ้ำทุกครั้ง */
+const missingFn = (e: { code?: string } | null) => e?.code === '42883' || e?.code === 'PGRST202';
 
-/* support_messages ไม่อยู่ใน realtime → poll ทุก 5 วิตอนแท็บมองเห็น ให้ข้อความลูกค้าขึ้นเองขณะเปิดห้องค้างไว้ */
+/* support_messages ไม่อยู่ใน realtime → poll ทุก 5 วิตอนแท็บมองเห็น ให้ข้อความลูกค้าขึ้นเองขณะเปิดห้องค้างไว้
+   ห้องเก่าไม่ปนห้องใหม่เพราะ page.tsx ใส่ key={user_id} (remount) · ในคอมโพเนนต์เหลือแค่ seq กันผลรอบเก่า/หลัง unmount */
 export function SupportReply({ userId, messages }: { userId: string; messages: SMsg[] }) {
   const { sb, busy, err, run } = useRpc();
+  const router = useRouter();
+  const routerRef = useRef(router); // อ้างผ่าน ref: markRead/accept ต้องคงที่ ไม่งั้น effect รับ prop วนรันทุก render
+  routerRef.current = router;
   const { t } = useT();
   const coarse = useCoarsePointer();
   const [text, setText] = useState('');
-  const [box, setBox] = useState<{ owner: string; rows: SMsg[] }>({ owner: userId, rows: messages });
-  const rows = box.owner === userId ? box.rows : messages;
+  const [rows, setRows] = useState<SMsg[]>(messages);
   const [pollErr, setPollErr] = useState(false);
   const [jump, setJump] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set());
   const [missed, setMissed] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  const userRef = useRef(userId);
-  userRef.current = userId;
   const tRef = useRef(t);
   tRef.current = t;
   const seq = useRef(0);
   const seenMax = useRef(maxCustomerId(messages));
+  const maxId = useRef(maxMsgId(messages)); // poll ดึงเฉพาะ id ที่ใหม่กว่านี้
   const atBottom = useRef(true); // อัปเดตตอนเลื่อน · เนื้อหายาวขึ้นไม่ทำให้ค่านี้เปลี่ยน
   const forceBottom = useRef(false); // เพิ่งส่งเอง → เลื่อนลงล่างเสมอ
   const lastLen = useRef(-1);
   const missedRef = useRef(0);
   missedRef.current = missed;
+  const unseen = useRef(false); // มีข้อความลูกค้าที่แอดมินยังไม่เห็น (ยังไม่ได้ mark)
+  const markOff = useRef(false);
+  const shownMax = useRef(0); // id ลูกค้าสูงสุดที่ render ขึ้นจอแล้วจริง (อัปเดตใน effect หลัง commit)
+  const wantMark = useRef(false); // มีข้อความลูกค้าใหม่ขณะแอดมินเห็น → mark หลัง render เสร็จ
   const baseTitle = useRef<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  /* นับว่าแอดมินอ่านแล้ว · เงียบเมื่อผิดพลาด (ไม่ใช่สิ่งที่แอดมินต้องแก้) ไม่ให้แชทพัง
+     refresh เฉพาะเมื่อมีแถวเปลี่ยนจริง: รอบถัดไปคืน 0 จึงไม่วน refresh ↔ mark */
+  const markRead = useCallback(async () => {
+    if (markOff.current) return;
+    // mark เฉพาะที่ขึ้นจอแล้ว: ข้อความที่มาถึง DB แต่ยังไม่ render จะไม่ถูกนับว่าอ่าน
+    const upto = shownMax.current;
+    if (!upto) return;
+    unseen.current = false;
+    try {
+      const { data, error } = await sb.rpc('admin_mark_support_read', { p_user: userId, p_upto: upto });
+      if (error) { if (missingFn(error)) markOff.current = true; else unseen.current = true; return; }
+      if (Number(data) > 0) routerRef.current.refresh();
+    } catch { /* เน็ตหลุด → รอข้อความถัดไป/โฟกัสครั้งหน้าค่อย mark ใหม่ */ unseen.current = true; }
+  }, [sb, userId]);
 
   /* แท็บไม่ได้โฟกัส → บอกจำนวนข้อความใหม่บนชื่อแท็บ · ตั้งซ้ำหลังโหลดเพราะ router.refresh อาจตั้ง title ทับ */
   const applyTitle = useCallback(() => {
@@ -162,48 +188,70 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
     }
   }, []);
 
-  const accept = useCallback((incoming: SMsg[], owner: string) => {
-    if (owner !== userRef.current) return;
-    setBox((prev) => ({ owner, rows: mergeMsgs(prev.owner === owner ? prev.rows : [], incoming) }));
+  const accept = useCallback((incoming: SMsg[]) => {
+    if (!incoming.length) return;
+    setRows((prev) => mergeMsgs(prev, incoming));
+    maxId.current = Math.max(maxId.current, maxMsgId(incoming));
     const ids = incoming.filter((m) => !m.from_admin && m.id > seenMax.current).map((m) => m.id);
     if (!ids.length) return;
     seenMax.current = Math.max(seenMax.current, ...ids);
     setFresh((s) => new Set([...s, ...ids]));
-    timers.current.push(setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((id) => n.delete(id)); return n; }), FRESH_MS));
-    if (!document.hasFocus()) setMissed((n) => n + ids.length);
+    const id = setTimeout(() => {
+      timers.current = timers.current.filter((x) => x !== id);
+      setFresh((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+    }, FRESH_MS);
+    timers.current.push(id);
+    if (adminSees()) wantMark.current = true; // ยังไม่ render → ให้ effect ของ rows เป็นคน mark
+    else { unseen.current = true; setMissed((n) => n + ids.length); }
   }, []);
 
-  const load = useCallback(async () => {
-    const owner = userRef.current;
+  /* poll ปกติดึงเฉพาะ id ใหม่กว่าที่มี · full = ดึงทั้งห้อง (ยังไม่มีข้อความเลย / แท็บกลับมา)
+     แท็บกลับมาดึงทั้งห้องเพื่อเก็บข้อความที่ id น้อยกว่าแต่ commit ทีหลัง ซึ่ง .gt อาจข้ามไป */
+  const load = useCallback(async (full = false) => {
     const my = ++seq.current;
-    const { data, error } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', owner).order('created_at');
-    // เปลี่ยนห้องระหว่างรอ หรือมีรอบใหม่กว่าแล้ว → ทิ้งผลนี้
-    if (my !== seq.current || owner !== userRef.current) return;
+    let q = sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', userId);
+    if (!full && maxId.current > 0) q = q.gt('id', maxId.current);
+    const { data, error } = await q.order('created_at');
+    // มีรอบใหม่กว่าแล้ว หรือ unmount ไปแล้ว → ทิ้งผลนี้
+    if (my !== seq.current) return;
     if (error) { setPollErr(true); return; }
     setPollErr(false);
-    accept((data ?? []) as SMsg[], owner);
+    accept((data ?? []) as SMsg[]);
     applyTitle();
-  }, [sb, accept, applyTitle]);
+  }, [sb, userId, accept, applyTitle]);
+
+  /* rows ถูก commit ขึ้นจอแล้ว → อัปเดต id ที่เห็นจริง แล้วค่อย mark (ต้องประกาศก่อน effect อื่นที่เรียก markRead) */
+  useEffect(() => {
+    shownMax.current = maxCustomerId(rows);
+    if (wantMark.current) { wantMark.current = false; markRead(); }
+  }, [rows, markRead]);
 
   /* router.refresh ไม่ล้าง useState → รับ prop ใหม่มารวมเอง */
-  useEffect(() => { accept(messages, userId); }, [messages, userId, accept]);
+  useEffect(() => { accept(messages); }, [messages, accept]);
+
+  /* เปิดห้อง = แอดมินเลือกห้องนี้เอง → นับว่าอ่านทันที */
+  useEffect(() => { markRead(); }, [markRead]);
 
   useEffect(() => {
+    // กลับมาเห็น/โฟกัส: ล้างตัวนับบนชื่อแท็บ และ mark ถ้ามีข้อความที่ยังไม่ได้เห็นค้างอยู่
+    const caughtUp = () => { setMissed(0); if (unseen.current) markRead(); };
     const tick = setInterval(() => { if (document.visibilityState === 'visible') load(); }, SUPPORT_POLL_MS);
-    const onVis = () => { if (document.visibilityState === 'visible') { setMissed(0); load(); } };
-    const onFocus = () => setMissed(0);
+    const onVis = () => { if (document.visibilityState === 'visible') { caughtUp(); load(true); } };
+    const onFocus = () => caughtUp();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(tick);
+      seq.current++; // ผลที่ค้างอยู่ตอน unmount ถูกทิ้ง
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onFocus);
     };
-  }, [userId, load]);
+  }, [load, markRead]);
 
   useEffect(() => { applyTitle(); }, [missed, applyTitle]);
   useEffect(() => () => {
     timers.current.forEach(clearTimeout);
+    timers.current = [];
     if (baseTitle.current !== null) document.title = baseTitle.current;
   }, []);
 

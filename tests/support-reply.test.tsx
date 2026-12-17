@@ -11,6 +11,7 @@ let rowsBy: Record<string, Msg[]> = {};
 let calls: Call[] = [];
 let rpcs: { fn: string; args: unknown }[] = [];
 let rpcError: { message: string } | null = null;
+let markRet = 0; let markErr: { message: string; code?: string } | null = null;
 let queryError: { message: string } | null = null;
 let holdUid: string | null = null; // ผลโหลดของ uid นี้ถูก "ค้าง" ไว้ (จำลองเน็ตช้า)
 let held: { uid: string; go: () => void }[] = [];
@@ -22,6 +23,7 @@ const refresh = vi.fn();
 const fakeSb = () => ({
   rpc(fn: string, args: unknown) {
     rpcs.push({ fn, args });
+    if (fn === 'admin_mark_support_read') return Promise.resolve(markErr ? { data: null, error: markErr } : { data: markRet, error: null });
     return Promise.resolve(rpcError ? { data: null, error: rpcError } : { data: null, error: null });
   },
   from(table: string) {
@@ -31,10 +33,12 @@ const fakeSb = () => ({
       select: (c: string) => (rec.ops.push(['select', c]), b),
       eq: (k: string, v: unknown) => (rec.ops.push(['eq', k, v]), b),
       order: (k: string, o?: unknown) => (rec.ops.push(['order', k, o]), b),
+      gt: (k: string, v: unknown) => (rec.ops.push(['gt', k, v]), b),
       then(res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) {
         const uid = rec.ops.find((o) => o[0] === 'eq' && o[1] === 'user_id')?.[2] as string;
         // คัดลอกตอนตอบ: แก้ rowsBy ทีหลังไม่กระทบผลที่ส่งไปแล้ว
-        const out = queryError ? { data: null, error: queryError } : { data: [...(rowsBy[uid] ?? [])], error: null };
+        const gt = rec.ops.find((o) => o[0] === 'gt')?.[2] as number | undefined;
+        const out = queryError ? { data: null, error: queryError } : { data: (rowsBy[uid] ?? []).filter((r) => gt === undefined || r.id > gt), error: null };
         if (uid === holdUid) return new Promise((r) => held.push({ uid, go: () => r(out) })).then(res, rej);
         return Promise.resolve(out).then(res, rej);
       },
@@ -65,7 +69,8 @@ let host: HTMLDivElement | null = null;
 const flush = async () => {
   for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); });
 };
-const ui = (userId: string, messages: Msg[]) => <LangProvider lang="th"><SupportReply userId={userId} messages={messages} /></LangProvider>;
+// key={userId} เหมือน page.tsx (ห้องใหม่ = remount) · ห้องเก่าไม่ปนห้องใหม่อาศัยชั้นนี้
+const ui = (userId: string, messages: Msg[]) => <LangProvider lang="th"><SupportReply key={userId} userId={userId} messages={messages} /></LangProvider>;
 const mount = async (userId: string, messages: Msg[] = rowsBy[userId] ?? []) => {
   host = document.createElement('div');
   document.body.append(host);
@@ -98,7 +103,7 @@ const replies = () => rpcs.filter((r) => r.fn === 'admin_reply_support');
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   rowsBy = { 'u-1': [m(1, false, 'สวัสดีค่ะ จองห้องไม่ได้', 0)] };
-  calls = []; rpcs = []; rpcError = null; queryError = null; holdUid = null; held = []; focused = true; vis = 'visible'; coarse = false;
+  calls = []; rpcs = []; markRet = 0; markErr = null; rpcError = null; queryError = null; holdUid = null; held = []; focused = true; vis = 'visible'; coarse = false;
   refresh.mockClear();
   document.title = BASE_TITLE;
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
@@ -200,15 +205,24 @@ describe('ผลที่มาช้า', () => {
     rowsBy['u-1'].push(m(2, false, 'ความลับห้อง u-1', 1));
     await tick(5_000);
     expect(held.map((h) => h.uid)).toEqual(['u-1']);
-    // render ซ้ำใน root เดิม (ไม่ใช้ key) เพื่อทดสอบตัวกันในคอมโพเนนต์เอง
+    // render ซ้ำใน root เดิม ด้วย key={userId} เหมือนเว็บจริง (page.tsx) → u-1 unmount, u-2 mount ใหม่
     await act(async () => { root!.render(ui('u-2', rowsBy['u-2'])); });
     await flush();
     expect(chatText()).toContain('ข้อความของห้อง u-2');
+    const marksBefore = rpcs.filter((r) => r.fn === 'admin_mark_support_read').length;
     await act(async () => { held[0].go(); });
     await flush();
     expect(chatText()).not.toContain('ความลับห้อง u-1');
     expect(chatText()).not.toContain('สวัสดีค่ะ จองห้องไม่ได้');
     expect(chatText()).toContain('ข้อความของห้อง u-2');
+    // ผลช้าของ u-1 ไม่ไปสั่ง mark ห้องไหนเพิ่ม และไม่ไฮไลต์อะไรในห้อง u-2
+    expect(rpcs.filter((r) => r.fn === 'admin_mark_support_read').length).toBe(marksBefore);
+    expect(document.querySelectorAll('.bubble.fresh')).toHaveLength(0);
+    // poll ต่อจากนี้ของห้อง u-2 ดึงเฉพาะ u-2 และต่อจาก id ของ u-2 (10) ไม่ใช่ของ u-1
+    holdUid = null;
+    await tick(5_000);
+    expect(loads().at(-1)!.ops).toContainEqual(['eq', 'user_id', 'u-2']);
+    expect(loads().at(-1)!.ops).toContainEqual(['gt', 'id', 10]);
   });
 
   it('รอบเก่าที่ตอบช้ากว่ารอบใหม่ถูกทิ้ง: error ของรอบเก่าไม่ทับผลสำเร็จของรอบใหม่', async () => {
@@ -406,5 +420,262 @@ describe('AutoRefresh (หน้ารายการห้องแชท)', ()
     await tick(60_000);
     await showTab();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+const marks = () => rpcs.filter((r) => r.fn === 'admin_mark_support_read');
+const focusWin = async () => { await act(async () => { window.dispatchEvent(new Event('focus')); }); await flush(); };
+const hasGt = (c: Call) => c.ops.some((o) => o[0] === 'gt');
+
+describe('แอดมินเปิดอ่านห้องแชท → นับว่าอ่าน (admin_mark_support_read)', () => {
+  it('เปิดห้อง (mount) → mark 1 ครั้ง ด้วย {p_user, p_upto = id ลูกค้าสูงสุดที่แสดง}', async () => {
+    rowsBy['u-1'] = [m(1, false, 'แรก', 0), m(4, false, 'สี่', 1), m(7, true, 'ทีมงานตอบ', 2)];
+    await mount('u-1');
+    // id 7 เป็นของทีมงาน → ขอบบนคือ id ลูกค้าสูงสุด (4) ไม่ใช่ id สูงสุดของห้อง
+    expect(marks()).toEqual([{ fn: 'admin_mark_support_read', args: { p_user: 'u-1', p_upto: 4 } }]);
+  });
+
+  it('poll ได้ข้อความลูกค้าใหม่ (id 9) ขณะมองเห็น+โฟกัส → mark ด้วย p_upto = 9', async () => {
+    await mount('u-1');
+    expect(marks().map((r) => r.args)).toEqual([{ p_user: 'u-1', p_upto: 1 }]);
+    rowsBy['u-1'].push(m(9, false, 'ใหม่ id 9', 1));
+    await tick(5_000);
+    expect(chatText()).toContain('ใหม่ id 9');
+    expect(marks().map((r) => r.args)).toEqual([{ p_user: 'u-1', p_upto: 1 }, { p_user: 'u-1', p_upto: 9 }]);
+  });
+
+  it.each([
+    ['มีแต่ข้อความทีมงาน', [m(3, true, 'ทีมงานทักก่อน', 0)]],
+    ['ห้องว่าง', [] as Msg[]],
+  ])('%s → ไม่เรียก mark เลย (ทั้ง mount, poll, focus, แท็บกลับมา)', async (_n, rows) => {
+    rowsBy['u-1'] = [...rows];
+    await mount('u-1');
+    rowsBy['u-1'].push(m(5, true, 'ทีมงานตอบเพิ่ม', 1));
+    await tick(5_000);
+    expect(chatText()).toContain('ทีมงานตอบเพิ่ม');
+    await focusWin();
+    vis = 'hidden';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await showTab();
+    expect(marks()).toHaveLength(0);
+  });
+
+  it('ข้อมูลใหม่มาถึงระหว่างทาง: id 3 เข้า DB ระหว่าง poll ที่ดึง id 2 → mark p_upto = 2 ไม่ใช่ 3', async () => {
+    holdUid = 'u-1';
+    await mount('u-1');
+    rowsBy['u-1'].push(m(2, false, 'สอง', 1));
+    await tick(5_000); // poll รอบนี้ได้ผลแค่ id 2 (ค้างไว้)
+    rowsBy['u-1'].push(m(3, false, 'สาม ยังไม่ขึ้นจอ', 2));
+    await act(async () => { held[0].go(); });
+    await flush();
+    expect(chatText()).not.toContain('สาม ยังไม่ขึ้นจอ');
+    expect(marks().at(-1)!.args).toEqual({ p_user: 'u-1', p_upto: 2 });
+  });
+
+  it('ไม่โฟกัส: poll ได้ id 2 (ขึ้นจอ ไม่ mark) · id 3 เข้า DB แต่ยังไม่โหลด · โฟกัสกลับ → p_upto = 2 · poll ได้ id 3 → p_upto = 3', async () => {
+    await mount('u-1');
+    focused = false;
+    rowsBy['u-1'].push(m(2, false, 'สอง', 1));
+    await tick(5_000);
+    expect(chatText()).toContain('สอง');
+    expect(marks()).toHaveLength(1);
+    rowsBy['u-1'].push(m(3, false, 'สาม', 2)); // ยังไม่ถึงรอบ poll
+    focused = true;
+    await focusWin();
+    expect(chatText()).not.toContain('สาม');
+    expect(marks().map((r) => r.args)).toEqual([{ p_user: 'u-1', p_upto: 1 }, { p_user: 'u-1', p_upto: 2 }]);
+    await tick(5_000);
+    expect(marks().at(-1)!.args).toEqual({ p_user: 'u-1', p_upto: 3 });
+    expect(marks()).toHaveLength(3);
+  });
+
+  it('แท็บซ่อน: prop ใหม่ (id 6) ไม่ mark · กลับมาเห็น → mark p_upto = 6 · ข้อความ id 8 ที่ได้จากโหลดทั้งห้องตอนกลับมา → mark p_upto = 8', async () => {
+    await mount('u-1');
+    vis = 'hidden';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    rowsBy['u-1'].push(m(6, false, 'หก มาทาง refresh', 1));
+    await act(async () => { root!.render(ui('u-1', [...rowsBy['u-1']])); });
+    await flush();
+    expect(marks()).toHaveLength(1);
+    rowsBy['u-1'].push(m(8, false, 'แปด ยังไม่ขึ้นจอ', 2));
+    await showTab();
+    const args = marks().map((r) => r.args);
+    expect(args[1]).toEqual({ p_user: 'u-1', p_upto: 6 }); // ตอนกลับมาจอมีแค่ถึง 6
+    expect(args.at(-1)).toEqual({ p_user: 'u-1', p_upto: 8 }); // หลังโหลดแล้ว 8 ขึ้นจอ
+    expect(args.every((a) => (a as { p_upto: number }).p_upto <= 8)).toBe(true);
+  });
+
+  it('error ทั่วไป (57014) ตอน mount → แท็บซ่อนแล้วกลับมาเห็น → mark ซ้ำด้วย p_upto เดิม · สำเร็จแล้วกลับมาอีกไม่ mark ซ้ำ', async () => {
+    markErr = { message: 'timeout', code: '57014' };
+    await mount('u-1');
+    expect(marks()).toHaveLength(1);
+    markErr = null;
+    vis = 'hidden';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await showTab();
+    expect(marks().map((r) => r.args)).toEqual([{ p_user: 'u-1', p_upto: 1 }, { p_user: 'u-1', p_upto: 1 }]);
+    vis = 'hidden';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await showTab();
+    expect(marks()).toHaveLength(2);
+  });
+
+  it('error ทั่วไป ตอน mount → focus กลับ → mark ซ้ำ', async () => {
+    markErr = { message: 'timeout', code: '57014' };
+    await mount('u-1');
+    markErr = null;
+    await focusWin();
+    expect(marks()).toHaveLength(2);
+  });
+
+  it.each(['42883', 'PGRST202'])('error %s (ฟังก์ชันหาย) ตอน mount → แท็บกลับมาเห็น/focus → ไม่เรียกซ้ำ', async (code) => {
+    markErr = { message: 'function not found', code };
+    await mount('u-1');
+    vis = 'hidden';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await showTab();
+    await focusWin();
+    expect(marks()).toHaveLength(1);
+  });
+
+  it('poll หลายรอบไม่มีข้อความใหม่ → ไม่ mark เพิ่ม · poll ใช้ gt(id, maxId)', async () => {
+    await mount('u-1');
+    await tick(15_000);
+    expect(loads()).toHaveLength(3);
+    expect(marks()).toHaveLength(1);
+    expect(loads().every((c) => c.ops.some((o) => o[0] === 'gt' && o[1] === 'id' && o[2] === 1))).toBe(true);
+  });
+
+  it('ข้อความลูกค้าใหม่ขณะมองเห็น+โฟกัส → mark 1 ครั้ง · maxId ขยับเป็น id ใหม่', async () => {
+    await mount('u-1');
+    rowsBy['u-1'].push(m(2, false, 'ใหม่', 1));
+    await tick(5_000);
+    expect(marks()).toHaveLength(2);
+    await tick(5_000);
+    expect(marks()).toHaveLength(2);
+    expect(loads().at(-1)!.ops).toContainEqual(['gt', 'id', 2]);
+  });
+
+  it('ข้อความใหม่เป็นของแอดมิน (from_admin) → ไม่ mark', async () => {
+    await mount('u-1');
+    rowsBy['u-1'].push(m(2, true, 'แอดมินอีกคนตอบ', 1));
+    await tick(5_000);
+    expect(chatText()).toContain('แอดมินอีกคนตอบ');
+    expect(marks()).toHaveLength(1);
+    expect(loads().at(-1)!.ops).toContainEqual(['gt', 'id', 1]);
+    await tick(5_000);
+    expect(loads().at(-1)!.ops).toContainEqual(['gt', 'id', 2]); // maxId นับข้อความแอดมินด้วย
+  });
+
+  it('ไม่โฟกัส → ข้อความใหม่ไม่ mark · โฟกัสกลับ → mark 1 ครั้ง · โฟกัสซ้ำไม่ mark', async () => {
+    await mount('u-1');
+    focused = false;
+    rowsBy['u-1'].push(m(2, false, 'ระหว่างไม่โฟกัส', 1));
+    await tick(5_000);
+    expect(chatText()).toContain('ระหว่างไม่โฟกัส');
+    expect(marks()).toHaveLength(1);
+    focused = true;
+    await focusWin();
+    expect(marks()).toHaveLength(2);
+    await focusWin();
+    expect(marks()).toHaveLength(2);
+  });
+
+  it('โฟกัสกลับโดยไม่มีข้อความค้าง → ไม่ mark', async () => {
+    await mount('u-1');
+    focused = false;
+    await tick(10_000);
+    focused = true;
+    await focusWin();
+    expect(marks()).toHaveLength(1);
+  });
+
+  it('แท็บซ่อน: ข้อความมาทาง prop (router.refresh) → ไม่ mark · แท็บกลับมา → mark', async () => {
+    await mount('u-1');
+    vis = 'hidden';
+    rowsBy['u-1'].push(m(2, false, 'มาตอนซ่อน', 1));
+    await act(async () => { root!.render(ui('u-1', [...rowsBy['u-1']])); });
+    await flush();
+    expect(marks()).toHaveLength(1);
+    await showTab();
+    expect(marks()).toHaveLength(2);
+  });
+
+  it('คืน > 0 → router.refresh 1 ครั้ง · prop ใหม่จาก refresh ไม่ทำให้ mark/refresh วนซ้ำ', async () => {
+    markRet = 2; // ไม่เปลี่ยนเป็น 0: ถ้าโค้ด mark ซ้ำตอนรับ prop จะ refresh เพิ่มทันที
+    await mount('u-1');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 3; i++) { await act(async () => { root!.render(ui('u-1', [...rowsBy['u-1']])); }); await flush(); }
+    await tick(10_000);
+    expect(marks()).toHaveLength(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('คืน 0 → ไม่ refresh', async () => {
+    markRet = 0;
+    await mount('u-1');
+    expect(marks()).toHaveLength(1);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(['PGRST202', '42883'])('RPC ยังไม่ deploy (%s) → ไม่พัง ไม่มี alert ไม่ลองซ้ำ (ทั้ง poll และ focus)', async (code) => {
+    markErr = { message: 'function not found', code };
+    await mount('u-1');
+    rowsBy['u-1'].push(m(2, false, 'ข้อความหลัง RPC พัง', 1));
+    await tick(5_000);
+    focused = false;
+    rowsBy['u-1'].push(m(3, false, 'อีกข้อ', 2));
+    await tick(5_000);
+    focused = true;
+    await focusWin();
+    expect(chatText()).toContain('ข้อความหลัง RPC พัง');
+    expect(chatText()).toContain('อีกข้อ');
+    expect(marks()).toHaveLength(1);
+    expect($('[role="alert"]')).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('error อื่น (ไม่ใช่ฟังก์ชันหาย) → เงียบ · ข้อความลูกค้าถัดไปยัง mark ได้', async () => {
+    markErr = { message: 'timeout', code: '57014' };
+    await mount('u-1');
+    expect($('[role="alert"]')).toBeNull();
+    rowsBy['u-1'].push(m(2, false, 'ใหม่', 1));
+    await tick(5_000);
+    expect(marks()).toHaveLength(2);
+  });
+
+  it('แท็บกลับมา (visibilitychange) → โหลดทั้งห้อง ไม่มี gt · เก็บข้อความ id ต่ำที่ commit ทีหลังได้', async () => {
+    rowsBy['u-1'] = [m(1, false, 'แรก', 0), m(5, false, 'ห้า', 5)];
+    await mount('u-1');
+    await tick(5_000);
+    expect(hasGt(loads().at(-1)!)).toBe(true);
+    vis = 'hidden';
+    await tick(10_000);
+    rowsBy['u-1'].splice(1, 0, m(3, false, 'สาม commit ช้า', 3)); // id 3 < maxId 5 → gt ข้าม
+    await showTab();
+    expect(hasGt(loads().at(-1)!)).toBe(false);
+    expect(chatText()).toContain('สาม commit ช้า');
+  });
+
+  it('timers ไม่สะสม: หลังไฮไลต์หมดเวลา เหลือแค่ setInterval ตัวเดียว · unmount แล้วเหลือ 0', async () => {
+    await mount('u-1');
+    for (let i = 2; i < 6; i++) { rowsBy['u-1'].push(m(i, false, 'y' + i, i)); await tick(5_000); }
+    await tick(10_000);
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('unmount ขณะไฮไลต์ .fresh ยังไม่หมดเวลา → timer ไฮไลต์ถูกล้างด้วย (เหลือ 0)', async () => {
+    await mount('u-1');
+    rowsBy['u-1'].push(m(2, false, 'ใหม่', 1));
+    await tick(5_000);
+    expect(document.querySelectorAll('.bubble.fresh')).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(2); // setInterval + ไฮไลต์ 8 วิ
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
