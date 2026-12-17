@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { getSitePage } from '@/lib/public-cache';
 import { Policy } from '@/lib/md';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
 import { getLang, getT } from '@/lib/i18n-server';
@@ -14,8 +14,7 @@ export default async function PrivacyPage() {
   let body = PRIVACY_DEFAULT;
   let updated: string | null = null;
   try {
-    const sb = await createClient();
-    const { data } = await sb.from('site_pages').select('body,updated_at').eq('key', 'privacy').maybeSingle();
+    const data = await getSitePage('privacy');
     if (data?.body) { body = data.body; updated = data.updated_at; }
   } catch { /* อ่านไม่ได้ ใช้ข้อความเริ่มต้น */ }
   return (

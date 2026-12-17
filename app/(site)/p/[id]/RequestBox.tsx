@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
 import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
@@ -136,7 +137,7 @@ export default function RequestBox(p: Props) {
               setBusy(true); setErr('');
               const { error } = await sb.rpc('cancel_request', { p_id: r.id, p_reason: cancelReason });
               setBusy(false);
-              if (error) setErr(errText(error)); else router.refresh();
+              if (error) setErr(errText(error)); else void refreshListings().finally(() => router.refresh());
             }}>{t('ยกเลิกการจอง', 'Cancel booking')}</button>
           {err && <div className="err">{err}</div>}
         </div>
@@ -161,7 +162,7 @@ export default function RequestBox(p: Props) {
     setBusy(false);
     if (error) return setErr(errText(error));
     setOpen(false);
-    router.refresh(); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
+    void refreshListings().finally(() => router.refresh()); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
   };
 
   return (

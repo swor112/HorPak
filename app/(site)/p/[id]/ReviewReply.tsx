@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
 import { fmtTimeL } from '@/lib/i18n';
@@ -28,7 +29,7 @@ export default function ReviewReply({ reviewId, reply, replyAt, isOwner }: Props
     setBusy(false);
     if (error) return setErr(errText(error));
     setEdit(false);
-    router.refresh();
+    void refreshListings().finally(() => router.refresh());
   };
 
   if (edit) return (

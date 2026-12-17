@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { Policy } from '@/lib/md';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
@@ -23,7 +24,7 @@ export default function PolicyForm({ body, custom }: { body: string; custom: boo
     setBusy(false);
     if (error) return setErr(errText(error));
     setMsg(v ? 'บันทึกแล้ว หน้านโยบายอัปเดตทันที' : 'กลับไปใช้ข้อความเริ่มต้นแล้ว');
-    router.refresh();
+    await refreshAll(); router.refresh();
   };
   const reset = () => {
     if (!window.confirm('ล้างข้อความที่แก้ไว้ แล้วกลับไปใช้ข้อความเริ่มต้น? (ข้อความเดิมเก็บไว้ในประวัติแอดมิน)')) return;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { baht, errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
 import { useT } from './LangProvider';
@@ -84,7 +85,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, p
       } else if ((data as { status?: string })?.status === 'pending') {
         setSent(true);
       }
-      router.refresh();
+      void refreshListings().finally(() => router.refresh());
     } catch (e) {
       setErr(errText(e));
     } finally {

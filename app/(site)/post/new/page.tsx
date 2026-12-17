@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { baht, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
@@ -115,7 +116,7 @@ function PostForm() {
       }
       const { error: e3 } = await sb.from('post_photos').insert(paths.map((path, sort) => ({ post_id: post.id, path, sort })));
       if (e3) throw e3;
-      router.push('/seller?posted=1');
+      await refreshListings(); router.push('/seller?posted=1');
       router.refresh();
     } catch (e) {
       // ลงไม่สำเร็จกลางทาง: ปิดโพสต์ที่สร้างค้างไว้ ไม่ให้โพสต์ครึ่งๆ กลางๆ ขึ้นเว็บ

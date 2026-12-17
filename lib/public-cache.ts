@@ -1,0 +1,87 @@
+import { unstable_cache } from 'next/cache';
+import { createClient as createSbClient } from '@supabase/supabase-js';
+import { POST_SELECT, type Post, type Settings } from './db';
+import type { SiteTheme } from './theme';
+import type { Amenity } from './amenities';
+
+/*
+ * แคชข้อมูลสาธารณะ (ข้อมูลที่ทุกคนเห็นเหมือนกัน) ไว้ฝั่งเซิร์ฟเวอร์ชั่วครู่
+ * ไม่ต้องยิงฐานข้อมูลทุกครั้งที่มีคนเปิดหน้า: 1,000 คนเปิดหน้าแรกพร้อมกัน ฐานข้อมูลทำงานแค่ครั้งเดียวต่อรอบแคช
+ *
+ * - อ่านด้วยสิทธิ์ผู้ใช้ทั่วไป (anon) เสมอ ไม่แนบคุกกี้ → ไม่มีข้อมูลส่วนตัวของใครหลุดเข้าแคช
+ * - ถ้าฐานข้อมูลตอบ error จะโยน error ออกไป ไม่เก็บผลเสียไว้ในแคช (รอบหน้าลองใหม่)
+ * - ข้อมูลที่เปลี่ยนแล้วต้องเห็นทันที (ของเจ้าของโพสต์, แอดมิน, การจองของฉัน) ยังอ่านสดจากฐานข้อมูลตามเดิม
+ */
+
+const anon = () =>
+  createSbClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+
+const must = <T>({ data, error }: { data: T; error: unknown }): T => {
+  if (error) throw error;
+  return data;
+};
+
+/** ประกาศที่เปิดอยู่ทั้งหมด (หน้าแรกกรองต่อเองในหน่วยความจำ) · 30 วินาที */
+export const getActivePosts = unstable_cache(
+  async () => must(await anon().from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false)) as unknown as Post[],
+  ['public-active-posts'],
+  { revalidate: 30, tags: ['public', 'posts'] },
+);
+
+/** โพสต์เดียวตามสิทธิ์ผู้ใช้ทั่วไป (null = ไม่เปิดให้คนทั่วไปเห็น) · 30 วินาที */
+export const getPublicPost = unstable_cache(
+  async (id: number) => must(await anon().from('posts').select(POST_SELECT).eq('id', id).maybeSingle()) as unknown as Post | null,
+  ['public-post'],
+  { revalidate: 30, tags: ['public', 'posts'] },
+);
+
+/** ห้องที่ถูกล็อกรอชำระ · 10 วินาที (ฐานข้อมูลยังกันจองซ้ำเองตอนกดจอง) */
+export const getLockedRoomIds = unstable_cache(
+  async () => (must(await anon().rpc('locked_room_ids')) as number[] | null) ?? [],
+  ['public-locked-rooms'],
+  { revalidate: 10, tags: ['public', 'locks'] },
+);
+
+/** ตั้งค่าระบบ (ค่าจอง %, เวลาชำระ) · 60 วินาที */
+export const getSettings = unstable_cache(
+  async () => must(await anon().from('app_settings').select('*').single()) as Settings,
+  ['public-settings'],
+  { revalidate: 60, tags: ['public', 'settings'] },
+);
+
+/** หน้าตาเว็บ · 60 วินาที */
+export const getThemeCached = unstable_cache(
+  async () => (must(await anon().from('site_theme').select('primary_color,hero_title,hero_sub,hero_path').maybeSingle()) as SiteTheme | null) ?? null,
+  ['public-theme'],
+  { revalidate: 60, tags: ['public', 'theme'] },
+);
+
+/** รายการสิ่งอำนวยความสะดวก · 60 วินาที */
+export const getAmenityRows = unstable_cache(
+  async () => (must(await anon().from('amenities').select('key,label,sort,active').order('sort').order('key')) as Amenity[] | null) ?? [],
+  ['public-amenities'],
+  { revalidate: 60, tags: ['public', 'amenities'] },
+);
+
+export type PublicReview = {
+  id: number; author_label: string; stars: number; body: string; hidden: boolean;
+  created_at: string; updated_at: string | null; owner_reply: string | null; owner_reply_at: string | null;
+};
+
+/** รีวิวที่แสดงต่อสาธารณะของโพสต์ · 30 วินาที */
+export const getPublicReviews = unstable_cache(
+  async (postId: number) =>
+    (must(await anon().from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at')
+      .eq('post_id', postId).eq('hidden', false).order('created_at', { ascending: false }).limit(100)) as PublicReview[] | null) ?? [],
+  ['public-reviews'],
+  { revalidate: 30, tags: ['public', 'reviews'] },
+);
+
+/** หน้าแบบข้อความที่แอดมินแก้ได้ (เช่น นโยบายความเป็นส่วนตัว) · 5 นาที */
+export const getSitePage = unstable_cache(
+  async (key: string) => must(await anon().from('site_pages').select('body,updated_at').eq('key', key).maybeSingle()) as { body: string; updated_at: string } | null,
+  ['public-site-page'],
+  { revalidate: 300, tags: ['public', 'pages'] },
+);

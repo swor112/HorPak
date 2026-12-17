@@ -4,6 +4,7 @@ import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { errText, photoUrl, type Post } from '@/lib/db';
 import type { AreaKey } from '@/lib/config';
 import type { Gender } from '@/lib/amenities';
@@ -131,7 +132,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         const { error: pe } = await sb.from('post_photos').insert(rows);
         if (pe) throw pe;
       }
-      router.push(isAdmin ? '/admin?tab=posts' : '/seller?saved=1');
+      await refreshListings(); router.push(isAdmin ? '/admin?tab=posts' : '/seller?saved=1');
       router.refresh();
     } catch (e2) {
       setErr(errText(e2));

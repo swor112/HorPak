@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
 
@@ -20,7 +21,7 @@ export default function RpcButton({ fn, args, label, confirm, className = 'btn s
         setBusy(true); setErr('');
         const { error } = await createClient().rpc(fn, args);
         setBusy(false);
-        if (error) setErr(errText(error)); else router.refresh();
+        if (error) setErr(errText(error)); else void refreshListings().finally(() => router.refresh());
       }}>{busy ? t('กำลังดำเนินการ...', 'Working...') : label}</button>
       {err && <span className="err" style={{ display: 'block' }}>{err}</span>}
     </span>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import type { Amenity } from '@/lib/amenities';
 
@@ -20,7 +21,7 @@ export default function AmenityAdmin({ items }: { items: Amenity[] }) {
     const { error } = await sb.rpc('admin_save_amenity', { p_key: key, p_label: label, p_sort: sort, p_active: active });
     setBusy('');
     if (error) return setErr(errText(error));
-    router.refresh();
+    await refreshAll(); router.refresh();
   };
   const del = async (key: string, label: string) => {
     if (!window.confirm(`ลบ "${label}"? (ลบได้เฉพาะรายการที่ยังไม่มีประกาศใช้ ไม่งั้นให้ปิดใช้แทน)`)) return;
@@ -28,7 +29,7 @@ export default function AmenityAdmin({ items }: { items: Amenity[] }) {
     const { error } = await sb.rpc('admin_delete_amenity', { p_key: key });
     setBusy('');
     if (error) return setErr(errText(error));
-    router.refresh();
+    await refreshAll(); router.refresh();
   };
   const add = async () => {
     const key = newKey.trim().toLowerCase();

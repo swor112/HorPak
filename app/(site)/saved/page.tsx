@@ -15,7 +15,7 @@ export default async function SavedPage() {
   const [{ data }, { data: locked }, amen] = await Promise.all([
     sb.from('favorites').select(`created_at,posts(${POST_SELECT})`).eq('user_id', user.id).order('created_at', { ascending: false }),
     sb.rpc('locked_room_ids'),
-    getAmenities(sb),
+    getAmenities(),
   ]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
   // ประกาศที่ถูกลบหรือปิดจนอ่านไม่ได้แล้ว ไม่แสดง

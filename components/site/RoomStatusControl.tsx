@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { baht, errText, type RoomStatus } from '@/lib/db';
 import { ROOM_L, pick as pickL } from '@/lib/i18n';
 import { useT } from './LangProvider';
@@ -30,7 +31,7 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     setBusy(false);
     if (error) return setErr(errText(error));
     setTarget(null); setTold(false);
-    router.refresh();
+    void refreshListings().finally(() => router.refresh());
   };
 
   const pick = async (st: RoomStatus) => {

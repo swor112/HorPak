@@ -13,6 +13,7 @@ import { amenityLabel } from '@/lib/amenities';
 import { getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
+import { getLockedRoomIds, getPublicPost, getPublicReviews, getSettings, type PublicReview } from '@/lib/public-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,29 +23,34 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const [{ sb, user, profile, aal }, { lang, t }] = await Promise.all([getMe(), getT()]);
   const ac = (air: boolean) => (air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'));
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
-  const [{ data }, { data: locked }, { data: st }, { data: fav }] = await Promise.all([
-    sb.from('posts').select(POST_SELECT).eq('id', Number(id)).maybeSingle(),
-    sb.rpc('locked_room_ids'),
-    sb.from('app_settings').select('*').single(),
-    user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', Number(id)).maybeSingle() : Promise.resolve({ data: null }),
+  const pid = Number(id);
+  // ข้อมูลสาธารณะอ่านจากแคช (ทุกคนเห็นเหมือนกัน) · ผู้ที่ล็อกอินอยู่เห็นสถานะห้องล็อกแบบสด เพราะอาจกำลังจะจอง
+  const [pub, locked, s, { data: fav }] = await Promise.all([
+    getPublicPost(pid).catch(() => null),
+    user ? sb.rpc('locked_room_ids').then((r) => (r.data as number[] | null) ?? []) : getLockedRoomIds().catch(() => [] as number[]),
+    getSettings().catch(async () => (await sb.from('app_settings').select('*').single()).data as Settings),
+    user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', pid).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const { labels: amenLabels, all: amenAll } = await getAmenities(sb);
+  // เจ้าของโพสต์/แอดมิน หรือโพสต์ที่คนทั่วไปไม่เห็น (ซ่อน/ปิด) → อ่านสดตามสิทธิ์ของผู้ใช้ จะได้เห็นที่แก้ไปล่าสุดทันที
+  const live = !!user && (!pub || pub.owner_id === user.id || isAdmin);
+  const data = live ? ((await sb.from('posts').select(POST_SELECT).eq('id', pid).maybeSingle()).data as unknown as Post | null) : pub;
+  const { labels: amenLabels, all: amenAll } = await getAmenities();
   // เรียงตามลำดับที่แอดมินตั้ง · มี (เขียว) ก่อน แล้วค่อยไม่มี (แดง)
   const amenRank = new Map(amenAll.map((a, i) => [a.key, i]));
   const byRank = (ks: string[] = []) => [...ks].sort((a, b) => (amenRank.get(a) ?? 1e9) - (amenRank.get(b) ?? 1e9));
-  type Rv = { id: number; author_label: string; stars: number; body: string; hidden: boolean; created_at: string; updated_at: string | null; owner_reply: string | null; owner_reply_at: string | null };
-  const [{ data: rvData }, { data: myRv }] = await Promise.all([
-    sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at')
-      .eq('post_id', Number(id)).eq('hidden', false).order('created_at', { ascending: false }).limit(100),
-    user ? sb.from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at').eq('post_id', Number(id)).eq('author_id', user.id).maybeSingle()
+  type Rv = PublicReview;
+  const RV = 'id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at';
+  const [rvData, { data: myRv }] = await Promise.all([
+    live ? sb.from('reviews').select(RV).eq('post_id', pid).eq('hidden', false).order('created_at', { ascending: false }).limit(100).then((r) => (r.data ?? []) as Rv[])
+      : getPublicReviews(pid).catch(() => [] as Rv[]),
+    user ? sb.from('reviews').select(RV).eq('post_id', pid).eq('author_id', user.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  const reviews = (rvData ?? []) as Rv[];
+  const reviews = rvData;
   const myReview = (myRv as Rv | null) ?? null;
   if (!data) notFound();
-  const p = data as unknown as Post;
-  const s = st as Settings;
-  const lockedSet = new Set<number>((locked as number[] | null) ?? []);
+  const p = data;
+  const lockedSet = new Set<number>(locked);
   const rooms = [...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true }));
   const photos = [...p.post_photos].sort((a, b) => a.sort - b.sort);
 

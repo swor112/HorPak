@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 
 function useAct() {
@@ -15,7 +16,7 @@ function useAct() {
     const { error } = await sb.rpc(fn, args);
     setBusy(false);
     if (error) { setErr(errText(error)); return false; }
-    router.refresh();
+    await refreshAll(); router.refresh();
     return true;
   };
   return { sb, busy, err, setErr, rpc };
@@ -119,7 +120,7 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
       return setErr(msg);
     }
     setDone(`ลบแล้ว: ไฟล์ ${data.files} ไฟล์, ประกาศ ${data.posts}, คำขอ ${data.requests} · รายการเงิน ${data.payments_kept_anonymous} รายการเก็บไว้ทำบัญชีโดยไม่ระบุตัวตน`);
-    router.refresh();
+    await refreshAll(); router.refresh();
   };
 
   if (done) return <div className="okmsg">{done}</div>;
@@ -186,7 +187,7 @@ export function AdminProfileEdit({ userId, p }: { userId: string; p: EditP }) {
     setSaving(false);
     if (error) return setErr(errText(error));
     setDone(true); setOpen(false);
-    router.refresh();
+    await refreshAll(); router.refresh();
   };
 
   if (!open) return <div className="adm-act">{done && <span className="okmsg">บันทึกแล้ว</span>}<button className="btn sec" onClick={() => setOpen(true)}>แก้ไขข้อมูล</button></div>;

@@ -1,5 +1,10 @@
-/** ขนาดไฟล์สูงสุดของเอกสารยืนยันตัวตน (ตรงกับ file_size_limit ของ bucket id-verification) */
+/** ขนาดไฟล์ PDF สูงสุดของเอกสารยืนยันตัวตน (ตรงกับ file_size_limit ของ bucket id-verification) */
 export const VERIFY_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * รูปทุกรูปที่อัปโหลดต้องไม่เกิน 200 KB (ตรงกับ file_size_limit ของ bucket room-photos, slips, site-assets)
+ * รูปเล็กโหลดเร็วบนมือถือ และไม่เปลืองโควตาแบนด์วิดท์ของ Supabase
+ */
+export const IMAGE_MAX_BYTES = 200 * 1024;
 
 export const fmtSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -47,7 +52,7 @@ export async function cleanImage(file: File, { maxSide = 1600, maxBytes = 1024 *
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new NotImageError();
     const steps = [quality, quality - 0.1, quality - 0.2].filter((q) => q > 0.4);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const s = side / big;
       canvas.width = Math.max(1, Math.round(bmp.width * s));
       canvas.height = Math.max(1, Math.round(bmp.height * s));
@@ -68,14 +73,14 @@ export async function cleanImage(file: File, { maxSide = 1600, maxBytes = 1024 *
   }
 }
 
-/** รูปห้อง: ด้านยาว 1600px ราว 150–300 KB คมพอบนมือถือ โหลดเร็ว */
-export const cleanRoomPhoto = (f: File) => cleanImage(f, { maxSide: 1600, maxBytes: 900 * 1024, quality: 0.82 });
-/** สลิป: คงความคมไว้ให้ระบบอ่าน QR ได้ */
-export const cleanSlip = (f: File) => cleanImage(f, { maxSide: 2000, maxBytes: 2 * 1024 * 1024, quality: 0.92 });
-/** รูปหน้าแรกของเว็บ: ใหญ่กว่ารูปห้องเพราะเต็มจอ */
-export const cleanHero = (f: File) => cleanImage(f, { maxSide: 2400, maxBytes: 2 * 1024 * 1024, quality: 0.85 });
-/** เอกสารยืนยันตัวตน (รูป): ไม่เกิน 2 MB ตาม bucket */
-export const shrinkImage = (f: File) => cleanImage(f, { maxSide: 2000, maxBytes: VERIFY_MAX_BYTES, quality: 0.85 });
+/** รูปห้อง: ด้านยาว 1600px ไม่เกิน 200 KB คมพอบนมือถือ โหลดเร็ว */
+export const cleanRoomPhoto = (f: File) => cleanImage(f, { maxSide: 1600, maxBytes: IMAGE_MAX_BYTES, quality: 0.8 });
+/** สลิป: ไม่เกิน 200 KB · ลดคุณภาพก่อนลดขนาด ให้ระบบยังอ่าน QR ได้ */
+export const cleanSlip = (f: File) => cleanImage(f, { maxSide: 1600, maxBytes: IMAGE_MAX_BYTES, quality: 0.9 });
+/** รูปหน้าแรกของเว็บ: กว้างกว่ารูปห้องเพราะเต็มจอ แต่ยังไม่เกิน 200 KB */
+export const cleanHero = (f: File) => cleanImage(f, { maxSide: 1920, maxBytes: IMAGE_MAX_BYTES, quality: 0.78 });
+/** เอกสารยืนยันตัวตน (รูป): ไม่เกิน 200 KB ตัวหนังสือบนบัตรยังอ่านได้ */
+export const shrinkImage = (f: File) => cleanImage(f, { maxSide: 1600, maxBytes: IMAGE_MAX_BYTES, quality: 0.85 });
 
 /** ทำความสะอาดรูปห้องทีละรูป ถ้ารูปไหนไม่ผ่านจะบอกชื่อไฟล์นั้น */
 export async function cleanRoomPhotos(files: File[], lang: 'th' | 'en' = 'th'): Promise<File[]> {

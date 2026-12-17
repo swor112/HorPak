@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { NotImageError, cleanHero } from '@/lib/image';
 import {
@@ -59,7 +60,7 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
       // ลบรูปหน้าแรกเก่าที่ไม่ใช้แล้ว (ถ้าลบไม่สำเร็จก็ไม่เป็นไร)
       if (t.hero_path && t.hero_path !== path) await sb.storage.from('site-assets').remove([t.hero_path]);
       setHeroPath(path); setFile(null); setPreview(null); setDone(true);
-      router.refresh();
+      await refreshAll(); router.refresh();
     } catch (e) {
       setErr(errText(e));
     } finally {

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import type { Settings } from '@/lib/db';
 
@@ -17,7 +18,7 @@ function useRpc() {
     if (error) { setBusy(false); setErr(errText(error)); return false; }
     if (after) await after(data);
     setBusy(false);
-    router.refresh();
+    await refreshAll(); router.refresh();
     return true;
   };
   return { sb, busy, err, setErr, run };

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshListings } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
 
@@ -75,7 +76,7 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
     setBusy(false);
     if (error) return setErr(errText(error));
     setEdit(false); setDone(true);
-    router.refresh();
+    void refreshListings().finally(() => router.refresh());
   };
 
   return (

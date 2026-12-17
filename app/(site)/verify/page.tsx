@@ -13,7 +13,7 @@ import { fixed } from '@/lib/i18n';
 type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; line_user_id: string | null; line_friend: boolean };
 
 
-/** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 2 MB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
+/** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 200 KB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
 function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: string; file: File | null; onFile: (f: File | null) => void; pdf?: boolean }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
@@ -32,12 +32,12 @@ function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: strin
       return setErr(pdf ? t('ไฟล์นี้ไม่ใช่รูปหรือ PDF เลือกไฟล์ JPG, PNG, WebP หรือ PDF', 'This is not an image or PDF. Choose a JPG, PNG, WebP or PDF file.') : t('ไฟล์นี้ไม่ใช่รูปภาพ เลือกรูป JPG, PNG หรือ WebP', 'This is not an image. Choose a JPG, PNG or WebP photo.'));
     }
     setBusy(true);
-    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof NotImageError ? t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.') : t('ย่อรูปให้ไม่เกิน 2 MB ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น', 'Could not shrink it under 2 MB. Retake or choose another image.')); } finally { setBusy(false); }
+    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof NotImageError ? t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.') : t('ย่อรูปให้ไม่เกิน 200 KB ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น', 'Could not shrink it under 200 KB. Retake or choose another image.')); } finally { setBusy(false); }
   };
   return (
     <>
       <input id={id} type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0])} />
-      <p className="note">{busy ? t('กำลังย่อรูป...', 'Shrinking image...') : file ? t(`พร้อมส่ง · ${fmtSize(file.size)}`, `Ready · ${fmtSize(file.size)}`) : pdf ? t('รูปหรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ', 'Image or PDF up to 2 MB · larger images are shrunk automatically') : t('รูปไม่เกิน 2 MB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด', 'Images up to 2 MB · larger ones are shrunk automatically and the ID text stays readable')}</p>
+      <p className="note">{busy ? t('กำลังย่อรูป...', 'Shrinking image...') : file ? t(`พร้อมส่ง · ${fmtSize(file.size)}`, `Ready · ${fmtSize(file.size)}`) : pdf ? t('รูปไม่เกิน 200 KB หรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ', 'Images up to 200 KB or PDF up to 2 MB · larger images are shrunk automatically') : t('รูปไม่เกิน 200 KB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด', 'Images up to 200 KB · larger ones are shrunk automatically and the ID text stays readable')}</p>
       {err && <div className="err">{err}</div>}
     </>
   );

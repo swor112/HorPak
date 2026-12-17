@@ -3,7 +3,8 @@ import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
-import { POST_SELECT, type Post } from '@/lib/db';
+import type { Post } from '@/lib/db';
+import { getActivePosts, getLockedRoomIds } from '@/lib/public-cache';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
@@ -27,26 +28,31 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const f = await searchParams;
   const [{ sb, user }, { lang, t }] = await Promise.all([getMe(), getT()]);
 
-  let q = sb.from('posts').select(POST_SELECT).eq('status', 'active').eq('admin_hidden', false);
-  if (f.area === 'city' || f.area === 'mu') q = q.eq('area', f.area);
-  if (f.zone) q = q.eq('zone', f.zone);
-  if (f.kind === 'rent' || f.kind === 'resale') q = q.eq('kind', f.kind);
-  if (f.g === 'female' || f.g === 'male') q = q.in('gender', [f.g, 'mixed']).neq('gender', f.g === 'female' ? 'male' : 'female');
-  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
-  if (am.length) q = q.contains('amenities', am);
-  const [{ data, error }, { data: locked }, theme, { data: favs }, amen] = await Promise.all([
-    q, sb.rpc('locked_room_ids'), getTheme(),
+  // รายการประกาศ/ห้องล็อก/สิ่งอำนวยความสะดวกอ่านจากแคชฝั่งเซิร์ฟเวอร์ (ทุกคนเห็นเหมือนกัน) แล้วกรองในหน่วยความจำ
+  // ฐานข้อมูลทำงานแค่ครั้งเดียวต่อรอบแคช ไม่ใช่ทุกครั้งที่มีคนเปิดหน้า
+  let error = false;
+  const [all, locked, theme, { data: favs }, amen] = await Promise.all([
+    getActivePosts().catch(() => { error = true; return [] as Post[]; }),
+    getLockedRoomIds().catch(() => [] as number[]),
+    getTheme(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
-    getAmenities(sb),
+    getAmenities(),
   ]);
-  const lockedSet = new Set<number>((locked as number[] | null) ?? []);
+  const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
+  const data = all.filter((p) =>
+    (f.area !== 'city' && f.area !== 'mu' || p.area === f.area)
+    && (!f.zone || p.zone === f.zone)
+    && (f.kind !== 'rent' && f.kind !== 'resale' || p.kind === f.kind)
+    && (f.g !== 'female' && f.g !== 'male' || p.gender === f.g || p.gender === 'mixed')
+    && am.every((a) => (p.amenities ?? []).includes(a)));
+  const lockedSet = new Set<number>(locked);
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
   // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
   const bud = BUDGETS.find((x) => x.k === f.b);
   const min = bud?.min ?? 0;
   const max = bud ? bud.max : Number(f.max) || 0; // f.max = ลิงก์แบบเก่า
-  const posts = ((data ?? []) as unknown as Post[])
+  const posts = data
     .map((p) => ({
       p,
       rooms: p.rooms.filter((r) => r.status === 'available'
