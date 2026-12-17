@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
+import { useT } from '@/components/site/LangProvider';
 
 function useAct() {
   const router = useRouter();
@@ -34,6 +35,26 @@ export function ReportResolve({ postId, hidden }: { postId: number; hidden: bool
         {!hidden && <button className="btn" disabled={busy || !note.trim()} onClick={() => rpc('admin_resolve_reports', { p_post_id: postId, p_action: 'hide', p_note: note })}>ซ่อนประกาศ</button>}
         <button className="btn sec" disabled={busy} onClick={() => rpc('admin_resolve_reports', { p_post_id: postId, p_action: 'dismiss', p_note: note })}>
           {hidden ? 'ปิดรายงาน (ซ่อนไว้แล้ว)' : 'ไม่มีปัญหา ยกเลิกรายงาน'}
+        </button>
+      </div>
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
+/** คิวรายงานรีวิว: ซ่อนรีวิว (ปิดทุกรายงานของรีวิวนี้) หรือยกเลิกรายงาน · แบบเดียวกับ ReportResolve */
+export function ReviewReportResolve({ reviewId, hidden }: { reviewId: number; hidden: boolean }) {
+  const { busy, err, rpc } = useAct();
+  const { t } = useT();
+  const [note, setNote] = useState('');
+  return (
+    <div className="case-act">
+      <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} aria-label={t('บันทึกของแอดมิน', 'Admin note')}
+        placeholder={t('บันทึกสั้นๆ (ถ้ามี · ผู้ใช้ไม่เห็น)', 'Short note (optional, users do not see it)')} />
+      <div className="adm-act">
+        {!hidden && <button className="btn" disabled={busy} onClick={() => rpc('admin_resolve_review_reports', { p_review_id: reviewId, p_action: 'hide', p_note: note })}>{t('ซ่อนรีวิว', 'Hide review')}</button>}
+        <button className="btn sec" disabled={busy} onClick={() => rpc('admin_resolve_review_reports', { p_review_id: reviewId, p_action: 'dismiss', p_note: note })}>
+          {hidden ? t('ปิดรายงาน (ซ่อนไว้แล้ว)', 'Close reports (already hidden)') : t('ไม่มีปัญหา ยกเลิกรายงาน', 'No problem, dismiss reports')}
         </button>
       </div>
       {err && <div className="err">{err}</div>}

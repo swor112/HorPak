@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
-import { baht, fmtTime, type Settings } from '@/lib/db';
+import { baht, fmtTime, type BlockedTerm, type Settings } from '@/lib/db';
+import { getT } from '@/lib/i18n-server';
+import { REVIEW_REPORT_EN } from '@/lib/i18n';
 import { KINDS } from '@/lib/config';
 import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
@@ -10,8 +12,9 @@ import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
-import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve } from './Cases';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION } from '@/lib/moderation';
+import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
+import BlockedTerms from './BlockedTerms';
+import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
@@ -28,6 +31,7 @@ const ACTION_TH: Record<string, string> = {
   review_hide: 'ซ่อนรีวิว', review_unhide: 'เปิดรีวิวคืน', review_reply_clear: 'ลบคำตอบรีวิว', user_ban: 'ระงับบัญชี', user_unban: 'ยกเลิกระงับ',
   role_grant_admin: 'ตั้งเป็นแอดมิน', role_revoke_admin: 'ถอดสิทธิ์แอดมิน', theme_update: 'แก้หน้าตาเว็บ',
   report_actioned: 'ซ่อนประกาศจากรายงาน', report_dismissed: 'ยกเลิกรายงาน',
+  review_report_actioned: 'ซ่อนรีวิวจากรายงาน', review_report_dismissed: 'ยกเลิกรายงานรีวิว',
   dispute_investigating: 'รับเรื่องข้อพิพาท', dispute_refunded: 'คืนเงิน', dispute_closed: 'ปิดข้อพิพาท',
   notify_send: 'ส่งแจ้งเตือนกระดิ่ง', notify_delete: 'ลบแจ้งเตือนกระดิ่ง',
   amenity_save: 'บันทึกสิ่งอำนวยความสะดวก', amenity_delete: 'ลบสิ่งอำนวยความสะดวก',
@@ -39,7 +43,7 @@ const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
   { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
   { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
   { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell'], ['line', 'แจ้งเตือน LINE', 'mail']] },
-  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
+  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
   { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
@@ -59,16 +63,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'overview';
 
   // ตัวเลขแจ้งเตือนบนแท็บ
-  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }, { count: nB }] = await Promise.all([
+  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }, { count: nB }, { data: openRvReports }, { lang, t }] = await Promise.all([
     sb.from('verifications').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.rpc('admin_support_threads'),
     sb.from('post_reports').select('post_id').eq('status', 'open'),
     sb.from('disputes').select('id', { count: 'exact', head: true }).in('status', ['open', 'investigating']),
     sb.from('requests').select('id', { count: 'exact', head: true }).eq('status', 'open').gte('updated_at', new Date(Date.now() - 86_400_000).toISOString()),
+    // query พลาด (เช่นยังไม่ apply migration) → data เป็น null นับเป็น 0 เมนูไม่พัง · แท็บรีวิวแสดง error เอง
+    sb.from('review_reports').select('review_id').eq('status', 'open'),
+    getT(),
   ]);
   const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread), 0);
-  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0 };
+  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0,
+    reviews: new Set((openRvReports ?? []).map((r) => r.review_id)).size };
 
   const cur = TABS.find(([k]) => k === tab)!;
   const todo = Object.values(badge).reduce((a, b) => a + b, 0);
@@ -579,10 +587,46 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'reviews') {
+    // รายงานรีวิวที่รอตรวจ จัดกลุ่มตามรีวิว (ลิงก์จากกระดิ่งแอดมินชี้มาแท็บนี้)
+    const { data: rrs, error: rrErr } = await sb.from('review_reports')
+      .select('id,review_id,reason,detail,created_at,reviews(id,post_id,stars,body,hidden,owner_reply,posts(dorm_name))')
+      .eq('status', 'open').order('created_at');
+    type RR = { id: number; review_id: number; reason: keyof typeof REVIEW_REPORT_REASONS; detail: string | null; created_at: string;
+      reviews: { id: number; post_id: number; stars: number; body: string; hidden: boolean; owner_reply: string | null; posts: { dorm_name: string } | null } | null };
+    const byRv = new Map<number, RR[]>();
+    for (const r of (rrs ?? []) as unknown as RR[]) byRv.set(r.review_id, [...(byRv.get(r.review_id) ?? []), r]);
+    const rvGroups = [...byRv.values()].sort((a, b) => b.length - a.length);
+    const reasonL = (k: keyof typeof REVIEW_REPORT_REASONS) => (lang === 'en' ? REVIEW_REPORT_EN[k] : REVIEW_REPORT_REASONS[k]) ?? k;
+    const reportBox = (
+      <div className="box"><h2>{t(`รายงานรีวิวที่รอตรวจ (${rvGroups.length} รีวิว)`, `Reported reviews pending (${rvGroups.length})`)}</h2>
+        <p className="note" style={{ marginTop: -6 }}>{t('เรียงจากรีวิวที่โดนรายงานหลายคนก่อน · ผู้เขียนรีวิวไม่เห็นว่าใครรายงาน · ระบบไม่ซ่อนเอง แอดมินตัดสินทุกเรื่อง', 'Most-reported first · reviewers cannot see who reported · nothing is hidden automatically; admins decide every case')}</p>
+        {rrErr ? <div className="alert red">{t('โหลดรายงานรีวิวไม่สำเร็จ', 'Could not load review reports')}: {rrErr.message}</div>
+          : rvGroups.length === 0 && <p className="note">{t('ไม่มีรายงานค้าง', 'No open reports')}</p>}
+        {rvGroups.map((g) => {
+          const rv = g[0].reviews;
+          return (
+            <div className="adm-row" key={g[0].review_id}>
+              <div style={{ flex: 1, minWidth: 260 }}>
+                {rv ? <><span className="stars">{'★'.repeat(rv.stars)}</span> · <Link href={`/p/${rv.post_id}#rv${rv.id}`}><b>{rv.posts?.dorm_name ?? t(`ประกาศที่ ${rv.post_id}`, `Listing ${rv.post_id}`)}</b></Link></>
+                  : <b>{t('รีวิวถูกลบแล้ว', 'Review deleted')}</b>}{' '}
+                <span className="pill red">{t(`${g.length} รายงาน`, `${g.length} report${g.length > 1 ? 's' : ''}`)}</span>{rv?.hidden && <span className="pill">{t('ซ่อนอยู่แล้ว', 'Already hidden')}</span>}
+                {rv && <><br /><span style={{ whiteSpace: 'pre-wrap' }}>{rv.body}</span></>}
+                {rv?.owner_reply && <div className="rv-reply"><b>{t('ตอบกลับจากผู้ลงประกาศ', 'Reply from the poster')}</b><p>{rv.owner_reply}</p></div>}
+                <ul className="rep-list">
+                  {g.map((r) => <li key={r.id}><b>{reasonL(r.reason)}</b>{r.detail ? `: ${r.detail}` : ''} <span className="note">({fmtTime(r.created_at)})</span></li>)}
+                </ul>
+              </div>
+              {rv && <ReviewReportResolve reviewId={rv.id} hidden={rv.hidden} />}
+            </div>
+          );
+        })}
+      </div>
+    );
     const { data: reviews } = await sb.from('reviews').select('id,post_id,stars,body,hidden,created_at,owner_reply,owner_reply_at,posts(dorm_name)').order('created_at', { ascending: false }).limit(100);
     body = (
-      <div className="box"><h2>รีวิว</h2>
-        {(reviews ?? []).length === 0 && <p className="note">ยังไม่มีรีวิว</p>}
+      <>{reportBox}
+      <div className="box"><h2>{t('รีวิว', 'Reviews')}</h2>
+        {(reviews ?? []).length === 0 && <p className="note">{t('ยังไม่มีรีวิว', 'No reviews yet')}</p>}
         {(reviews ?? []).map((r) => (
           <div className="adm-row" key={r.id}>
             <div>
@@ -594,6 +638,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <ReviewToggle id={r.id} hidden={r.hidden} hasReply={!!r.owner_reply} />
           </div>
         ))}
+      </div>
+      </>
+    );
+  }
+
+  if (tab === 'terms') {
+    const { data: bt, error } = await sb.from('blocked_terms').select('id,term,kind,active,created_at').order('active', { ascending: false }).order('term');
+    body = (
+      <div className="box"><h2>{t('คำต้องห้าม (กันสแปมการพนัน/เว็บภายนอก)', 'Blocked terms (gambling / outside-site spam)')}</h2>
+        {error ? <div className="alert red">{t('โหลดรายการไม่สำเร็จ', 'Could not load the list')}: {error.message}</div> : <BlockedTerms items={(bt ?? []) as BlockedTerm[]} />}
       </div>
     );
   }

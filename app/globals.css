@@ -426,6 +426,8 @@ a.btn{text-decoration:none}
 .rv-reply p{margin:4px 0 0;white-space:pre-wrap}
 .rv-reply.form textarea{margin:0}
 .rv-reply-btn{margin-top:6px;font-size:14px}
+/* ลิงก์รายงานรีวิว: เล็กไม่แย่งสายตา แต่พื้นที่กดสูงพอสำหรับนิ้ว */
+.rv-rep{margin:2px 0 0;text-align:right}.rv-rep .linkbtn,.rv-rep a{display:inline-block;padding:12px 0;color:var(--mute)}
 .rev{scroll-margin-top:80px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:520px){.revsum{grid-template-columns:1fr}}

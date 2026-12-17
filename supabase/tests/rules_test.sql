@@ -6,6 +6,8 @@ declare
   a uuid := gen_random_uuid(); o uuid := gen_random_uuid(); s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid();
   pid bigint; rpid bigint; r1 bigint; r2 bigint; r3 bigint; req public.requests; req2 public.requests; req3 public.requests;
   pay public.payments; res jsonb; n int; msg text := ''; c record; calls0 int; vid_dummy uuid;
+  rid bigint; tx text; bad text; h text; e text;
+  q1 uuid; q2 uuid; q3 uuid; w uuid; ws uuid[] := '{}'; v bigint[] := '{}'; nmark bigint; i int; rr public.review_reports;
   as_user text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'')::text, true)';
 begin
   insert into auth.users (id, email, aud, role) values
@@ -264,6 +266,333 @@ begin
   execute 'set local role authenticated';
   select count(*) into n from public.notifications where user_id is not null and user_id <> a;
   msg := msg || format(E'\n[38] แอดมินเห็นแจ้งเตือนส่วนตัวของคนอื่นในกระดิ่ง %s รายการ (ต้องเป็น 0) · จัดการประกาศกลุ่มได้ %s', n, (select count(*) from public.admin_list_notifications(50)));
+  execute 'reset role';
+
+  -- [39–40] กันสแปมพนัน/เว็บภายนอก: ข้อความสแปมต้องโดน contact_violation หรือ spam_violation อย่างน้อยหนึ่งตัว
+  --          ข้อความปกติต้องไม่โดนทั้งสองตัว (ใช้คำเริ่มต้นใน blocked_terms จาก 20261217000005)
+  execute format(as_user, s1); execute 'set local role authenticated';
+  bad := '';
+  foreach tx in array array['สล็อตเว็บตรง ฝากถอนไม่มีขั้นต่ำ x99slot', 'บาคาร่า ufabet สมัครรับโบนัส 100%', 'x99slot . com', 'x99slot(ดอท)com',
+    'x 9 9 s l o t', 'x99slot.com', 'X99SLOT.COM', 'x99slot.c0m', 'x99slot.vip', 'x99slot.bet', 'x99slot .com', 'x99slot。com',
+    'x99slot.com (ปิดท้ายด้วยวงเล็บ)', 'สมัคร x99slot ไลน์ @x99', 'ทักเลย x99slot', 'สมัครได้ที่ x99slot ดอทคอม', 'x99slot[.]com',
+    'https://bit.ly/x99', 'เว็บสล็อต แตกง่าย 0 8 1 2 3 4 5 6 7 8', 'ｘ９９ｓｌｏｔ．ｃｏｍ', 'ufabet dot com', 'ส ล็ อ ต แตกหนัก',
+    'แทงบอลออนไลน์', 'luckybet [dot] win', 'U F A B E T 168', 'ฝาก-ถอน ออโต้ 24 ชม.', 'บา-คา-ร่า', 'ใช้ PG SLOT', 'mysite. com'] loop
+    if public.contact_violation(tx) is null and public.spam_violation(tx) is null then bad := bad || ' [' || tx || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[39] ข้อความสแปมพนัน 29 แบบโดนจับครบ ✓' else E'\n[39] FAIL หลุด:' || bad end;
+  bad := '';
+  foreach tx in array array['ใกล้ มมส ห้องสวย', 'ห้องว่าง ค่าเช่า 3500 บาท', 'ใกล้ 7-11', 'ระยะทาง 3.5 กม.', 'deadline สมัครหอ 30 พ.ย.',
+    'หอพักใกล้ มมส. ราคาดี', 'ม.ใหม่ ซอย 3', 'ใกล้ร้าน 7-11 เดินได้ ออนไลน์ได้ตลอด', 'ที่จอดรถ 20 slot ฟรี', 'this lot is big',
+    'จองผ่านเว็บตรงนี้ได้เลย', 'ใกล้ตู้ ATM ฝากถอนสะดวก', 'ห้องแอร์ smart tv ตู้เย็น', 'Mr.Somchai B.Sc Co.Ltd', 'ห้องสวย. Bet you will love it',
+    'polka dot ผ้าม่าน', 'เวลา 8.00-20.00 น.', 'ใกล้ ม.มหาสารคาม 1.2 km.'] loop
+    if public.contact_violation(tx) is not null or public.spam_violation(tx) is not null then
+      bad := bad || ' [' || tx || ': ' || coalesce(public.contact_violation(tx), public.spam_violation(tx)) || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[40] ข้อความปกติ 18 แบบไม่โดนจับผิด ✓' else E'\n[40] FAIL จับผิด:' || bad end;
+
+  -- [41] รายการคำต้องห้าม: ผู้ใช้ทั่วไปอ่าน/เพิ่มไม่ได้ · anon แตะไม่ได้ · แอดมินเห็น
+  select count(*) into n from public.blocked_terms;
+  msg := msg || format(E'\n[41] ผู้ใช้ทั่วไปเห็นคำต้องห้าม %s แถว (ต้องเป็น 0)', n);
+  -- กฎ: RLS ให้เพิ่มคำได้เฉพาะแอดมิน ('testterm' เป็นคำที่ผ่าน check ได้ จึงล้มได้ทางเดียวคือสิทธิ์)
+  begin insert into public.blocked_terms (term) values ('testterm'); raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then msg := msg || E'\n[41b] FAIL ผู้ใช้ทั่วไปเพิ่มคำต้องห้ามได้';
+    when insufficient_privilege then msg := msg || E'\n[41b] ผู้ใช้ทั่วไปเพิ่มคำต้องห้ามไม่ได้ ✓';
+    when others then get stacked diagnostics e = message_text; msg := msg || E'\n[41b] FAIL ล้มด้วยเหตุผลอื่น: ' || e; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
+  begin perform count(*) from public.blocked_terms; msg := msg || E'\n[41c] FAIL anon อ่านคำต้องห้ามได้';
+  exception when insufficient_privilege then msg := msg || E'\n[41c] anon อ่านคำต้องห้ามไม่ได้ ✓';
+    when others then get stacked diagnostics e = message_text; msg := msg || E'\n[41c] FAIL ล้มด้วยเหตุผลอื่น: ' || e; end;
+  begin perform public.spam_violation('x'); msg := msg || E'\n[41d] FAIL anon เรียก spam_violation ได้';
+  exception when insufficient_privilege then msg := msg || E'\n[41d] anon เรียก spam_violation ไม่ได้ ✓';
+    when others then get stacked diagnostics e = message_text; msg := msg || E'\n[41d] FAIL ล้มด้วยเหตุผลอื่น: ' || e; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  msg := msg || format(E'\n[41e] แอดมินเห็นคำต้องห้าม %s แถว (ต้องมากกว่า 0)', (select count(*) from public.blocked_terms));
+  execute 'reset role';
+
+  -- [42] ตัวตรวจตอนบันทึก: ใส่สแปมในประกาศไม่ได้ (hint = spam) · ใส่ LINE ยังได้ hint เดิม contact_info
+  execute format(as_user, o); execute 'set local role authenticated';
+  begin update public.posts set perk = 'สมัคร ufabet รับเครดิตฟรี' where id = pid; msg := msg || E'\n[42] FAIL ใส่สแปมพนันในประกาศได้';
+  exception when others then get stacked diagnostics h = pg_exception_hint;
+    get stacked diagnostics e = message_text;
+    msg := msg || case when h = 'spam' then format(E'\n[42] ใส่สแปมพนันในประกาศไม่ได้ ✓ (hint %s ต้องเป็น spam)', h) else format(E'\n[42] FAIL ล้มด้วยเหตุผลอื่น (hint %s): %s', h, e) end; end;
+  begin update public.posts set perk = 'แอดไลน์ baansuan' where id = pid; msg := msg || E'\n[42b] FAIL ใส่ LINE ในประกาศได้';
+  exception when others then get stacked diagnostics h = pg_exception_hint;
+    get stacked diagnostics e = message_text;
+    msg := msg || case when h = 'contact_info' then format(E'\n[42b] ใส่ LINE ในประกาศไม่ได้ ✓ (hint %s ต้องเป็น contact_info)', h) else format(E'\n[42b] FAIL ล้มด้วยเหตุผลอื่น (hint %s): %s', h, e) end; end;
+  execute 'reset role';
+
+  -- [43–47] รายงานรีวิว + รายงานประกาศเหตุผล spam + แจ้งเตือนแอดมิน (ไม่มีซ่อนอัตโนมัติ)
+  rid := (select id from public.reviews where author_id = s1 and post_id = pid);
+  execute format(as_user, s1); execute 'set local role authenticated';
+  -- กฎ: ห้ามรายงานรีวิวตัวเอง (ตรวจข้อความ error ให้ตรงกฎนี้ ไม่ใช่ล้มเพราะกฎอื่น)
+  begin perform public.report_review(rid, 'spam'); msg := msg || E'\n[43] FAIL รายงานรีวิวของตัวเองได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e = 'รายงานรีวิวของตัวเองไม่ได้' then E'\n[43] รายงานรีวิวของตัวเองไม่ได้ ✓' else E'\n[43] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  execute 'reset role';
+  execute format(as_user, s2); execute 'set local role authenticated';
+  perform public.report_review(rid, 'spam', 'โฆษณาเว็บพนัน');
+  -- กฎ: รายงานรีวิวเดิมซ้ำไม่ได้ (ต่างจากรายงานแรกที่ผ่านแค่ "เคยรายงานแล้ว")
+  begin perform public.report_review(rid, 'abusive'); msg := msg || E'\n[43b] FAIL รายงานรีวิวเดิมซ้ำได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e = 'คุณรายงานรีวิวนี้ไว้แล้ว' then E'\n[43b] รายงานรีวิวเดิมซ้ำไม่ได้ ✓' else E'\n[43b] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  execute 'reset role';
+
+  -- [43c]/[43e]/[43f] ใช้ผู้ใช้และรีวิวชุดใหม่ที่ยังไม่เคยรายงาน (q1, q2 · รีวิว v[1..11] จากผู้เขียน 11 คน)
+  --   เพื่อไม่ให้เคส "ต้องโดนปฏิเสธ" ล้มเพราะกฎรายงานซ้ำ · ลบชุดนี้ทิ้งท้ายบล็อก ไม่ให้กระทบตัวเลขใน [44]–[55]
+  q1 := gen_random_uuid(); q2 := gen_random_uuid();
+  insert into auth.users (id, email, aud, role) values (q1, 't-q1@example.test', 'authenticated', 'authenticated'), (q2, 't-q2@example.test', 'authenticated', 'authenticated');
+  nmark := coalesce((select max(id) from public.notifications), 0);
+  for i in 1..11 loop
+    w := gen_random_uuid(); ws := ws || w;
+    insert into auth.users (id, email, aud, role) values (w, format('t-w%s@example.test', i), 'authenticated', 'authenticated');
+    insert into public.requests (room_id, student_id, nickname, status) values (r1, w, 'qa', 'expired') returning id into n;
+    insert into public.reviews (post_id, request_id, author_id, stars, body) values (pid, n, w, 4, 'ห้องสะอาดดี') returning id into n;
+    v := v || n::bigint;
+  end loop;
+
+  -- [43c] กฎ: ผู้ใช้แทรกรายงานตรงเข้าตารางไม่ได้ (ต้องผ่าน report_review) จึงตั้ง status เองไม่ได้
+  --        เคสผ่านท้ายบล็อกใช้ผู้ใช้/รีวิว/เหตุผลเดียวกัน ต่างแค่ "ทางที่ใช้" → พิสูจน์ว่าที่ล้มไม่ใช่เพราะรายงานซ้ำหรือรีวิวใช้ไม่ได้
+  execute format(as_user, q2); execute 'set local role authenticated';
+  bad := '';
+  begin insert into public.review_reports (review_id, reason) values (v[1], 'fake'); raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then bad := bad || ' [แทรกตรงได้]';
+    when insufficient_privilege then null;
+    when others then get stacked diagnostics e = message_text; bad := bad || ' [แทรกตรงล้มด้วยเหตุผลอื่น: ' || e || ']'; end;
+  begin insert into public.review_reports (review_id, reason, status) values (v[1], 'fake', 'actioned'); raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then bad := bad || ' [แทรกตรงพร้อม status=actioned ได้]';
+    when insufficient_privilege then null;
+    when others then get stacked diagnostics e = message_text; bad := bad || ' [แทรก status ล้มด้วยเหตุผลอื่น: ' || e || ']'; end;
+  begin perform public.report_review(v[1], 'fake');
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสผ่านผ่าน RPC ล้ม: ' || e || ']'; end;
+  msg := msg || case when bad = '' then E'\n[43c] ผู้ใช้แทรกรายงานตรง/ตั้งสถานะเองไม่ได้ แต่รายงานผ่าน report_review ได้ ✓' else E'\n[43c] FAIL' || bad end;
+
+  -- [43e] กฎ: ไม่มีทางแก้ created_at/status เอง (สิทธิ์ตาราง + RLS + trigger) · truncate ไม่ได้
+  bad := '';
+  begin insert into public.review_reports (review_id, reason, created_at) values (v[2], 'spam', '2000-01-01'); raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then bad := bad || ' [แทรกตรงพร้อม created_at ย้อนหลังได้]';
+    when insufficient_privilege then null;
+    when others then get stacked diagnostics e = message_text; bad := bad || ' [แทรก created_at ล้มด้วยเหตุผลอื่น: ' || e || ']'; end;
+  -- เคสเทียบ: q2 มองเห็นรายงานของตัวเองใน v[1] (where ตรงแถวจริง) → ถ้าแก้ได้ 0 แถว แปลว่าเพราะสิทธิ์ ไม่ใช่หาแถวไม่เจอ
+  if (select count(*) from public.review_reports where review_id = v[1] and reporter_id = q2) <> 1 then bad := bad || ' [เคสเทียบ: q2 ไม่เห็นรายงานตัวเอง]'; end if;
+  begin update public.review_reports set status = 'dismissed' where review_id = v[1] and reporter_id = q2; get diagnostics n = row_count;
+    if n > 0 then bad := bad || format(' [ผู้ใช้แก้ status รายงานตัวเองได้ %s แถว]', n); end if;
+  exception when insufficient_privilege then null; end;
+  begin update public.review_reports set created_at = '2000-01-01' where review_id = v[1] and reporter_id = q2; get diagnostics n = row_count;
+    if n > 0 then bad := bad || format(' [ผู้ใช้แก้ created_at รายงานตัวเองได้ %s แถว]', n); end if;
+  exception when insufficient_privilege then null; end;
+  begin truncate public.review_reports; raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then bad := bad || ' [truncate review_reports ได้]'; when insufficient_privilege then null; end;
+  begin truncate public.blocked_terms; raise exception using errcode = 'QA001';
+  exception when sqlstate 'QA001' then bad := bad || ' [truncate blocked_terms ได้]'; when insufficient_privilege then null; end;
+  execute 'reset role';
+  -- ชั้น trigger (เผื่อมีทางแทรกอื่นในอนาคต): แทรกในฐานะระบบ (ข้ามสิทธิ์ตาราง) แต่ตัวตนเป็น q2 พร้อมค่าปลอมทุกช่อง
+  --   ต้องได้ created_at = ตอนนี้, status open, ผู้รายงาน = q2, ช่องผลตรวจว่าง
+  insert into public.review_reports (review_id, reporter_id, reason, status, created_at, admin_note, reviewed_by, reviewed_at)
+    values (v[2], o, 'spam', 'actioned', '2000-01-01', 'x', a, now()) returning * into rr;
+  if rr.created_at <> now() then bad := bad || format(' [trigger ไม่บังคับ created_at: %s]', rr.created_at); end if;
+  if rr.status <> 'open' then bad := bad || format(' [trigger ไม่บังคับ status: %s]', rr.status); end if;
+  if rr.reporter_id is distinct from q2 then bad := bad || ' [trigger ไม่บังคับผู้รายงาน = auth.uid()]'; end if;
+  if rr.admin_note is not null or rr.reviewed_by is not null or rr.reviewed_at is not null then bad := bad || ' [trigger ไม่ล้างช่องผลตรวจ]'; end if;
+  msg := msg || case when bad = '' then E'\n[43e] แทรก/แก้ created_at และ status เองไม่ได้ · truncate ไม่ได้ · trigger บังคับค่าที่ถูกต้อง ✓' else E'\n[43e] FAIL' || bad end;
+
+  -- [43f] กฎ: รายงานรีวิวได้วันละไม่เกิน 10 ครั้ง · ครั้งที่ 11 (รีวิวใหม่ที่ไม่เคยรายงาน) ต้องโดนปฏิเสธด้วยเหตุผลนี้
+  --        เคสเทียบ: q2 รายงานรีวิว v[11] เดียวกันได้ → รีวิวนั้นรายงานได้จริง ต่างกันแค่จำนวนครั้งของผู้รายงาน
+  bad := '';
+  execute format(as_user, q1); execute 'set local role authenticated';
+  for i in 1..10 loop
+    begin perform public.report_review(v[i], 'spam');
+    exception when others then get stacked diagnostics e = message_text; bad := bad || format(' [ครั้งที่ %s ล้ม: %s]', i, e); end;
+  end loop;
+  begin perform public.report_review(v[11], 'spam'); bad := bad || ' [รายงานครั้งที่ 11 ได้]';
+  exception when others then get stacked diagnostics e = message_text;
+    if e <> 'วันนี้รายงานครบ 10 ครั้งแล้ว ลองใหม่พรุ่งนี้' then bad := bad || ' [ครั้งที่ 11 ล้มด้วยเหตุผลอื่น: ' || e || ']'; end if; end;
+  execute 'reset role';
+  execute format(as_user, q2); execute 'set local role authenticated';
+  begin perform public.report_review(v[11], 'spam');
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบ q2 รายงาน v[11] ล้ม: ' || e || ']'; end;
+  execute 'reset role';
+  msg := msg || case when bad = '' then E'\n[43f] รายงานครั้งที่ 11 ในวันเดียวถูกปฏิเสธ (ครั้งที่ 1–10 ผ่าน) ✓' else E'\n[43f] FAIL' || bad end;
+
+  -- ลบชุดทดสอบ [43c]–[43f] (ผู้ใช้ → คำขอ/รีวิว/รายงานหายตาม cascade) และแจ้งเตือนที่เกิดขึ้น
+  perform set_config('request.jwt.claims', '', true);
+  delete from public.review_reports where reporter_id = any(array[q1, q2]) or review_id = any(v);
+  delete from auth.users where id = any(ws || array[q1, q2]);
+  delete from public.notifications where id > nmark;
+
+  execute format(as_user, s2); execute 'set local role authenticated';
+  perform public.report_post(pid, 'spam', null);
+  -- กฎ: ปิดเรื่องรายงานรีวิวได้เฉพาะแอดมิน
+  begin perform public.admin_resolve_review_reports(rid, 'hide'); msg := msg || E'\n[43d] FAIL คนทั่วไปปิดเรื่องรายงานรีวิวได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e like 'เฉพาะแอดมิน%' then E'\n[43d] คนทั่วไปปิดเรื่องรายงานรีวิวไม่ได้ ✓' else E'\n[43d] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  msg := msg || format(E'\n[44] ผู้รายงานเห็นรายงานรีวิวของตัวเอง %s (ต้องเป็น 1)', (select count(*) from public.review_reports));
+  execute 'reset role';
+  execute format(as_user, o); execute 'set local role authenticated';
+  msg := msg || format(E'\n[45] คนอื่นเห็นรายงานรีวิวของผู้อื่น %s แถว (ต้องเป็น 0)', (select count(*) from public.review_reports));
+  execute 'reset role';
+  msg := msg || format(E'\n[46] แอดมินได้แจ้งเตือน: รายงานรีวิว %s · รายงานประกาศ %s (ต้องเป็น 1/1) · รีวิวถูกซ่อนอัตโนมัติ %s (ต้องเป็น false)',
+    (select count(*) from public.notifications where user_id = a and link = '/admin?tab=reviews'),
+    (select count(*) from public.notifications where user_id = a and link = '/admin?tab=reports'),
+    (select hidden from public.reviews where id = rid));
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_resolve_review_reports(rid, 'dismiss', 'ไม่ผิดกติกา');
+  execute 'reset role';
+  msg := msg || format(E'\n[47] แอดมินยกเลิกรายงาน: สถานะ %s · รีวิวซ่อน %s (ต้องเป็น dismissed/false)',
+    (select string_agg(distinct status, ',') from public.review_reports where review_id = rid), (select hidden from public.reviews where id = rid));
+
+  -- [48] คำต้องห้ามที่แอดมินเพิ่ม: ระบบจัดรูป (ตัวเล็ก/เต็มความกว้าง/เว้นวรรคเกิน) · คำมีสัญลักษณ์ regex หรือสั้นเกินเพิ่มไม่ได้
+  --      มีผลทันที · ปิดใช้ (active = false) แล้วเลิกจับทันที
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  insert into public.blocked_terms (term, kind) values ('  ＱＡＳＰＡＭ   Word ', 'spam') returning term into tx;
+  msg := msg || format(E'\n[48] แอดมินพิมพ์ "  ＱＡＳＰＡＭ   Word " ระบบบันทึกเป็น "%s" (ต้องเป็น qaspam word)', tx);
+  begin insert into public.blocked_terms (term) values ('qa.*'); msg := msg || E'\n[48b] FAIL เพิ่มคำที่มีสัญลักษณ์ regex ได้';
+  exception when check_violation then msg := msg || E'\n[48b] คำที่มีสัญลักษณ์ regex เพิ่มไม่ได้ ✓'; end;
+  begin insert into public.blocked_terms (term) values ('Ab '); msg := msg || E'\n[48c] FAIL เพิ่มคำสั้นกว่า 3 ตัวได้';
+  exception when check_violation then msg := msg || E'\n[48c] คำสั้นกว่า 3 ตัวเพิ่มไม่ได้ ✓'; end;
+  msg := msg || format(E'\n[48d] คำใหม่จับได้ทันที: "%s" (ต้องไม่ว่าง)', coalesce(public.spam_violation('ร้าน QASPAM-word ใกล้หอ'), ''));
+  update public.blocked_terms set active = false where term = 'qaspam word';
+  msg := msg || format(E'\n[48e] ปิดใช้แล้วเลิกจับ: %s (ต้องเป็น null)', coalesce(public.spam_violation('ร้าน QASPAM-word ใกล้หอ'), 'null'));
+  execute 'reset role';
+
+  -- [49] ข้อความเดิมที่เข้าข่ายคำต้องห้ามที่เพิ่มทีหลัง: แก้ช่องอื่นได้ (ไม่ค้าง) แต่แก้ช่องนั้นต้องผ่านการตรวจ
+  execute format(as_user, o); execute 'set local role authenticated';
+  update public.posts set perk = 'ห้องมุม qaoldterm' where id = pid;
+  execute 'reset role';
+  insert into public.blocked_terms (term) values ('qaoldterm');
+  execute format(as_user, o); execute 'set local role authenticated';
+  update public.posts set water_rate = 19 where id = pid; get diagnostics n = row_count;
+  msg := msg || format(E'\n[49] แก้ค่าน้ำของประกาศที่มีคำต้องห้ามเดิมได้ %s แถว (ต้องเป็น 1)', n);
+  begin update public.posts set perk = 'ห้องมุม qaoldterm ใหม่' where id = pid; msg := msg || E'\n[49b] FAIL แก้ช่องที่มีคำต้องห้ามแล้วบันทึกได้';
+  exception when others then get stacked diagnostics h = pg_exception_hint;
+    get stacked diagnostics e = message_text;
+    msg := msg || case when h = 'spam' then format(E'\n[49b] แก้ช่องที่มีคำต้องห้ามไม่ได้ ✓ (hint %s ต้องเป็น spam)', h) else format(E'\n[49b] FAIL ล้มด้วยเหตุผลอื่น (hint %s): %s', h, e) end; end;
+  -- [50] ตัวตรวจสแปมครอบคลุมตารางอื่นด้วย (เลขห้อง)
+  begin insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, 'ufa168', 1, false, 2000, 0);
+    msg := msg || E'\n[50] FAIL ใส่ชื่อเว็บพนันในเลขห้องได้';
+  exception when others then get stacked diagnostics h = pg_exception_hint;
+    get stacked diagnostics e = message_text;
+    msg := msg || case when h = 'spam' then format(E'\n[50] ใส่ชื่อเว็บพนันในเลขห้องไม่ได้ ✓ (hint %s ต้องเป็น spam)', h) else format(E'\n[50] FAIL ล้มด้วยเหตุผลอื่น (hint %s): %s', h, e) end; end;
+
+  -- [51] รายงานรีวิว: เหตุผลผิด / "อื่นๆ" ไม่มีรายละเอียด ไม่ได้ · รายละเอียดยาวถูกตัดที่ 500 ตัว
+  begin perform public.report_review(rid, 'bogus'); msg := msg || E'\n[51] FAIL ส่งเหตุผลรายงานรีวิวที่ไม่มีในรายการได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e = 'เลือกเหตุผลก่อน' then E'\n[51] เหตุผลที่ไม่มีในรายการส่งไม่ได้ ✓' else E'\n[51] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  begin perform public.report_review(rid, 'other', '   '); msg := msg || E'\n[51b] FAIL เลือก "อื่นๆ" โดยไม่มีรายละเอียดได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e like 'เลือก "อื่นๆ" ต้องเขียนรายละเอียด%' then E'\n[51b] เลือก "อื่นๆ" ต้องมีรายละเอียด ✓' else E'\n[51b] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  perform public.report_review(rid, 'spam', repeat('ก', 600));
+  msg := msg || format(E'\n[51c] รายละเอียด 600 ตัวถูกตัดเหลือ %s ตัว (ต้องเป็น 500)', (select length(detail) from public.review_reports where review_id = rid and status = 'open'));
+  execute 'reset role';
+
+  -- [52] แจ้งเตือนแอดมินไม่ท่วม: รายงานเปิดอยู่แล้ว คนที่สองรายงานไม่แจ้งซ้ำ · ไม่มีรายละเอียดที่ผู้รายงานพิมพ์ในแจ้งเตือน
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.report_review(rid, 'abusive', 'qa-private-detail');
+  execute 'reset role';
+  msg := msg || format(E'\n[52] แจ้งเตือนรายงานรีวิวถึงแอดมิน %s รายการ (ต้องเป็น 2: รอบแรก [46] + รอบใหม่หลังยกเลิก ไม่นับคนที่สอง) · มีรายละเอียดผู้รายงานในแจ้งเตือน %s (ต้องเป็น 0)',
+    (select count(*) from public.notifications where user_id = a and link = '/admin?tab=reviews'),
+    (select count(*) from public.notifications where user_id = a and (body like '%qa-private-detail%' or title like '%qa-private-detail%' or body like '%กกกกก%')));
+
+  -- [53] แอดมินซ่อนรีวิวจากรายงาน: รีวิวถูกซ่อน · ทุกรายงานที่เปิดอยู่เป็น actioned (ที่ยกเลิกไปแล้วคงเดิม) · มีบันทึกแอดมิน
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_resolve_review_reports(rid, 'hide', 'โฆษณาพนัน');
+  begin perform public.admin_resolve_review_reports(rid, 'delete'); msg := msg || E'\n[53b] FAIL ส่งคำสั่งปิดเรื่องที่ไม่รู้จักได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e = 'คำสั่งไม่ถูกต้อง' then E'\n[53b] คำสั่งปิดเรื่องที่ไม่รู้จักใช้ไม่ได้ ✓' else E'\n[53b] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  execute 'reset role';
+  msg := msg || format(E'\n[53] ซ่อนจากรายงาน: รีวิวซ่อน %s · สถานะรายงาน %s · บันทึกแอดมิน %s (ต้องเป็น true / actioned:2,dismissed:1 / 1)',
+    (select hidden from public.reviews where id = rid),
+    (select string_agg(x.status || ':' || x.cnt, ',' order by x.status) from (select status, count(*) cnt from public.review_reports where review_id = rid group by status) x),
+    (select count(*) from public.admin_log where action = 'review_report_actioned' and target = rid::text));
+
+  -- [54] รีวิวที่ซ่อนแล้วรายงานไม่ได้ · บัญชีที่ถูกระงับรายงานไม่ได้
+  -- กฎ: รีวิวที่ซ่อนแล้วรายงานไม่ได้ · ใช้ q3 ที่ไม่เคยรายงาน rid (ไม่ให้ล้มเพราะกฎรายงานซ้ำ)
+  --   เคสเทียบ: เปิดรีวิวคืนแล้ว q3 รายงานได้ → ต่างกันแค่ "รีวิวซ่อนอยู่"
+  q3 := gen_random_uuid();
+  insert into auth.users (id, email, aud, role) values (q3, 't-q3@example.test', 'authenticated', 'authenticated');
+  execute format(as_user, q3); execute 'set local role authenticated';
+  bad := '';
+  begin perform public.report_review(rid, 'spam'); bad := bad || ' [รายงานรีวิวที่ซ่อนแล้วได้]';
+  exception when others then get stacked diagnostics e = message_text;
+    if e <> 'ไม่พบรีวิวนี้' then bad := bad || ' [ล้มด้วยเหตุผลอื่น: ' || e || ']'; end if; end;
+  execute 'reset role';
+  update public.reviews set hidden = false where id = rid;
+  execute format(as_user, q3); execute 'set local role authenticated';
+  begin perform public.report_review(rid, 'spam');
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบหลังเปิดรีวิวคืนล้ม: ' || e || ']'; end;
+  execute 'reset role';
+  msg := msg || case when bad = '' then E'\n[54] รายงานรีวิวที่ซ่อนแล้วไม่ได้ (เปิดคืนแล้วรายงานได้) ✓' else E'\n[54] FAIL' || bad end;
+  perform set_config('request.jwt.claims', '', true);
+  delete from public.review_reports where reporter_id = q3;
+  delete from auth.users where id = q3;
+  update public.profiles set banned_at = now() where id = s2;
+  delete from public.review_reports where review_id = rid and reporter_id = s2;
+  execute format(as_user, s2); execute 'set local role authenticated';
+  -- กฎ: บัญชีถูกระงับรายงานไม่ได้ (ลบรายงานเดิมของ s2 แล้ว รีวิวเปิดอยู่ จึงต่างจากเคสผ่านแค่ "ถูกระงับ")
+  begin perform public.report_review(rid, 'spam'); msg := msg || E'\n[54b] FAIL บัญชีที่ถูกระงับรายงานรีวิวได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e like 'บัญชีของคุณถูกระงับ%' then format(E'\n[54b] บัญชีที่ถูกระงับรายงานรีวิวไม่ได้ ✓ (%s)', e) else E'\n[54b] FAIL ล้มด้วยเหตุผลอื่น: ' || e end; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);   -- ล้างตัวตน s2 ก่อน ไม่งั้นตัวกันบัญชีถูกระงับจะบล็อกการปลดระงับ
+  update public.profiles set banned_at = null where id = s2;
+
+  -- [55] PDPA: ส่งออกข้อมูลผู้ใช้มีรายงานรีวิวที่ผู้ใช้ส่ง
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+  msg := msg || format(E'\n[55] ส่งออกข้อมูลแอดมินเอง: review_reports_made %s รายการ (ต้องเป็น 1)', jsonb_array_length(public.admin_export_user(a) -> 'review_reports_made'));
+  execute 'reset role';
+
+  -- [56] ข้อความปกติในประกาศหอเพิ่มเติม (ทดสอบรอบ QA 2026-12-17) ต้องไม่โดนจับ
+  execute format(as_user, s1); execute 'set local role authenticated';
+  bad := '';
+  foreach tx in array array['ห้องพักราคานักศึกษา ใกล้ตลาดน้อย', 'มีที่จอดรถ 20 คัน', 'รับฝากของได้', 'หวยออกวันที่ 16 ร้านค้าปิด',
+    'ห้องละ 2,500 บาท/เดือน ค่าน้ำ 18 บาท/หน่วย', 'มีตู้ฝากถอนเงินสด หน้าหอ', 'ใกล้ 7-Eleven, Lotus, Big C', 'ห้อง 4 x 6 m. มีระเบียง',
+    'ห้องดูบอล ส่วนกลาง', 'ห้องว่าง 3 ห้อง ชั้น 2 ห้อง 204 205 206', 'ฝากขายต่อสัญญา', 'ร้าน pg shop หน้าหอ', 'Wi-Fi 1000 Mbps ฟรี',
+    'ห้องพักหญิงล้วน กล้อง CCTV 24 ชม.'] loop
+    if public.contact_violation(tx) is not null or public.spam_violation(tx) is not null then
+      bad := bad || ' [' || tx || ': ' || coalesce(public.contact_violation(tx), public.spam_violation(tx)) || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[56] ข้อความปกติเพิ่มอีก 14 แบบไม่โดนจับผิด ✓' else E'\n[56] FAIL จับผิด:' || bad end;
+
+  -- [57] จับผิดข้ามคำ: การตัดเว้นวรรคระหว่างอักษรไทยทำให้ "บัตรเครดิต ฟรี..." กลายเป็น "เครดิตฟรี" (พบรอบ QA 2026-12-17 แก้แล้วใน 20261217000005)
+  bad := '';
+  foreach tx in array array['ชำระด้วยบัตรเครดิต ฟรีค่าธรรมเนียม', 'รับบัตรเครดิต ฟรี Wi-Fi ทุกห้อง'] loop
+    if public.contact_violation(tx) is not null or public.spam_violation(tx) is not null then bad := bad || ' [' || tx || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[57] ประกาศที่เขียน "บัตรเครดิต ฟรี..." ไม่โดนจับผิด ✓' else E'\n[57] FAIL จับผิด:' || bad end;
+
+  -- [58] หลบด้วยเว้นวรรคแบบไม่ตัดบรรทัด (U+00A0 / U+202F ที่ได้จากการคัดลอกวาง) · แยกคำ "ufa bet" · อักษรคณิตศาสตร์/วงกลม (พบรอบ QA 2026-12-17 แก้แล้วใน 20261217000004/05)
+  bad := '';
+  foreach tx in array array[E'0\u00a081\u00a0234\u00a05678', E'0\u202f81\u202f234\u202f5678', E'ส\u00a0ล็อต', E'u\u00a0f\u00a0a\u00a0b\u00a0e\u00a0t',
+    'ufa bet 168', 'UFA-BET', 'sbo bet', 'joker 123', '𝐮𝐟𝐚𝐛𝐞𝐭', 'ⓤⓕⓐⓑⓔⓣ'] loop
+    if public.contact_violation(tx) is null and public.spam_violation(tx) is null then bad := bad || ' [' || tx || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[58] สะกดหลบแบบเว้นวรรคพิเศษ/แยกคำ/อักษรพิเศษ 10 แบบโดนจับครบ ✓' else E'\n[58] FAIL หลุด:' || bad end;
+
+  -- [59] ตัวคั่นเบอร์/ลิงก์/คำต้องห้ามแบบอื่น (รอบแก้ QA + security 2026-12-17) ต้องโดนจับ
+  bad := '';
+  foreach tx in array array['08,1234,5678', '08:1234:5678', '08;1234;5678', E'08\u20131234\u20135678', E'08\u20141234\u20145678',
+    '08😀1234😀5678', '08    1234    5678', '043,123,456', '0😀8😀1😀2😀3😀4😀5😀6😀7😀8', E'x99slot\u00a0.\u00a0com', 'x99slot,com', 'x99slot•com',
+    'ufa_bet', 'ส,ล็,อ,ต', 'บา''คา''ร่า', 'ส🎰ล็อต', 'ufab3t', 'c4sino', 'casin0', 'PGSL0T', '168ufabet', 'myufabet',
+    'แจกเครดิตฟรี 100', E'uf\u0430bet', 'ทาง line ได้ครับ'] loop
+    if public.contact_violation(tx) is null and public.spam_violation(tx) is null then bad := bad || ' [' || tx || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[59] ตัวคั่นเบอร์/ลิงก์/คำต้องห้ามแบบอื่น 25 แบบโดนจับครบ ✓' else E'\n[59] FAIL หลุด:' || bad end;
+  -- [60] ข้อความปกติที่ใกล้เคียงตัวคั่นใหม่ ต้องไม่โดนจับ
+  bad := '';
+  foreach tx in array array['ค่าเช่า 3,500 บาท', 'เปิด 08:00–20:00 น.', 'ห้อง 204, 205, 206 ว่าง', 'ห้อง 01, 02, 03 ชั้นล่าง', 'ย้ายเข้า 01/12/2569',
+    'ราคา 2,500-3,500 บาท', 'สล็อตจอดรถมอเตอร์ไซค์ 30 คัน', 'มี slot ที่จอดรถ', 'จอง time slot ล่วงหน้า', 'ราคา 3500, net', 'wifi, net 1 Gbps',
+    'ชำระผ่านบัตรเครดิตได้ ฟรีค่าธรรมเนียม', 'ค่าไฟ 7 บาท, ค่าน้ำ 18 บาท', 'ห้องน้ำในตัว ทำความสะอาดทุกวัน', 'เวลา 08.30 - 16.30 น.'] loop
+    if public.contact_violation(tx) is not null or public.spam_violation(tx) is not null then
+      bad := bad || ' [' || tx || ': ' || coalesce(public.contact_violation(tx), public.spam_violation(tx)) || ']'; end if;
+  end loop;
+  msg := msg || case when bad = '' then E'\n[60] ข้อความปกติใกล้เคียงตัวคั่นใหม่ 15 แบบไม่โดนจับผิด ✓' else E'\n[60] FAIL จับผิด:' || bad end;
   execute 'reset role';
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;

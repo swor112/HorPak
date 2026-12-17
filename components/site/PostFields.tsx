@@ -18,23 +18,31 @@ export const emptyPostFields = (): PostFieldsValue => ({
 });
 
 /**
- * เตือนทันทีถ้าข้อความมีข้อมูลติดต่อ (เบอร์/LINE/ลิงก์/โซเชียล)
+ * เตือนทันทีถ้าข้อความมีข้อมูลติดต่อ (เบอร์/LINE/ลิงก์/โซเชียล) หรือคำโฆษณาการพนัน/เว็บภายนอก
  * ใช้ตัวตรวจตัวเดียวกับฐานข้อมูล · ฐานข้อมูลตรวจซ้ำอีกครั้งตอนบันทึกเสมอ
  */
-export function ContactWarn({ text }: { text: string }) {
+export function ContactWarn({ text, review = false }: { text: string; review?: boolean }) {
   const sb = useMemo(() => createClient(), []);
   const { t: tx } = useT();
-  const [reason, setReason] = useState<string | null>(null);
+  const [warn, setWarn] = useState<{ kind: 'contact' | 'spam'; reason: string } | null>(null);
   useEffect(() => {
-    if (!text.trim()) { setReason(null); return; }
+    if (!text.trim()) { setWarn(null); return; }
+    // ผลของข้อความรอบก่อนที่กลับมาช้า ห้ามทับผลของข้อความล่าสุด
+    let cancelled = false;
     const t = setTimeout(async () => {
-      const { data } = await sb.rpc('contact_violation', { p: text });
-      setReason((data as string | null) ?? null);
+      const [c, s] = await Promise.all([sb.rpc('contact_violation', { p: text }), sb.rpc('spam_violation', { p: text })]);
+      // ข้อมูลติดต่อมาก่อน (ลำดับเดียวกับที่ฐานข้อมูลตรวจตอนบันทึก)
+      if (cancelled) return;
+      const cr = (c.data as string | null) ?? null, sr = (s.data as string | null) ?? null;
+      setWarn(cr ? { kind: 'contact', reason: cr } : sr ? { kind: 'spam', reason: sr } : null);
     }, 500);
-    return () => clearTimeout(t);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [text, sb]);
-  if (!reason) return null;
-  return <div className="err">{reason} {tx('(ไม่ต้องใส่ช่องทางติดต่อ ผู้สนใจจะเห็นเบอร์และ LINE ของคุณเองหลังชำระผ่านเว็บ)', '(No contact details needed: renters see your phone and LINE after paying through the site)')}</div>;
+  if (!warn) return null;
+  // ข้อความจาก spam_violation เป็นค่าคงที่ภาษาไทยค่าเดียว จึงแปลเองได้
+  if (warn.kind === 'spam') return <div className="err">{tx(warn.reason, 'Gambling ads and outside websites are not allowed')} {tx('(ลบคำโฆษณาหรือชื่อเว็บออกก่อน ถึงจะบันทึกได้)', '(Remove the ad wording or site name before saving)')}</div>;
+  if (review) return <div className="err">{warn.reason} {tx('(รีวิวและคำตอบรีวิวใส่ช่องทางติดต่อไม่ได้)', '(Reviews and replies cannot include contact details)')}</div>;
+  return <div className="err">{warn.reason} {tx('(ไม่ต้องใส่ช่องทางติดต่อ ผู้สนใจจะเห็นเบอร์และ LINE ของคุณเองหลังชำระผ่านเว็บ)', '(No contact details needed: renters see your phone and LINE after paying through the site)')}</div>;
 }
 
 /** ช่องข้อมูลโพสต์ที่ใช้ร่วมกันระหว่าง "ลงประกาศ" และ "แก้ไขประกาศ" */

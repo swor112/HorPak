@@ -9,6 +9,7 @@ import FavButton from '@/components/site/FavButton';
 import PhotoGallery from '@/components/site/PhotoGallery';
 import ReviewForm from './ReviewForm';
 import ReviewReply from './ReviewReply';
+import ReportReview from './ReportReview';
 import { amenityLabel } from '@/lib/amenities';
 import { getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
@@ -167,6 +168,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
                   <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTimeL(lang, r.created_at)}{r.updated_at && t(' · แก้ไขแล้ว', ' · edited')}</span></div>
                 <p>{r.body}</p>
                 <ReviewReply reviewId={r.id} reply={r.owner_reply} replyAt={r.owner_reply_at} isOwner={isOwner} />
+                {/* รีวิวของตัวเองถูกกรองออกจากรายการนี้แล้ว · แอดมินซ่อนได้เองในหน้าแอดมิน */}
+                {!isAdmin && <ReportReview reviewId={r.id} postId={p.id} loggedIn={!!user} />}
               </div>
             ))}
           </div>

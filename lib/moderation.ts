@@ -5,9 +5,29 @@ export const REPORT_REASONS = {
   wrong_info: 'ข้อมูลหรือราคาไม่ตรงความจริง',
   contact_in_post: 'แอบใส่เบอร์ / LINE ในประกาศหรือรูป',
   unavailable: 'ห้องไม่ว่างแล้วแต่ยังลงประกาศ',
+  spam: 'สแปม / โฆษณาการพนันหรือเว็บภายนอก',
   other: 'อื่นๆ',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
+
+/** ป้ายเหตุผลรายงานรีวิว (ต้องตรงกับ check ของ review_reports.reason และ report_review ในฐานข้อมูล) */
+export const REVIEW_REPORT_REASONS = {
+  spam: 'สแปม / โฆษณาการพนันหรือเว็บภายนอก',
+  contact_in_review: 'แอบใส่เบอร์ / LINE ในรีวิว',
+  abusive: 'คำหยาบ / ด่าทอ / ใส่ร้าย',
+  fake: 'รีวิวปลอม / ไม่ได้พักจริง',
+  privacy: 'เปิดเผยข้อมูลส่วนตัวของผู้อื่น',
+  other: 'อื่นๆ',
+} as const;
+export type ReviewReportReason = keyof typeof REVIEW_REPORT_REASONS;
+
+/** สถานะรายงาน (ใช้ทั้ง post_reports และ review_reports) */
+export const REPORT_STATUS = {
+  open: 'รอตรวจ',
+  actioned: 'ซ่อนแล้ว',
+  dismissed: 'ยกเลิกรายงาน',
+} as const;
+export type ReportStatus = keyof typeof REPORT_STATUS;
 
 export const DISPUTE_KINDS = {
   refund: 'ขอเงินคืน',
