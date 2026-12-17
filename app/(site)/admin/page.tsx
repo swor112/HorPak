@@ -8,6 +8,7 @@ import { KINDS } from '@/lib/config';
 import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
 import MfaGate from './MfaGate';
+import AutoRefresh from './AutoRefresh';
 import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
@@ -566,12 +567,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       : { data: [] };
     body = (
       <div className="box"><h2>ข้อความช่วยเหลือ</h2>
+        {/* หน้ารายการห้อง: ดึงใหม่ทุก 15 วิ ให้ห้อง/ตัวนับยังไม่อ่านขึ้นเอง · ในห้องแชทใช้ polling ของ SupportReply แทน */}
+        {!cur && <AutoRefresh />}
         {list.length === 0 && <p className="note">ยังไม่มีข้อความ</p>}
         {cur ? (
           <>
             <Link href="/admin?tab=support">← กลับรายการ</Link>
             <h3 style={{ marginTop: 8 }}>{cur.email} {cur.banned && <span className="pill red">ถูกระงับ</span>}</h3>
-            <SupportReply userId={cur.user_id} messages={msgs ?? []} />
+            <SupportReply key={cur.user_id} userId={cur.user_id} messages={msgs ?? []} />
           </>
         ) : list.map((t) => (
           <div className="adm-row" key={t.user_id}>

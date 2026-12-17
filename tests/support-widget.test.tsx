@@ -98,9 +98,23 @@ const emitAuth = async (event: string, u: { id: string } | null) => {
   await flush();
 };
 const seen = (uid: string, at: string) => localStorage.setItem('sw_seen', JSON.stringify({ uid, at }));
+let vis: DocumentVisibilityState = 'visible';
+Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis });
+const setVis = (v: DocumentVisibilityState) => { vis = v; };
+const showTab = async () => {
+  vis = 'visible';
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await flush();
+};
+/* เปลี่ยนหน้าแบบ client-side: render ซ้ำใน root เดิม (ไม่ remount) ด้วย pathname ใหม่ */
+const navigate = async (p: string) => {
+  pathname = p;
+  await act(async () => { root!.render(<LangProvider lang="th"><SupportWidget /></LangProvider>); });
+  await flush();
+};
 
 beforeEach(() => {
-  pathname = '/'; search = ''; user = null; rows = []; rowsBy = {}; adminLast = null; calls = []; coarse = false; authCb = null; held = []; holdUid = null;
+  pathname = '/'; search = ''; user = null; rows = []; rowsBy = {}; adminLast = null; calls = []; coarse = false; authCb = null; held = []; holdUid = null; vis = 'visible';
   localStorage.clear();
   window.matchMedia = ((q: string) => ({
     matches: q === '(pointer: coarse)' && coarse, media: q, onchange: null,
@@ -248,8 +262,8 @@ describe('Esc และโฟกัส', () => {
   });
 });
 
-describe('รีเฟรช 15 วินาที เฉพาะตอนเปิด', () => {
-  it('ปิดอยู่ไม่ดึง · เปิดแล้วดึงทุก 15 วิ · ปิดแล้วหยุด', async () => {
+describe('รีเฟรช 5 วินาที เฉพาะตอนเปิด', () => {
+  it('ปิดอยู่ไม่ดึง · เปิดแล้วดึงทุก 5 วิ (4,999 ไม่ดึง / 5,000 ดึง) · ปิดแล้วหยุด', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     user = { id: 'u-1' };
     await mount('/');
@@ -257,15 +271,32 @@ describe('รีเฟรช 15 วินาที เฉพาะตอนเ�
     expect(historyLoads()).toHaveLength(0);
     await openBox();
     expect(historyLoads()).toHaveLength(1);
-    await act(async () => { vi.advanceTimersByTime(14_999); });
+    await act(async () => { vi.advanceTimersByTime(4_999); });
     await flush();
     expect(historyLoads()).toHaveLength(1);
     await act(async () => { vi.advanceTimersByTime(1); });
     await flush();
     expect(historyLoads()).toHaveLength(2);
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    await flush();
+    expect(historyLoads()).toHaveLength(3);
     await act(async () => { fab().click(); });
     await act(async () => { vi.advanceTimersByTime(60_000); });
     await flush();
+    expect(historyLoads()).toHaveLength(3);
+  });
+
+  it('เปิดกล่องค้าง แท็บซ่อน → ไม่ดึง · กลับมาเห็นแท็บ → ดึงทันที', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    user = { id: 'u-1' };
+    await mount('/');
+    await openBox();
+    expect(historyLoads()).toHaveLength(1);
+    setVis('hidden');
+    await act(async () => { vi.advanceTimersByTime(20_000); });
+    await flush();
+    expect(historyLoads()).toHaveLength(1);
+    await showTab();
     expect(historyLoads()).toHaveLength(2);
   });
 });
@@ -329,6 +360,62 @@ describe('จุดแดงข้อความใหม่ (เทียบ l
   it('ยังไม่มีข้อความจากทีมงาน → ไม่มีจุดแดง', async () => {
     await mount('/');
     expect($('.sw-dot')).toBeNull();
+  });
+});
+
+describe('จุดแดงเช็กซ้ำ (ปุ่มอยู่ใน layout ไม่ remount)', () => {
+  beforeEach(() => { user = { id: 'u-1' }; seen('u-1', '2026-12-17T01:00:00.000Z'); });
+  const T_REPLY = '2026-12-17T02:00:00.000Z';
+  const dotQueries = () => calls.filter((c) => c.ops.some((o) => o[0] === 'select' && o[1] === 'created_at'));
+
+  it('แอดมินตอบหลัง mount → 29,999 ms ยังไม่ขึ้น · 30,000 ms จุดแดงขึ้น', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await mount('/');
+    expect(dotQueries()).toHaveLength(1);
+    expect($('.sw-dot')).toBeNull();
+    adminLast = T_REPLY; // แอดมินตอบระหว่างลูกค้าอยู่หน้าเดิม
+    await act(async () => { vi.advanceTimersByTime(29_999); });
+    await flush();
+    expect(dotQueries()).toHaveLength(1);
+    expect($('.sw-dot')).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    await flush();
+    expect(dotQueries()).toHaveLength(2);
+    expect($('.sw-dot')).not.toBeNull();
+  });
+
+  it('แอดมินตอบระหว่างลูกค้าท่องเว็บ → เปลี่ยน pathname แล้วจุดแดงขึ้น โดยปุ่มเดิมไม่ remount', async () => {
+    await mount('/');
+    const before = fab();
+    expect($('.sw-dot')).toBeNull();
+    adminLast = T_REPLY;
+    await navigate('/p/22');
+    expect(fab()).toBe(before); // element เดิม = ไม่ได้ remount
+    expect(dotQueries()).toHaveLength(2);
+    expect($('.sw-dot')).not.toBeNull();
+  });
+
+  it('แท็บซ่อนไม่เช็กจุดแดง · กลับมาเห็นแท็บ → เช็กทันที', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await mount('/');
+    adminLast = T_REPLY;
+    setVis('hidden');
+    await act(async () => { vi.advanceTimersByTime(90_000); });
+    await flush();
+    expect(dotQueries()).toHaveLength(1);
+    await showTab();
+    expect(dotQueries()).toHaveLength(2);
+    expect($('.sw-dot')).not.toBeNull();
+  });
+
+  it('เปิดกล่องอยู่ → ไม่ยิงคำถามจุดแดงตอนครบ 30 วิ', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await mount('/');
+    await openBox();
+    const n = dotQueries().length;
+    await act(async () => { vi.advanceTimersByTime(60_000); });
+    await flush();
+    expect(dotQueries()).toHaveLength(n);
   });
 });
 

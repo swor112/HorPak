@@ -8,11 +8,13 @@ import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
+import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
 type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
 const SEEN_KEY = 'sw_seen';
-const POLL_MS = 15_000;
+const POLL_MS = 5_000;
+const DOT_MS = 30_000;
 
 /* localStorage อาจใช้ไม่ได้ (โหมดส่วนตัวบางเบราว์เซอร์) จึงห่อ try ไว้
    เก็บเป็น {uid, at} และเชื่อเฉพาะของบัญชีตัวเอง · เครื่องสาธารณะ บัญชี B จะไม่พลาดจุดแดงเพราะค่าของ A */
@@ -41,7 +43,7 @@ export default function SupportWidget() {
   // ผูกกับเจ้าของบัญชี: เปลี่ยนบัญชีแล้วไม่โชว์ของบัญชีเก่าแม้แต่ render เดียว
   const [unreadFor, setUnreadFor] = useState<string | null>(null);
   const [box, setBox] = useState<{ owner: string; rows: Msg[] } | null>(null);
-  const [coarse, setCoarse] = useState(false);
+  const coarse = useCoarsePointer();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -75,28 +77,26 @@ export default function SupportWidget() {
     if (uid === null) clearSeen();
   }, [uid]);
 
-  /* มือถือ/จอสัมผัส: Enter = ขึ้นบรรทัดใหม่ ส่งด้วยปุ่มเท่านั้น (อ่านฝั่ง client หลัง mount กัน hydration mismatch) */
+  /* จุดแดง: ดึงแค่ข้อความทีมงานล่าสุด 1 แถว ไม่ดึงประวัติจนกว่าจะเปิดกล่อง
+     อยู่ใน layout ไม่ remount → เช็กซ้ำทุก 30 วิ (แท็บมองเห็น) ตอนกลับมาที่แท็บ และตอนเปลี่ยนหน้า */
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(pointer: coarse)');
-    const on = () => setCoarse(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-
-  /* จุดแดง: ดึงแค่ข้อความทีมงานล่าสุด 1 แถว ไม่ดึงประวัติจนกว่าจะเปิดกล่อง */
-  useEffect(() => {
-    if (!uid) return;
+    if (!uid || hidden) return;
     let alive = true;
-    sb.from('support_messages').select('created_at').eq('user_id', uid).eq('from_admin', true)
-      .order('created_at', { ascending: false }).limit(1)
-      .then(({ data }) => {
-        const last = data?.[0]?.created_at as string | undefined;
-        if (alive && last && !openRef.current && isNewer(last, readSeen(uid))) setUnreadFor(uid);
-      });
-    return () => { alive = false; };
-  }, [sb, uid]);
+    const check = () => {
+      if (openRef.current) return;
+      sb.from('support_messages').select('created_at').eq('user_id', uid).eq('from_admin', true)
+        .order('created_at', { ascending: false }).limit(1)
+        .then(({ data }) => {
+          const last = data?.[0]?.created_at as string | undefined;
+          if (alive && uidRef.current === uid && last && !openRef.current && isNewer(last, readSeen(uid))) setUnreadFor(uid);
+        });
+    };
+    check();
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') check(); }, DOT_MS);
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { alive = false; clearInterval(tick); document.removeEventListener('visibilitychange', onVis); };
+  }, [sb, uid, pathname, hidden]);
 
   const load = useCallback(async () => {
     const id = uidRef.current;
@@ -117,7 +117,7 @@ export default function SupportWidget() {
     }
   }, [sb]);
 
-  /* เปิดกล่อง: โหลดข้อความ + รีเฟรชทุก 15 วิ เฉพาะตอนแท็บมองเห็น */
+  /* เปิดกล่อง: โหลดข้อความ + รีเฟรชทุก 5 วิ เฉพาะตอนแท็บมองเห็น */
   useEffect(() => {
     if (!open || !uid) return;
     lastCount.current = -1;
@@ -157,8 +157,7 @@ export default function SupportWidget() {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // จอสัมผัส: Enter ขึ้นบรรทัดใหม่ตามปกติ · กำลังพิมพ์ผ่าน IME (เช่นแป้นไทยบางแบบ) ยังไม่ส่ง
-    if (coarse || e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (!isSendEnter(e, coarse)) return;
     e.preventDefault();
     send();
   };
@@ -190,7 +189,7 @@ export default function SupportWidget() {
               <div className="sw-list" ref={list} aria-live="polite">
                 {msgs === null && !err && <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
                 {msgs?.length === 0 && (
-                  <div className="bubble them"><b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b><div>{t('สวัสดีครับ มีอะไรให้ทีมงานช่วย พิมพ์ถามได้เลย ปกติตอบภายใน 1 วัน', 'Hi! How can we help? Just type your question. We usually reply within 1 day.')}</div></div>
+                  <div className="bubble them"><b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b><div>{t('สวัสดีครับ มีอะไรให้ทีมงานช่วย พิมพ์ถามได้เลย ทีมงานจะรีบตอบกลับให้เร็วที่สุด', 'Hi! How can we help? Just type your question. We will reply as soon as possible.')}</div></div>
                 )}
                 {msgs?.map((m) => (
                   <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
