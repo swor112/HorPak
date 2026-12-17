@@ -4,11 +4,11 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import { NotImageError, cleanHero } from '@/lib/image';
 import {
   COLOR_PRESETS, DEFAULT_THEME, MAX_SUB, MAX_TITLE, contrastWithWhite, heroUrl, isHex, shade, type SiteTheme,
 } from '@/lib/theme';
 
-const ext = (f: File) => ({ 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[f.type] ?? 'jpg';
 
 /** แท็บ "หน้าตาเว็บ": สีหลัก รูปหน้าแรก หัวข้อ คำโปรย · มีตัวอย่างให้ดูก่อนบันทึก */
 export default function ThemeForm({ t }: { t: SiteTheme }) {
@@ -34,7 +34,7 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
 
   const pickFile = (f: File | null) => {
     touch();
-    if (f && f.size > 5 * 1024 * 1024) return setErr('รูปใหญ่เกิน 5 MB ลองย่อรูปก่อน');
+    if (f && f.size > 25 * 1024 * 1024) return setErr('รูปใหญ่เกิน 25 MB เลือกรูปอื่น');
     setFile(f);
     setPreview(f ? URL.createObjectURL(f) : null);
   };
@@ -46,8 +46,12 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
     try {
       let path = heroPath;
       if (file) {
-        path = `site/hero-${Date.now()}.${ext(file)}`;
-        const up = await sb.storage.from('site-assets').upload(path, file, { contentType: file.type });
+        let clean: File;
+        try { clean = await cleanHero(file); } catch (e) {
+          throw new Error(e instanceof NotImageError ? 'ไฟล์นี้ไม่ใช่รูปภาพ เลือกรูป JPG, PNG หรือ WebP' : 'ย่อรูปนี้ไม่ได้ ลองเลือกรูปอื่น');
+        }
+        path = `site/hero-${Date.now()}.jpg`;
+        const up = await sb.storage.from('site-assets').upload(path, clean, { contentType: 'image/jpeg' });
         if (up.error) throw up.error;
       }
       const { error } = await sb.rpc('admin_update_theme', { p_color: color.toLowerCase(), p_title: title, p_sub: sub, p_hero_path: path });

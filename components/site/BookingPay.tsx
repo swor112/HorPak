@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { baht, errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
 import { useT } from './LangProvider';
+import { NotImageError, cleanSlip } from '@/lib/image';
 import PromptPayQR from './PromptPayQR';
 
 const PROMPTPAY = process.env.NEXT_PUBLIC_PROMPTPAY_ID;
@@ -59,9 +60,14 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, p
     if (!slip) return setErr(t('ยังไม่ได้แนบสลิป', 'Please attach your slip'));
     setErr(''); setBusy(true);
     try {
-      const ext = (slip.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-      const path = `${uid}/booking-${requestId}-${Date.now()}.${ext}`;
-      const up = await sb.storage.from('slips').upload(path, slip, { contentType: slip.type });
+      // ตรวจว่าเป็นรูปจริงและวาดใหม่เป็น JPEG ก่อนส่ง
+      let file: File;
+      try { file = await cleanSlip(slip); } catch (e) {
+        setBusy(false);
+        return setErr(e instanceof NotImageError ? t('ไฟล์นี้ไม่ใช่รูปภาพ แนบรูปสลิป (JPG, PNG หรือ WebP)', 'This file is not an image. Attach a slip photo (JPG, PNG or WebP).') : t('อ่านรูปสลิปนี้ไม่ได้ ลองแคปหน้าจอสลิปใหม่', 'Could not read this slip. Try a new screenshot.'));
+      }
+      const path = `${uid}/booking-${requestId}-${Date.now()}.jpg`;
+      const up = await sb.storage.from('slips').upload(path, file, { contentType: 'image/jpeg' });
       if (up.error) throw up.error;
 
       const { data, error } = await sb.functions.invoke('slip', { body: { request_id: requestId, slip_path: path } });

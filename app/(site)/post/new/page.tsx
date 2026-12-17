@@ -9,8 +9,8 @@ import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from 
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import { useT } from '@/components/site/LangProvider';
+import { cleanRoomPhotos } from '@/lib/image';
 
-const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** ลงประกาศ: เจ้าของหอใส่ได้หลายห้องในโพสต์เดียว (แต่ละห้องตั้งราคาเอง) · ขายต่อสัญญา 1 ห้อง */
 function PostForm() {
@@ -93,6 +93,9 @@ function PostForm() {
 
     setBusy(true);
     let postId: number | null = null;
+    // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนสร้างโพสต์ ไฟล์ไม่ผ่านจะไม่มีโพสต์ค้าง
+    let clean: File[];
+    try { clean = await cleanRoomPhotos(photos.slice(0, 8), lang); } catch (e) { setBusy(false); return setErr(errText(e)); }
     try {
       const { data: post, error } = await sb.from('posts').insert({
         owner_id: uid, kind, poster_name: '', ...postFieldsToRow(f, rs),
@@ -104,9 +107,9 @@ function PostForm() {
       if (e2) throw e2;
       const t = Date.now();
       const paths: string[] = [];
-      for (const [i, file] of photos.slice(0, 8).entries()) {
-        const path = `${uid}/${post.id}-${t}-${i}.${ext(file)}`;
-        const up = await sb.storage.from('room-photos').upload(path, file, { contentType: file.type });
+      for (const [i, file] of clean.entries()) {
+        const path = `${uid}/${post.id}-${t}-${i}.jpg`;
+        const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
         if (up.error) throw up.error;
         paths.push(path);
       }

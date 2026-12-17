@@ -11,8 +11,8 @@ import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } 
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import { useT } from '@/components/site/LangProvider';
+import { cleanRoomPhotos } from '@/lib/image';
 
-const ext = (f: File) => (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
 const MAX_PHOTOS = 8;
 
 /** แก้ไขประกาศ: รายละเอียด สิ่งอำนวยความสะดวก ราคา (ถ้าไม่มีผู้สนใจค้าง) เพิ่มห้อง เพิ่ม/ลบรูป */
@@ -89,6 +89,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     if (photos.length + newPhotos.length === 0) miss.push(tx('รูปห้องอย่างน้อย 1 รูป', 'at least 1 room photo'));
     if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true);
+    // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนบันทึกอะไร
+    let clean: File[];
+    try { clean = await cleanRoomPhotos(newPhotos, lang); } catch (e) { setBusy(false); return setErr(errText(e)); }
     try {
       const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', postId);
       if (error) throw error;
@@ -119,9 +122,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         const t = Date.now();
         const start = photos.reduce((m, p) => Math.max(m, p.sort + 1), 0);
         const rows: { post_id: number; path: string; sort: number }[] = [];
-        for (const [i, file] of newPhotos.entries()) {
-          const path = `${uid}/${postId}-${t}-${i}.${ext(file)}`;
-          const up = await sb.storage.from('room-photos').upload(path, file, { contentType: file.type });
+        for (const [i, file] of clean.entries()) {
+          const path = `${uid}/${postId}-${t}-${i}.jpg`;
+          const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
           if (up.error) throw up.error;
           rows.push({ post_id: postId, path, sort: start + i });
         }

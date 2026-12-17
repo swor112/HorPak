@@ -75,6 +75,14 @@ async function caller(req: Request) {
   return data?.user?.id ?? null;
 }
 
+/** ตรวจหัวไฟล์ (magic bytes) ว่าเป็นรูป JPEG / PNG / WebP จริง ไม่เชื่อนามสกุลหรือ content-type */
+function isImageBytes(b: Uint8Array): boolean {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true;
+  if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return true;
+  const a = (i: number, n: number) => String.fromCharCode(...b.slice(i, i + n));
+  return b.length >= 12 && a(0, 4) === 'RIFF' && a(8, 4) === 'WEBP';
+}
+
 async function log(user: string, requestId: number, result: string, code: number | null, message: string) {
   await admin.from('slip_checks').insert({ user_id: user, request_id: requestId, result, code, message: message.slice(0, 500) });
 }
@@ -120,14 +128,20 @@ Deno.serve(async (req) => {
   const { count } = await admin.from('slip_checks').select('id', { count: 'exact', head: true }).eq('user_id', user).gte('created_at', since);
   if ((count ?? 0) >= DAILY_LIMIT) return json({ error: `ส่งสลิปได้สูงสุด ${DAILY_LIMIT} ครั้งต่อวัน ติดต่อทีมงานที่หน้าขอความช่วยเหลือ` }, 429);
 
+  const file = await admin.storage.from('slips').download(path);
+  if (file.error || !file.data) return json({ error: 'อ่านไฟล์สลิปไม่ได้ ลองแนบใหม่อีกครั้ง' }, 400);
+  // ไฟล์ที่ไม่ใช่รูปจริง (เช่น เปลี่ยนนามสกุลไฟล์อันตรายเป็น .jpg) → ลบทิ้ง ไม่ส่งต่อให้ใครเปิด
+  if (!isImageBytes(new Uint8Array(await file.data.slice(0, 12).arrayBuffer()))) {
+    await log(user, requestId, 'rejected', null, 'ไฟล์ไม่ใช่รูปภาพ');
+    await admin.storage.from('slips').remove([path]);
+    return json({ error: 'ไฟล์นี้ไม่ใช่รูปภาพ แนบรูปสลิป (JPG, PNG หรือ WebP) ใหม่อีกครั้ง' }, 400);
+  }
+
   // ยังไม่ได้ตั้งค่า SlipOK → ทีมงานตรวจเอง (ต้องยังอยู่ในเวลาชำระ)
   if (!env('SLIPOK_BRANCH_ID') || !env('SLIPOK_API_KEY')) {
     if (rq.status !== 'stpay') return json({ error: 'การจองนี้หมดเวลาชำระแล้ว กดจองใหม่ได้' }, 400);
     return toManual(user, requestId, path, 'ยังไม่ได้ตั้งค่า SlipOK', null);
   }
-
-  const file = await admin.storage.from('slips').download(path);
-  if (file.error || !file.data) return json({ error: 'อ่านไฟล์สลิปไม่ได้ ลองแนบใหม่อีกครั้ง' }, 400);
 
   const form = new FormData();
   form.append('files', file.data, path.split('/').pop() || 'slip.jpg');
