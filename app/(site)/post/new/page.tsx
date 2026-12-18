@@ -24,7 +24,7 @@ function PostForm() {
   const [banned, setBanned] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
   const [amenities, setAmenities] = useState<Amenity[]>([]);
-  const [kind, setKind] = useState<'rent' | 'resale' | null>(sp.get('kind') === 'resale' ? 'resale' : sp.get('kind') === 'rent' ? 'rent' : null);
+  const [kind, setKind] = useState<'rent' | 'house' | 'resale' | null>(sp.get('kind') === 'resale' ? 'resale' : sp.get('kind') === 'rent' ? 'rent' : sp.get('kind') === 'house' ? 'house' : null);
   const [f, setF] = useState(emptyPostFields());
   const [end, setEnd] = useState('');
   const [consent, setConsent] = useState(false);
@@ -38,7 +38,7 @@ function PostForm() {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
-      if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' ? '&type=owner' : ''}`); }
+      if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' || k === 'house' ? '&type=owner' : ''}`); }
       setUid(user.id);
       const [{ data: p }, { data: st }, { data: am }] = await Promise.all([
         sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
@@ -65,6 +65,7 @@ function PostForm() {
       <p className="note" style={{ marginBottom: 16 }}>{tx('ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน', 'Free, no fees. First choose the listing type.')}</p>
       <div className="who">
         <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
+        <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ เหมือนหอพัก`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee online, same as dorms`)}</em></button>
         <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
       </div>
     </div>
@@ -75,7 +76,7 @@ function PostForm() {
       <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
       {vst === 'pending'
         ? <div className="alert lock-a"><b>{tx('ทีมงานกำลังตรวจตัวตน', 'Our team is reviewing your identity')}</b> {tx('ปกติไม่เกิน 24 ชม. ผ่านแล้วลงประกาศได้เลย', 'usually within 24 hours. You can post once approved.')}</div>
-        : <div className="alert"><b>{tx('ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน', 'Verify your identity before your first listing')}</b> {tx('ทำครั้งเดียว', '(one time only)')}<br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>{tx('ยืนยันตัวตน', 'Verify identity')}</Link></div>}
+        : <div className="alert"><b>{tx('ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน', 'Verify your identity before your first listing')}</b> {tx('ทำครั้งเดียว', '(one time only)')}<br /><Link className="btn" href={`/verify?kind=${kind === 'house' ? 'rent' : kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>{tx('ยืนยันตัวตน', 'Verify identity')}</Link></div>}
     </div>
   );
 
@@ -128,14 +129,14 @@ function PostForm() {
 
   return (
     <div className="wrap form">
-      <h1>{rs ? tx('ลงประกาศขายต่อสัญญา', 'Post a lease resale') : tx('ลงประกาศหอพัก', 'Post a dorm')}</h1>
+      <h1>{rs ? tx('ลงประกาศขายต่อสัญญา', 'Post a lease resale') : kind === 'house' ? tx('ลงประกาศบ้านเช่า', 'Post a house for rent') : tx('ลงประกาศหอพัก', 'Post a dorm')}</h1>
       <p className="note" style={{ marginBottom: 14 }}>{tx('เลือกผิดแบบ?', 'Wrong type?')} <button type="button" className="linkbtn" onClick={() => setKind(null)}>{tx('เปลี่ยน', 'Change')}</button></p>
       <form onSubmit={submit} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
+        <PostFields v={f} onChange={setF} rs={rs} house={kind === 'house'} amenities={amenities} />
 
         <div className="sec"><h3><span>3</span>{rs ? tx('ห้องและสัญญา', 'Room & lease') : tx(`ห้อง (${rooms.length})`, `Rooms (${rooms.length})`)}</h3><div className="in">
           {!rs && <p className="note" style={{ marginTop: 0 }}>{tx('มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ', 'When a room is booked, only that room is held; the others stay bookable.')}</p>}
-          <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
+          <RoomRows rooms={rooms} onChange={setRooms} rs={rs} house={kind === 'house'} />
           {rs && <>
             <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญา`, `You pay no fee · the taker pays a ${pct(s.booking_rate)}% booking fee of the lease price`)}{ask0 > 0 && <> = <b>{tx(`${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))}`)}</b></>} {tx('ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้', 'online, deducted from the lease price')}</div>
             <label htmlFor="pend" style={{ marginTop: 10 }}>{tx('สัญญาสิ้นสุด', 'Lease ends')} <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />

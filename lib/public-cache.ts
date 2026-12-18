@@ -3,6 +3,7 @@ import { createClient as createSbClient } from '@supabase/supabase-js';
 import { POST_SELECT, type Post, type Settings } from './db';
 import type { SiteTheme } from './theme';
 import type { Amenity } from './amenities';
+import type { ServicePartner } from './services';
 
 /*
  * แคชข้อมูลสาธารณะ (ข้อมูลที่ทุกคนเห็นเหมือนกัน) ไว้ฝั่งเซิร์ฟเวอร์ชั่วครู่
@@ -56,6 +57,14 @@ export const getThemeCached = unstable_cache(
   async () => (must(await anon().from('site_theme').select('primary_color,hero_title,hero_sub,hero_path').maybeSingle()) as SiteTheme | null) ?? null,
   ['public-theme'],
   { revalidate: 60, tags: ['public', 'theme'] },
+);
+
+/** พาร์ทเนอร์บริการเสริมที่เปิดแสดง · 60 วินาที */
+export const getServicePartners = unstable_cache(
+  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active')
+    .eq('active', true).order('sort').order('id')) as ServicePartner[] | null) ?? [],
+  ['public-service-partners'],
+  { revalidate: 60, tags: ['public', 'services'] },
 );
 
 /** รายการสิ่งอำนวยความสะดวก · 60 วินาที */

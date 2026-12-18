@@ -42,7 +42,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const data = all.filter((p) =>
     (f.area !== 'city' && f.area !== 'mu' || p.area === f.area)
     && (!f.zone || p.zone === f.zone)
-    && (f.kind !== 'rent' && f.kind !== 'resale' || p.kind === f.kind)
+    && (f.kind !== 'rent' && f.kind !== 'house' && f.kind !== 'resale' || p.kind === f.kind)
     && (f.g !== 'female' && f.g !== 'male' || p.gender === f.g || p.gender === 'mixed')
     && am.every((a) => (p.amenities ?? []).includes(a)));
   const lockedSet = new Set<number>(locked);
@@ -79,7 +79,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     Object.entries({ ...f, sort: v }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
     return `/?${sp}#results`;
   };
-  const kindIcon = { all: 'home', rent: 'bed', resale: 'swap' } as const;
+  const kindIcon = { all: 'home', rent: 'bed', house: 'house', resale: 'swap' } as const;
 
   return (
     <section className="home2">
@@ -91,7 +91,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             <svg className="spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 22 3 12M17 15l1-12M26 20l10-8" /></svg>
           </h1>
           {/* ข้อความหัวเว็บแอดมินตั้งเป็นภาษาไทย · โหมดอังกฤษใช้ข้อความแปลคงที่ */}
-          <p className="hx-tag">&ldquo;{lang === 'en' ? 'Easy dorm hunting near MSU and in Maha Sarakham town' : theme?.hero_title || DEFAULT_THEME.title}&rdquo;</p>
+          <p className="hx-tag">&ldquo;{lang === 'en' ? 'Easy dorm & house hunting near MSU and in Maha Sarakham town' : theme?.hero_title || DEFAULT_THEME.title}&rdquo;</p>
           {lang === 'th' && theme?.hero_sub && <p className="hx-sub">{theme.hero_sub}</p>}
           <ul className="hx-chips">
             <li><span className="ci"><Icon name="bolt" size={20} /></span><span>{t('ค้นหาง่าย', 'Quick &')}<br />{t('รวดเร็ว', 'easy search')}</span></li>
@@ -123,7 +123,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="air">{t('ห้องแอร์', 'Air-con')}</option><option value="fan">{t('ห้องพัดลม', 'Fan')}</option></select></div>
             <div><label htmlFor="sMax">{t('งบต่อเดือน', 'Monthly budget')}</label>
               <select id="sMax" name="b" defaultValue={f.b ?? ''}><option value="">{t('ไม่จำกัด', 'Any')}</option>{BUDGETS.map((x) => <option key={x.k} value={x.k}>{pick(lang, x.n)}</option>)}</select></div>
-            <div><label htmlFor="sG">{t('ประเภทหอ', 'Dorm type')}</label>
+            <div><label htmlFor="sG">{f.kind === 'house' ? t('ผู้เช่า', 'Tenants') : t('ประเภทหอ', 'Dorm type')}</label>
               <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="female">{t('รับผู้หญิง', 'Women')}</option><option value="male">{t('รับผู้ชาย', 'Men')}</option></select></div>
             <button className="btn sx-go"><Icon name="search" size={20} />{t('ค้นหา', 'Search')}</button>
           </div>
@@ -141,7 +141,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       </div>
       <div className="wrap">
         <div className="rhead" id="results">
-          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>{t('พบ', 'Found')} <b>{posts.length}</b> {t('ประกาศ', posts.length === 1 ? 'listing' : 'listings')}{f.kind === 'rent' || f.kind === 'resale' ? <small> · {pick(lang, KIND_L[f.kind])}</small> : null}</h2>
+          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>{t('พบ', 'Found')} <b>{posts.length}</b> {t('ประกาศ', posts.length === 1 ? 'listing' : 'listings')}{f.kind === 'rent' || f.kind === 'house' || f.kind === 'resale' ? <small> · {pick(lang, KIND_L[f.kind])}</small> : null}</h2>
           {posts.length > 1 ? (
             <nav className="sortbar" aria-label={t('เรียงผลค้นหา', 'Sort results')}>
               <span className="sb-l"><Icon name="filter" size={16} />{t('เรียง', 'Sort')}</span>
@@ -173,7 +173,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                 <Link href="/" className="btn ghost"><Icon name="refresh" size={17} />{t('ลองค้นหาใหม่', 'Start over')}</Link>
               </> : <>
                 <h3>{t('ยังไม่มีห้องว่างตอนนี้', 'No vacant rooms right now')}</h3>
-                <p>{t('เป็นเจ้าของหอหรือจะปล่อยต่อสัญญา? ลงประกาศได้ฟรี ไม่มีค่าบริการ', 'Own a dorm or want to pass on your lease? Post for free, no fees.')}</p>
+                <p>{t('เป็นเจ้าของหอ บ้านเช่า หรือจะปล่อยต่อสัญญา? ลงประกาศได้ฟรี ไม่มีค่าบริการ', 'Own a dorm or a house, or want to pass on your lease? Post for free, no fees.')}</p>
                 <Link href="/post/new" className="btn"><Icon name="plus" size={17} />{t('ลงประกาศฟรี', 'Post for free')}</Link>
               </>}
             </div>

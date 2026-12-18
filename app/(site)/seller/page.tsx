@@ -28,7 +28,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
   const s = st as Settings;
   const all = (postData ?? []) as unknown as Post[];
   const tab = tabParam === 'resale' || (!tabParam && all.length && all.every((p) => p.kind === 'resale')) ? 'resale' : 'owner';
-  const posts = all.filter((p) => (tab === 'resale' ? p.kind === 'resale' : p.kind === 'rent'));
+  const posts = all.filter((p) => (tab === 'resale' ? p.kind === 'resale' : p.kind !== 'resale'));
   const roomIds = posts.flatMap((p) => p.rooms.map((r) => r.id));
   const { data: reqData } = roomIds.length
     ? await sb.from('requests').select('*').in('room_id', roomIds).order('created_at', { ascending: false }).limit(50)
@@ -40,7 +40,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
   const roomOf = (id: number) => { for (const p of posts) { const r = p.rooms.find((x) => x.id === id); if (r) return { p, r }; } return null; };
   const adminHidden = posts.filter((p) => p.admin_hidden);
   const paid = reqs.filter((r) => r.status === 'open');
-  const warn = (k: 'rent' | 'resale') => reqs.some((r) => r.status === 'open' && roomOf(r.room_id)?.p.kind === k);
+  const warn = (k: 'rent' | 'resale') => reqs.some((r) => r.status === 'open' && (roomOf(r.room_id)?.p.kind === 'resale') === (k === 'resale'));
 
   return (
     <div className="wrap form">
@@ -49,7 +49,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       {posted && <div className="alert ok">{t('ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว', 'Posted! Your listing is live.')}</div>}
       {saved && <div className="alert ok">{t('บันทึกการแก้ไขแล้ว', 'Changes saved')}</div>}
       <div className="dtabs">
-        <Link href="/seller?tab=owner" className={tab === 'owner' ? 'on' : undefined}>{t('เจ้าของหอพัก', 'Dorm owner')}{tab !== 'owner' && warn('rent') && <span className="cnt-b red">!</span>}</Link>
+        <Link href="/seller?tab=owner" className={tab === 'owner' ? 'on' : undefined}>{t('เจ้าของหอ/บ้านเช่า', 'Dorm/house owner')}{tab !== 'owner' && warn('rent') && <span className="cnt-b red">!</span>}</Link>
         <Link href="/seller?tab=resale" className={tab === 'resale' ? 'on' : undefined}>{t('ปล่อยต่อสัญญา', 'Lease resale')}{tab !== 'resale' && warn('resale') && <span className="cnt-b red">!</span>}</Link>
       </div>
 
@@ -81,7 +81,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
           : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน`}</p>
       </div>
 
-      <div className="box"><h2>{tab === 'resale' ? t('ประกาศขายต่อ', 'Lease listings') : t('ประกาศหอพัก', 'Dorm listings')} ({posts.length})</h2>
+      <div className="box"><h2>{tab === 'resale' ? t('ประกาศขายต่อ', 'Lease listings') : t('ประกาศหอพัก/บ้านเช่า', 'Dorm & house listings')} ({posts.length})</h2>
         {posts.length === 0 && <p className="note">{t('ยังไม่มีประกาศ', 'No listings yet')}{profile.verify_status === 'approved' && <> · <Link href={`/post/new?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>{t('ลงประกาศแรก', 'Post your first')}</Link></>}</p>}
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>

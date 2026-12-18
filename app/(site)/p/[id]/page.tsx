@@ -104,12 +104,12 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             <h1>{p.dorm_name}</h1>
             {!isOwner && <FavButton postId={p.id} liked={!!fav} uid={user?.id ?? null} label />}
           </div>
-          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{pick(lang, KIND_L[p.kind])} · {p.kind === 'rent' ? t(`${available.length} ห้องว่าง`, `${available.length} rooms free`) : t(`ห้อง ${rooms[0]?.room_no}`, `Room ${rooms[0]?.room_no}`)}</div>
+          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{pick(lang, KIND_L[p.kind])} · {p.kind === 'house' ? t(`ว่าง ${available.length} หลัง`, `${available.length} houses free`) : p.kind === 'rent' ? t(`${available.length} ห้องว่าง`, `${available.length} rooms free`) : t(`ห้อง ${rooms[0]?.room_no}`, `Room ${rooms[0]?.room_no}`)}</div>
           <div className="loc" style={{ marginBottom: 8 }}>{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
           <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>{t('เปิดแผนที่', 'Open map')}</a>
           <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
           <div className="badges" style={{ padding: 0 }}>
-            {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
+            {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
             <span className="vb">{t('ยืนยันตัวตนผู้ลงประกาศแล้ว', 'Poster ID-verified')}</span>
             {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', 'Dorm verified')}</span>}
           </div>
@@ -126,7 +126,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           </div>
         )}
 
-        <div className="box"><h2>{p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
+        <div className="box"><h2>{p.kind === 'house' ? t('เลือกหลัง', 'Choose a house') : p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
           <table className="rooms-t"><thead><tr><th>{t('ห้อง', 'Room')}</th><th>{t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import SignOutButton from './SignOutButton';
 import NavLinks, { NavFallback } from './NavLinks';
+import ServicesMenu from './ServicesMenu';
 import Icon from './Icon';
 import ThemeToggle from './ThemeToggle';
 import NotifBell from './NotifBell';
@@ -48,6 +49,7 @@ export default async function Header() {
         </Link>
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
         <nav className="nav-user" aria-label={t('บัญชีของฉัน', 'My account')}>
+          <ServicesMenu />
           <LangToggle />
           <ThemeToggle />
           {user && <NotifBell unread={Number(unread) || 0} seenAt={(profile as { notif_seen_at?: string } | null)?.notif_seen_at ?? null} />}

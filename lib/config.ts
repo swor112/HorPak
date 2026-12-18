@@ -30,8 +30,11 @@ export const AREAS = {
 } as const;
 export type AreaKey = keyof typeof AREAS;
 
-export const KINDS = { all: 'ทั้งหมด', rent: 'หอให้เช่า', resale: 'ขายต่อสัญญา' } as const;
-export type ListingKind = 'rent' | 'resale';
+/** house = บ้านเช่า: เจ้าของบ้านลงประกาศเหมือนเจ้าของหอ (1 ประกาศมีได้หลายหลัง) กติกาค่าจองเหมือนหอให้เช่า */
+export const KINDS = { all: 'ทั้งหมด', rent: 'หอให้เช่า', house: 'บ้านเช่า', resale: 'ขายต่อสัญญา' } as const;
+export type ListingKind = 'rent' | 'house' | 'resale';
+/** ประเภทที่เจ้าของเป็นคนลง (มีหลายห้อง/หลังได้ ไม่ต้องแนบสัญญา) */
+export const isOwnerKind = (k: string) => k === 'rent' || k === 'house';
 
 export const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 

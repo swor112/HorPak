@@ -21,7 +21,7 @@ export type Room = {
 };
 
 export type Post = {
-  id: number; owner_id: string; kind: 'rent' | 'resale'; area: 'city' | 'mu'; zone: string;
+  id: number; owner_id: string; kind: 'rent' | 'house' | 'resale'; area: 'city' | 'mu'; zone: string;
   dorm_name: string; poster_name: string; map_url: string | null; distance_text: string | null;
   water_rate: number; elec_rate: number; perk: string | null; contract_end: string | null;
   has_document: boolean; resale_paid: boolean; status: 'active' | 'hidden' | 'closed'; created_at: string;
