@@ -29,7 +29,7 @@ begin
   msg := msg || E'\n[1] ขายต่อสัญญาลงได้โดยไม่ต้องมีเงินประกัน (ไม่มีค่าบริการ 2% แล้ว) ✓';
   execute 'reset role';
 
-  -- [2] นักศึกษา 1 จองห้อง 204 → รอชำระค่าจอง 3% ของ 3,000 = 90 บาท
+  -- [2] นักศึกษา 1 จองห้อง 204 → รอชำระค่าจอง 3% ของเงินประกัน 3,000 = 90 บาท (20261218000006)
   execute format(as_user, s1); execute 'set local role authenticated';
   req := public.create_request(r1, 'มายด์', '0899999999', 'mind', 'ม.ค. 70', '3,000–3,500');
   msg := msg || format(E'\n[2] จองห้อง 204: สถานะ %s ค่าจอง %s บาท หมดเวลาใน %s นาที (ต้องเป็น stpay / 90 / 30)',
@@ -93,7 +93,7 @@ begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
   res := public.booking_record_slip(s1, req2.id, s1 || '/slip2.jpg', true, 'TX-2', req2.student_fee, null);
   execute 'reset role';
-  msg := msg || format(E'\n[15] โอนช้าแต่ห้องยังว่าง: %s · คำขอ %s (ต้องเป็น open/open) · ค่าจอง %s บาท (ต้องเป็น 69)', res ->> 'status',
+  msg := msg || format(E'\n[15] โอนช้าแต่ห้องยังว่าง: %s · คำขอ %s (ต้องเป็น open/open) · ค่าจอง %s บาท (ต้องเป็น 60 = 3%% ของเงินประกัน 2,000 ไม่ใช่ค่าห้อง 2,300)', res ->> 'status',
     (select status from public.requests where id = req2.id), req2.student_fee);
 
   -- [16] ขายต่อสัญญา: 3% ของมูลค่าสัญญา 9,000 = 270 · ส่งให้แอดมินตรวจเอง → ไม่หมดเวลาระหว่างรอ → อนุมัติแล้วจองสำเร็จ
@@ -166,7 +166,7 @@ begin
   perform public.admin_update_settings('{"booking_rate": 0.05, "booking_pay_min": 45}');
   res := public.admin_dashboard(30);
   execute 'reset role';
-  msg := msg || format(E'\n[22] ตั้งค่าใหม่ %s%% / %s นาที · รายได้ค่าจองในภาพรวม %s บาท (ต้องเป็น 5/45/429 = 90 + 270 + 69)',
+  msg := msg || format(E'\n[22] ตั้งค่าใหม่ %s%% / %s นาที · รายได้ค่าจองในภาพรวม %s บาท (ต้องเป็น 5/45/420 = 90 + 270 + 60)',
     (select booking_rate * 100 from public.app_settings), (select booking_pay_min from public.app_settings), res -> 'revenue' ->> 'booking_fee');
 
   -- [23–25] ถูกใจประกาศ: เห็น/แก้ได้เฉพาะของตัวเอง
@@ -800,10 +800,10 @@ begin
     msg := msg || case when bad = '' then E'\n[67] บ้านเช่าลงได้ไม่ต้องมีสัญญา หลายหลังต่อประกาศ · kind แปลกชน posts_kind_check · ขายต่อสัญญาขาดวันสิ้นสุด/ความยินยอมชน posts_check · เปลี่ยน kind เองไม่ได้ ✓'
       else E'\n[67] FAIL' || bad end;
 
-    -- [68] จองบ้านเช่า: ค่าจองคิดจากค่าเช่าเดือนแรก + เงินประกัน (20261218000004) · ภาพรวมแอดมินนับบ้านเช่า
+    -- [68] จองบ้านเช่า: ค่าจองคิดจากเงินประกันอย่างเดียว (20261218000006) · ภาพรวมแอดมินนับบ้านเช่า
     bad := '';
     insert into auth.users (id, email, aud, role) values (hs, 't-house@example.test', 'authenticated', 'authenticated');
-    select greatest(round((4500 + 4500) * booking_rate), 1) into exp_fee from public.app_settings limit 1;
+    select greatest(round(4500 * booking_rate), 1) into exp_fee from public.app_settings limit 1;
     execute format(as_user, hs); execute 'set local role authenticated';
     begin hreq := public.create_request(hr1, 'เจ', '0866666666', 'jay');
       if hreq.student_fee is distinct from exp_fee or hreq.status <> 'stpay' then
@@ -820,7 +820,7 @@ begin
     if (d #>> '{rooms,avg_rent}')::numeric is distinct from (select round(avg(r.month_price)) from public.rooms r join public.posts p on p.id = r.post_id
           where p.kind in ('rent', 'house') and p.status = 'active' and not p.admin_hidden and r.status = 'available')
       then bad := bad || format(' [avg_rent = %s ไม่รวมบ้านเช่า]', d #>> '{rooms,avg_rent}'); end if;
-    msg := msg || case when bad = '' then format(E'\n[68] จองบ้านเช่า ค่าจอง %s บาท (= booking_rate ปัจจุบัน %s%% ของค่าเช่า 4,500 + เงินประกัน 4,500 · ตั้งไว้ 5%% ใน [22]) · admin_dashboard นับ active_house = %s และ avg_rent รวมบ้านเช่า ✓',
+    msg := msg || case when bad = '' then format(E'\n[68] จองบ้านเช่า ค่าจอง %s บาท (= booking_rate ปัจจุบัน %s%% ของเงินประกัน 4,500 ไม่รวมค่าเช่าเดือนแรก · ตั้งไว้ 5%% ใน [22]) · admin_dashboard นับ active_house = %s และ avg_rent รวมบ้านเช่า ✓',
         exp_fee, (select round(booking_rate * 100, 2) from public.app_settings limit 1), d #>> '{posts,active_house}') else E'\n[68] FAIL' || bad end;
 
     -- [69] service_partners (20261218000002): ทุกคนเห็นเฉพาะ active · เขียนตรงตารางไม่ได้ ต้องผ่าน RPC แอดมิน
@@ -976,11 +976,11 @@ begin
       else E'\n[71] FAIL' || bad end;
   end;
 
-  -- [72]–[77] (20261218000004): ค่าจองบ้านเช่ารวมเงินประกัน · จำนวนห้องนอน · บัญชีทดสอบข้ามการชำระ
+  -- [72]–[77] (20261218000004, ฐานค่าจองแก้ใน 20261218000006): ค่าจองหอ/บ้านเช่าคิดจากเงินประกัน · จำนวนห้องนอน · บัญชีทดสอบข้ามการชำระ
   --   ทุกเคสที่ "ต้องโดนปฏิเสธ" ใช้คำขอ/ข้อมูลชุดเดียวกับเคสที่ผ่าน ต่างแค่ 1 เงื่อนไข และตรวจข้อความ/constraint ที่ทำให้ล้ม
   declare
     tt uuid := gen_random_uuid(); uu uuid := gen_random_uuid();
-    hp2 bigint; hr bigint; rp2 bigint; rr bigint; sp bigint; sr bigint; tq public.requests; uq public.requests;
+    hp2 bigint; hr bigint; hr0 bigint; rp2 bigint; rr bigint; rr0 bigint; sp bigint; sr bigint; tq public.requests; uq public.requests;
     rate numeric; d0 jsonb; d1 jsonb; tpay public.payments; pend bigint; res2 text; base int;
   begin
     bad := '';
@@ -991,19 +991,25 @@ begin
     insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
       values (o, 'house', 'mu', 'ขามเรียง', 'บ้านเช่า 72', 'x', 18, 7) returning id into hp2;
     insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B1', 1, true, 4500, 3000, 3) returning id into hr;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B0', 1, true, 4500, 0, 2) returning id into hr0;
     insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
       values (o, 'rent', 'mu', 'ขามเรียง', 'หอ 72', 'x', 18, 7) returning id into rp2;
-    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '72', 1, true, 3200, 3200) returning id into rr;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '72', 1, true, 3200, 2500) returning id into rr;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '70', 1, true, 3200, 0) returning id into rr0;
     insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
       values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 72', 'x', 18, 7, current_date + 100, true) returning id into sp;
     insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (sp, '73', 1, true, 2900, 2000, 9000) returning id into sr;
     execute 'reset role';
 
-    -- [72] ฐานค่าจอง: บ้านเช่า = เดือนแรก + ประกัน · หอ = ค่าห้อง · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
+    -- [72] ฐานค่าจอง: หอ/บ้านเช่า = เงินประกัน (ประกัน 0 ใช้ค่าห้อง/เดือน) · ขายต่อ = ราคาขายต่อสัญญา (ไม่ใช่ประกัน)
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = hr;
-    if base is distinct from 7500 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 7500]', base); end if;
+    if base is distinct from 3000 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 3000 (ประกันอย่างเดียว)]', base); end if;
+    select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = hr0;
+    if base is distinct from 4500 then bad := bad || format(' [ฐานบ้านเช่าประกัน 0 = %s ต้อง 4500 (ค่าเช่า)]', base); end if;
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = rr;
-    if base is distinct from 3200 then bad := bad || format(' [ฐานหอ %s ต้อง 3200]', base); end if;
+    if base is distinct from 2500 then bad := bad || format(' [ฐานหอ %s ต้อง 2500 (ประกัน)]', base); end if;
+    select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = rr0;
+    if base is distinct from 3200 then bad := bad || format(' [ฐานหอประกัน 0 = %s ต้อง 3200 (ค่าห้อง)]', base); end if;
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = sr;
     if base is distinct from 9000 then bad := bad || format(' [ฐานขายต่อ %s ต้อง 9000]', base); end if;
     execute format(as_user, tt); execute 'set local role authenticated';
@@ -1012,10 +1018,10 @@ begin
     execute format(as_user, uu); execute 'set local role authenticated';
     uq := public.create_request(rr, 'ยู', '0844444444', 'uu72');
     execute 'reset role';
-    if tq.student_fee is distinct from greatest(round(7500 * rate), 1)::int then
-      bad := bad || format(' [ค่าจองบ้านเช่า %s ต้อง %s]', tq.student_fee, greatest(round(7500 * rate), 1)); end if;
-    if uq.student_fee is distinct from greatest(round(3200 * rate), 1)::int then
-      bad := bad || format(' [ค่าจองหอ %s ต้อง %s]', uq.student_fee, greatest(round(3200 * rate), 1)); end if;
+    if tq.student_fee is distinct from greatest(round(3000 * rate), 1)::int then
+      bad := bad || format(' [ค่าจองบ้านเช่า %s ต้อง %s]', tq.student_fee, greatest(round(3000 * rate), 1)); end if;
+    if uq.student_fee is distinct from greatest(round(2500 * rate), 1)::int then
+      bad := bad || format(' [ค่าจองหอ %s ต้อง %s]', uq.student_fee, greatest(round(2500 * rate), 1)); end if;
     -- ระหว่างมีผู้จอง: แก้เงินประกันไม่ได้ (ฐานค่าจองบ้านเช่า) · แก้จำนวนห้องนอนได้ (ต่างกันแค่คอลัมน์)
     execute format(as_user, o); execute 'set local role authenticated';
     begin update public.rooms set deposit = 3500 where id = hr; bad := bad || ' [แก้เงินประกันระหว่างมีผู้จองได้]';
@@ -1024,7 +1030,7 @@ begin
     begin update public.rooms set bedrooms = 4 where id = hr;
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [แก้ห้องนอนระหว่างมีผู้จองไม่ได้: ' || e || ']'; end;
     execute 'reset role';
-    msg := msg || case when bad = '' then format(E'\n[72] ค่าจองบ้านเช่า %s บาท = %s%% ของ (4,500 + ประกัน 3,000) · หอ %s บาท (ค่าห้องอย่างเดียว) · ขายต่อคิดจากมูลค่าสัญญา 9,000 · แก้ประกันระหว่างมีผู้จองไม่ได้ แก้ห้องนอนได้ ✓',
+    msg := msg || case when bad = '' then format(E'\n[72] ค่าจองบ้านเช่า %s บาท = %s%% ของประกัน 3,000 (ไม่รวมค่าเช่า 4,500) · หอ %s บาท (ประกัน 2,500 ไม่ใช่ค่าห้อง 3,200) · ประกัน 0 ใช้ค่าห้อง/เดือนแทน · ขายต่อคิดจากราคาขายต่อ 9,000 · แก้ประกันระหว่างมีผู้จองไม่ได้ แก้ห้องนอนได้ ✓',
         tq.student_fee, round(rate * 100, 2), uq.student_fee) else E'\n[72] FAIL' || bad end;
 
     -- [73] จำนวนห้องนอน 1–20 หรือว่าง

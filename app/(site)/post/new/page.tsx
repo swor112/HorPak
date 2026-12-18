@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
-import { baht, errText, pct, type Settings } from '@/lib/db';
+import { baht, bookingBase, bookingFee, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
@@ -64,9 +64,9 @@ function PostForm() {
       <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
       <p className="note" style={{ marginBottom: 16 }}>{tx('ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน', 'Free, no fees. First choose the listing type.')}</p>
       <div className="who">
-        <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
-        <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของค่าเช่าเดือนแรก + เงินประกัน ผ่านเว็บ`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee of the first month's rent + deposit online`)}</em></button>
-        <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
+        <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกันผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee of the deposit online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
+        <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกันบ้าน ผ่านเว็บ`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee of the house deposit online`)}</em></button>
+        <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของราคาขายต่อสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the resale price online`)}</em></button>
       </div>
     </div>
   );
@@ -81,9 +81,11 @@ function PostForm() {
   );
 
   const rs = kind === 'resale';
-  const ask0 = Number(rooms[0]?.ask_price) || 0;
-  // บ้านเช่า: ฐานค่าจอง = ค่าเช่าเดือนแรก + เงินประกัน (ตรงกับ bookingBase ใน lib/db.ts)
-  const house0 = (Number(rooms[0]?.month_price) || 0) + (Number(rooms[0]?.deposit) || 0);
+  // ตัวอย่างค่าจองของห้อง/หลังแรก: เรียก bookingFee (lib/db.ts → lib/fees.ts) สูตรเดียวกับตอนจองจริง ไม่คำนวณเอง
+  // หอ/บ้าน = เงินประกัน (ไม่มีประกันใช้ค่าห้อง/เดือน) · ขายต่อ = ราคาขายต่อสัญญา
+  const room0 = { month_price: Number(rooms[0]?.month_price) || 0, deposit: Number(rooms[0]?.deposit) || 0, ask_price: rs ? Number(rooms[0]?.ask_price) || null : null };
+  const fee0 = bookingBase({ kind }, room0) > 0 ? bookingFee(s, { kind }, room0) : 0;
+  const fee0Txt = fee0 > 0 && <b>{tx(`${baht(fee0)} บาท`, `฿${baht(fee0)}`)}</b>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,9 +141,10 @@ function PostForm() {
         <div className="sec"><h3><span>3</span>{rs ? tx('ห้องและสัญญา', 'Room & lease') : tx(`ห้อง (${rooms.length})`, `Rooms (${rooms.length})`)}</h3><div className="in">
           {!rs && <p className="note" style={{ marginTop: 0 }}>{tx('มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ', 'When a room is booked, only that room is held; the others stay bookable.')}</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} house={kind === 'house'} />
-          {kind === 'house' && <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของค่าเช่าเดือนแรก + เงินประกัน ผ่านเว็บ`, `You pay no fee · the booker pays a ${pct(s.booking_rate)}% booking fee of the first month's rent + deposit online`)}{Number(rooms[0]?.month_price) > 0 && <> {tx('เช่น หลังแรก', 'e.g. first house')} = <b>{tx(`${baht(Math.max(Math.round(house0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(house0 * s.booking_rate), 1))}`)}</b></>}</div>}
+          {kind === 'rent' && <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกัน (ห้องที่ไม่มีเงินประกันคิดจากค่าห้อง/เดือน) ผ่านเว็บ`, `You pay no fee · the booker pays a ${pct(s.booking_rate)}% booking fee of the deposit (rooms with no deposit use the monthly rent) online`)}{fee0Txt && <> {tx('เช่น ห้องแรก', 'e.g. first room')} = {fee0Txt}</>}</div>}
+          {kind === 'house' && <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกันบ้าน ผ่านเว็บ`, `You pay no fee · the booker pays a ${pct(s.booking_rate)}% booking fee of the house deposit online`)}{fee0Txt && <> {tx('เช่น หลังแรก', 'e.g. first house')} = {fee0Txt}</>}</div>}
           {rs && <>
-            <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญา`, `You pay no fee · the taker pays a ${pct(s.booking_rate)}% booking fee of the lease price`)}{ask0 > 0 && <> = <b>{tx(`${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))}`)}</b></>} {tx('ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้', 'online, deducted from the lease price')}</div>
+            <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของราคาขายต่อสัญญา`, `You pay no fee · the taker pays a ${pct(s.booking_rate)}% booking fee of the resale price`)}{room0.ask_price && fee0Txt && <> = {fee0Txt}</>} {tx('ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้', 'online, deducted from the lease price')}</div>
             <label htmlFor="pend" style={{ marginTop: 10 }}>{tx('สัญญาสิ้นสุด', 'Lease ends')} <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />
             <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> {tx('หอพักยินยอมให้โอนสัญญาให้ผู้เช่าคนใหม่แล้ว', 'The dorm agreed to transfer the lease to a new tenant')}</label>
           </>}

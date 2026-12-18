@@ -179,7 +179,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         </div>
       </div>
 
-      <aside className="side"><div className="box">
+      <aside className="side"><div className="box" id="book">
         {picked && <>
           {p.kind === 'resale' && <div className="note" style={{ margin: 0 }}>{t('มูลค่าสัญญา (ราคาขายต่อ)', 'Lease price (resale)')}</div>}
           <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? t('บาท', '฿') : t('บาท/เดือน', '฿/month')}</small></div>
@@ -189,7 +189,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
             roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
-            fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
+            fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} deposit={picked.deposit} payMin={s.booking_pay_min}
             uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)} paidId={myReq ? paidOf.get(myReq.id) ?? null : null}
             others={others.map((r) => ({ id: r.id, label: `${unitL} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />

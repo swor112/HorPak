@@ -28,29 +28,36 @@ describe('deadline: 3 ชม. นับเฉพาะ 08:00–20:00', () => {
 });
 
 describe('ค่าจองห้อง 3%', () => {
-  it('ห้องเช่า 3% ของค่าห้องต่อเดือน: 3,000 → 90, 2,300 → 69, 3,250 → 98', () => {
-    expect(bookingFee({ kind: 'rent', month: 3000 })).toBe(90);
-    expect(bookingFee({ kind: 'rent', month: 2300 })).toBe(69);
-    expect(bookingFee({ kind: 'rent', month: 3250 })).toBe(98);
+  it('หอให้เช่า 3% ของเงินประกัน ไม่ใช่ค่าห้องต่อเดือน: ประกัน 3,000 → 90, 2,000 → 60, 3,250 → 98', () => {
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 3000 })).toBe(90);
+    expect(bookingFee({ kind: 'rent', month: 2300, deposit: 2000 })).toBe(60);
+    expect(bookingFee({ kind: 'rent', month: 2800, deposit: 3250 })).toBe(98);
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 6000 })).toBe(180);
   });
-  it('ขายต่อสัญญา 3% ของมูลค่าสัญญา ไม่ใช่ค่าห้องรายเดือน: 9,000 → 270', () => {
+  it('หอให้เช่าไม่เก็บประกัน (0 / ไม่ส่งมา) ใช้ค่าห้องต่อเดือนแทน กันค่าจองเหลือ 1 บาท', () => {
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 0 })).toBe(90);
+    expect(bookingFee({ kind: 'rent', month: 2300 })).toBe(69);
+    expect(bookingFee({ kind: 'rent', month: 2300, deposit: null })).toBe(69);
+  });
+  it('ขายต่อสัญญา 3% ของราคาขายต่อสัญญา ไม่ใช่ค่าห้องรายเดือน: 9,000 → 270', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: 9000 })).toBe(270);
   });
-  it('ขายต่อสัญญาที่ไม่มีมูลค่าสัญญา ใช้ค่าห้องแทน', () => {
+  it('ขายต่อสัญญาที่ไม่มีราคาขายต่อ ใช้ค่าห้องแทน', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: null })).toBe(87);
   });
-  it('บ้านเช่า 3% ของค่าเช่าเดือนแรก + เงินประกัน: 8,000 + 16,000 → 720', () => {
-    expect(bookingFee({ kind: 'house', month: 8000, deposit: 16000 })).toBe(720);
-    expect(bookingFee({ kind: 'house', month: 5500, deposit: 0 })).toBe(165);
-  });
-  it('หอให้เช่าไม่รวมเงินประกัน แม้ส่ง deposit มา', () => {
-    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 6000 })).toBe(90);
-  });
-  it('ขายต่อสัญญาไม่รวมเงินประกัน', () => {
+  it('ขายต่อสัญญาไม่ใช้เงินประกันเป็นฐาน', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: 9000, deposit: 5000 })).toBe(270);
+    expect(bookingFee({ kind: 'resale', month: 2900, ask: null, deposit: 5000 })).toBe(87);
+  });
+  it('บ้านเช่า 3% ของเงินประกันอย่างเดียว ไม่รวมค่าเช่าเดือนแรก: ประกัน 16,000 → 480', () => {
+    expect(bookingFee({ kind: 'house', month: 8000, deposit: 16000 })).toBe(480);
+  });
+  it('บ้านเช่าไม่เก็บประกัน (0) ใช้ค่าเช่าต่อเดือนแทน: 5,500 → 165', () => {
+    expect(bookingFee({ kind: 'house', month: 5500, deposit: 0 })).toBe(165);
   });
   it('ขั้นต่ำ 1 บาท และใช้อัตราที่แอดมินตั้งได้', () => {
     expect(bookingFee({ kind: 'rent', month: 10 })).toBe(1);
-    expect(bookingFee({ kind: 'rent', month: 3000 }, 0.05)).toBe(150);
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 10 })).toBe(1);
+    expect(bookingFee({ kind: 'rent', month: 2500, deposit: 3000 }, 0.05)).toBe(150);
   });
 });

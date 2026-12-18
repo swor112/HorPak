@@ -70,8 +70,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       </div>
       <div className="box"><h2>{t('ลงประกาศฟรี ไม่มีค่าบริการ', 'Posting is free, no fees')}</h2>
         <p style={{ margin: 0 }}>{lang === 'en'
-          ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'lease price' : "monthly rent (houses: first month's rent + deposit)"}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs.`
-          : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน (บ้านเช่า: ค่าเช่าเดือนแรก + เงินประกัน)'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน`}</p>
+          ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'resale price' : 'deposit (rooms with no deposit use the monthly rent · houses: house deposit)'}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs.`
+          : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'ราคาขายต่อสัญญา' : 'เงินประกัน (ห้องที่ไม่มีเงินประกันคิดจากค่าห้อง/เดือน · บ้านเช่า: เงินประกันบ้าน)'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน`}</p>
         <p className="note">{lang === 'en'
           ? `After ${s.reserve_hold_h} h reserved with no refund request, the room switches to "Taken" automatically · you can change room status any time (Available / Reserved / Taken) · bookers are told the fee comes off the ${tab === 'resale' ? 'lease price' : 'rent'}; check their booking code when you get paid · if the room fills while someone has booked, you tell the customer and the fee is refunded in full`
           : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน`}</p>

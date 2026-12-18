@@ -7,14 +7,15 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
-import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
+import BookingPay, { BookingTerms, basisText } from '@/components/site/BookingPay';
 import { useT } from '@/components/site/LangProvider';
 import { fixed, type T } from '@/lib/i18n';
 
 type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean; house?: boolean;
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
-  fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
+  /** deposit = เงินประกันของห้องที่เลือก (0 = คิดค่าจองจากค่าห้อง/เดือน) */
+  fee: number; ratePct: number; deposit: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
 };
 
@@ -52,6 +53,8 @@ export default function RequestBox(p: Props) {
   const waitMs = useCountdown(p.againAt);
   const what = p.resale ? t('สัญญา', 'lease') : p.house ? t('บ้าน', 'house') : t('ห้อง', 'room');
   const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : p.house ? t('ค่าเช่า', 'rent') : t('ค่าห้อง', 'rent');
+  // ฐานค่าจอง ใช้ deposit ของห้องที่เลือก ให้ตรงกับยอดที่คิดจริง (bookingBase ใน lib/fees.ts)
+  const basis = basisText(t, { resale: p.resale, house: p.house, deposit: p.deposit });
   // ข้อความที่พูดถึง "ห้อง" ตรงๆ: บ้านเช่าใช้คำของบ้านแทน
   const hx = (th: string, en: string, hth: string, hen: string) => (p.house ? t(hth, hen) : t(th, en));
   const thisOne = p.resale ? t('สัญญานี้', 'this lease') : p.house ? t(`หลัง ${p.roomNo}`, `house ${p.roomNo}`) : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
@@ -93,7 +96,7 @@ export default function RequestBox(p: Props) {
     if (p.locked) return <>{lockedNote}{othersList}</>;
     return <>
       <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>{t(`เข้าสู่ระบบเพื่อจอง${what}`, `Log in to book this ${what}`)}</Link>
-      <p className="note">{t(`ค่าจอง ${p.ratePct}%${p.resale ? ' ของมูลค่าสัญญา' : p.house ? ' ของค่าเช่าเดือนแรก + เงินประกัน' : ' ของค่าห้อง/เดือน'} = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}%${p.resale ? " of the lease price" : p.house ? " of the first month's rent + deposit" : " of monthly rent"} = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the ${p.house ? 'house' : 'room'} is taken.`)}</p>
+      <p className="note">{t(`ค่าจอง ${p.ratePct}% ${basis} = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}% ${basis} = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the ${p.house ? 'house' : 'room'} is taken.`)}</p>
     </>;
   }
 
@@ -111,7 +114,6 @@ export default function RequestBox(p: Props) {
         <div className="row" style={{ marginTop: 6 }}><span>{t('ค่าจองที่ชำระแล้ว', 'Booking fee paid')}</span><span>{t(`${baht(r.student_fee)} บาท`, `฿${baht(r.student_fee)}`)}</span></div>
         <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>{t('รหัสการจอง', 'Booking code')}</div><code>{contact?.discount_code ?? r.discount_code}</code>
           <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของ${p.house ? 'บ้าน' : 'หอ'} ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the ${p.house ? 'house' : 'dorm'} owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
-        {contact && <div className="alert" style={{ marginTop: 8 }}>{t(`ตอนโอน${priceWord} ชื่อบัญชีปลายทางต้องเป็น`, `When you pay the ${priceWord}, the receiving account name must be`)} <b>{contact.name}</b> {t('ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว', 'If it differs, do not transfer and')}<Link href="/support">{t('แจ้งทีมงาน', 'tell our team')}</Link></div>}
         <p className="note">{hx('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund', 'บ้านมีผู้เช่าแล้ว เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'House taken, a mistake, or not satisfied? You can get a full refund')} {hx(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`, `ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเช่าและขึ้นสถานะเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the house taken.`)}</p>
         <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
       </div>
@@ -127,7 +129,7 @@ export default function RequestBox(p: Props) {
 
   if (r?.status === 'stpay') return (
     <div>
-      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} />
+      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} ratePct={p.ratePct} deposit={p.deposit} />
       {!p.pendingSlip && (
         <div style={{ marginTop: 10 }}>
           <label htmlFor="cr">{t('ไม่จองแล้ว? เลือกเหตุผลเพื่อยกเลิก (ยังไม่ได้โอน)', 'Changed your mind? Pick a reason to cancel (before paying)')}</label>
@@ -178,15 +180,15 @@ export default function RequestBox(p: Props) {
         <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => { setErr(''); setOpen(true); }}>
           {full ? t(`จองค้างชำระครบ ${p.maxReq} ${p.house ? 'รายการ' : 'ห้อง'}แล้ว`, `You already have ${p.maxReq} unpaid bookings`) : t(`จอง${thisOne}`, `Book ${thisOne}`)}
         </button>
-        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}%{p.resale ? t(' ของมูลค่าสัญญา', ' of the lease price') : p.house ? t(' ของค่าเช่าเดือนแรก + เงินประกัน', " of the first month's rent + deposit") : t(' ของค่าห้อง/เดือน', ' of monthly rent')} = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the ${p.house ? 'house' : 'room'} is taken`)}</p>
+        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}% {basis} = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the ${p.house ? 'house' : 'room'} is taken`)}</p>
       </>}
 
       <div className={`modal${open ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bkT" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         {open && <div className="mbox">
           <h3 id="bkT" style={{ margin: '0 0 4px' }}>{t(`ชำระ ${p.ratePct}% เพื่อจอง${thisOne}`, `Pay ${p.ratePct}% to book ${thisOne}`)}</h3>
           <div className="amt">{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</div>
-          <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% {p.resale ? t('ของมูลค่าสัญญา', 'of the lease price') : p.house ? t('ของค่าเช่าเดือนแรก + เงินประกัน', "of the first month's rent + deposit") : t('ของค่าห้องต่อเดือน', 'of monthly rent')} · {t('ยอดนี้ล็อกไว้แล้ว', 'amount locked')}</p>
-          <BookingTerms amount={p.fee} resale={p.resale} house={p.house} />
+          <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% {basis} · {t('ยอดนี้ล็อกไว้แล้ว', 'amount locked')}</p>
+          <BookingTerms amount={p.fee} resale={p.resale} house={p.house} deposit={p.deposit} />
           <p className="note">{t(`กดดำเนินการต่อแล้ว ระบบล็อก${p.house ? 'บ้าน' : 'ห้อง'}ไว้ให้ ${p.payMin} นาที เพื่อสแกน QR ชำระ`, `After you continue, the ${p.house ? 'house' : 'room'} is held for ${p.payMin} minutes while you scan the QR to pay.`)}</p>
 
           <div style={{ borderTop: '1px dashed var(--line)', margin: '12px 0', paddingTop: 12 }}>

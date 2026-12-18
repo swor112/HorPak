@@ -1,4 +1,5 @@
 /* รูปแบบข้อมูลจากฐานข้อมูล (เฉพาะที่หน้าเว็บใช้) + ตัวช่วยแสดงผล */
+import { bookingBase as baseOf, bookingFee as feeOf } from './fees';
 
 export type Settings = {
   /** ค่าจองห้อง (สัดส่วน เช่น 0.03 = 3%) */
@@ -70,15 +71,16 @@ export const photoUrl = (path: string) =>
 
 /** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
 export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
+type FeeRoom = Pick<Room, 'month_price' | 'deposit' | 'ask_price'>;
 /**
- * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = ค่าห้อง/เดือน · บ้านเช่า = ค่าเช่าเดือนแรก + เงินประกัน · ขายต่อ = มูลค่าสัญญา
- * ต้องตรงกับ create_request ในฐานข้อมูล
+ * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ/บ้านเช่า = เงินประกัน (ไม่มีประกันใช้ค่าห้อง/เดือน) · ขายต่อ = ราคาขายต่อสัญญา
+ * สูตรอยู่ที่ lib/fees.ts ที่เดียว (ต้องตรงกับ booking_base_price ในฐานข้อมูล)
  */
-export const bookingBase = (p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
-  p.kind === 'resale' ? r.ask_price ?? r.month_price : p.kind === 'house' ? r.month_price + (r.deposit || 0) : r.month_price;
-/** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของฐานค่าจอง ขั้นต่ำ 1 บาท */
-export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
-  Math.max(Math.round(bookingBase(p, r) * s.booking_rate), 1);
+export const bookingBase = (p: Pick<Post, 'kind'>, r: FeeRoom) =>
+  baseOf({ kind: p.kind, month: r.month_price, deposit: r.deposit, ask: r.ask_price });
+/** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): booking_rate ของฐานค่าจอง ปัดเป็นบาท ขั้นต่ำ 1 บาท */
+export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: FeeRoom) =>
+  feeOf({ kind: p.kind, month: r.month_price, deposit: r.deposit, ask: r.ask_price }, s.booking_rate);
 /** ช่วงจำนวนห้องนอนของบ้านหลายหลัง (ข้ามหลังที่ยังไม่ระบุ) · ไม่มีข้อมูลคืน null */
 export const bedRange = (rooms: Pick<Room, 'bedrooms'>[]) => {
   const b = rooms.map((r) => r.bedrooms).filter((n): n is number => typeof n === 'number' && n > 0);

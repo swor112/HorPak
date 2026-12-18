@@ -70,41 +70,48 @@ beforeEach(() => {
 
 /* ====================================================================== */
 describe('ค่าจอง: lib/db.ts bookingBase / bookingFee (ใช้จริงในหน้า /p/[id])', () => {
-  it('หอให้เช่า = 3% ของค่าห้องต่อเดือนอย่างเดียว ไม่รวมประกัน: 3,000 (+ประกัน 6,000) → 90', () => {
+  it('หอให้เช่า = 3% ของเงินประกัน ไม่ใช่ค่าห้อง: ค่าห้อง 3,000 ประกัน 6,000 → 180', () => {
     const r = R({ month_price: 3000, deposit: 6000 });
+    expect(bookingBase({ kind: 'rent' }, r)).toBe(6000);
+    expect(bookingFee(S(), { kind: 'rent' }, r)).toBe(180);
+  });
+  it('หอให้เช่าไม่มีประกัน (0) → ใช้ค่าห้องต่อเดือนแทน: 3,000 → 90 (ไม่ใช่ 1 บาท)', () => {
+    const r = R({ month_price: 3000, deposit: 0 });
     expect(bookingBase({ kind: 'rent' }, r)).toBe(3000);
     expect(bookingFee(S(), { kind: 'rent' }, r)).toBe(90);
   });
-  it('บ้านเช่า = 3% ของ (ค่าเช่าเดือนแรก + ประกัน): 8,000 + 16,000 → 720', () => {
+  it('บ้านเช่า = 3% ของเงินประกันอย่างเดียว ไม่รวมค่าเช่าเดือนแรก: ประกัน 16,000 → 480', () => {
     const r = R({ month_price: 8000, deposit: 16000 });
-    expect(bookingBase({ kind: 'house' }, r)).toBe(24000);
-    expect(bookingFee(S(), { kind: 'house' }, r)).toBe(720);
+    expect(bookingBase({ kind: 'house' }, r)).toBe(16000);
+    expect(bookingFee(S(), { kind: 'house' }, r)).toBe(480);
   });
-  it('บ้านเช่าไม่มีประกัน (0) → คิดจากค่าเช่าอย่างเดียว: 5,500 → 165', () => {
+  it('บ้านเช่าไม่มีประกัน (0) → ใช้ค่าเช่าต่อเดือนแทน: 5,500 → 165', () => {
+    expect(bookingBase({ kind: 'house' }, R({ month_price: 5500, deposit: 0 }))).toBe(5500);
     expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 5500, deposit: 0 }))).toBe(165);
   });
-  it('ขายต่อสัญญา = มูลค่าสัญญา ไม่รวมประกัน · ไม่มีมูลค่าสัญญาใช้ค่าห้อง', () => {
+  it('ขายต่อสัญญา = ราคาขายต่อสัญญา ไม่ใช่ประกัน · ไม่มีราคาขายต่อใช้ค่าห้อง', () => {
     expect(bookingFee(S(), { kind: 'resale' }, R({ month_price: 2900, deposit: 5000, ask_price: 9000 }))).toBe(270);
     expect(bookingFee(S(), { kind: 'resale' }, R({ month_price: 2900, deposit: 5000, ask_price: null }))).toBe(87);
   });
-  it('ปัดครึ่งขึ้น: ฐาน 150 → 4.5 → 5 · ฐาน 149 → 4.47 → 4 · ฐานบ้าน 50+100 → 5', () => {
-    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 150 }))).toBe(5);
-    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 149 }))).toBe(4);
-    expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 50, deposit: 100 }))).toBe(5);
+  it('ปัดครึ่งขึ้น: ประกัน 150 → 4.5 → 5 · ประกัน 149 → 4.47 → 4 · บ้านประกัน 150 → 5', () => {
+    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 3000, deposit: 150 }))).toBe(5);
+    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 3000, deposit: 149 }))).toBe(4);
+    expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 50, deposit: 150 }))).toBe(5);
   });
-  it('ขั้นต่ำ 1 บาท: บ้าน 10 + ประกัน 0 → 1 · ฐาน 0 → 1', () => {
+  it('ขั้นต่ำ 1 บาท: บ้าน 10 + ประกัน 0 → 1 · ฐาน 0 → 1 · หอประกัน 10 → 1', () => {
     expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 10, deposit: 0 }))).toBe(1);
     expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 0, deposit: 0 }))).toBe(1);
+    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 3000, deposit: 10 }))).toBe(1);
   });
-  it('ยอดใหญ่สุดของฟอร์ม: บ้าน 1,000,000 + ประกัน 1,000,000 → 60,000', () => {
-    expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 1_000_000, deposit: 1_000_000 }))).toBe(60000);
+  it('ยอดใหญ่สุดของฟอร์ม: ประกัน 1,000,000 → 30,000', () => {
+    expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 1_000_000, deposit: 1_000_000 }))).toBe(30000);
   });
-  it('ใช้อัตราที่แอดมินตั้ง: 5% ของบ้าน 4,500 + 3,000 → 375 (ตรงกับ rules_test [72])', () => {
-    expect(bookingFee(S(0.05), { kind: 'house' }, R({ month_price: 4500, deposit: 3000 }))).toBe(375);
+  it('ใช้อัตราที่แอดมินตั้ง: 5% ของประกันบ้าน 3,000 → 150 (ตรงกับ rules_test [72])', () => {
+    expect(bookingFee(S(0.05), { kind: 'house' }, R({ month_price: 4500, deposit: 3000 }))).toBe(150);
   });
   it('lib/db.ts กับ lib/fees.ts ให้ผลเท่ากันทุกประเภท (กันสองที่คิดไม่ตรงกัน)', () => {
     const cases: [Post['kind'], number, number, number | null][] = [
-      ['rent', 3000, 6000, null], ['rent', 149, 0, null], ['house', 8000, 16000, null], ['house', 4500, 3000, null],
+      ['rent', 3000, 6000, null], ['rent', 149, 0, null], ['rent', 3000, 0, null], ['rent', 2300, 2000, null], ['house', 8000, 16000, null], ['house', 4500, 3000, null],
       ['house', 10, 0, null], ['house', 33333, 1, null], ['resale', 2900, 5000, 9000], ['resale', 2900, 5000, null],
     ];
     for (const rate of [0.03, 0.05, 0.025]) {
