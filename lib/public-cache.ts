@@ -61,7 +61,7 @@ export const getThemeCached = unstable_cache(
 
 /** พาร์ทเนอร์บริการเสริมที่เปิดแสดง · 60 วินาที */
 export const getServicePartners = unstable_cache(
-  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,area_text,phone,line_id,sort,active')
+  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active')
     .eq('active', true).order('sort').order('id')) as ServicePartner[] | null) ?? [],
   ['public-service-partners'],
   { revalidate: 60, tags: ['public', 'services'] },

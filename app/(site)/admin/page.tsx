@@ -150,7 +150,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'services') {
-    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,area_text,phone,line_id,sort,active').order('service').order('sort').order('id');
+    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active').order('service').order('sort').order('id');
     body = (
       <div className="box"><h2>บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า)</h2>
         <ServiceAdmin items={(sv ?? []) as ServicePartner[]} />

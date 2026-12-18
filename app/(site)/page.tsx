@@ -10,7 +10,6 @@ import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
 import { getT } from '@/lib/i18n-server';
 import { KIND_L, amenEn, pick, place } from '@/lib/i18n';
-import { SERVICES, SERVICE_KEYS } from '@/lib/services';
 
 export const dynamic = 'force-dynamic';
 
@@ -139,13 +138,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             </div>
           </details>
         </form>
-        {/* บริการเสริม: เห็นง่ายแต่เด่นน้อยกว่าการค้นหาหอ/บ้านเช่า */}
-        <nav className="svc-row" aria-label={t('บริการเสริม', 'Extra services')}>
-          <Link href="/services" className="svc-h">{t('บริการเสริม', 'Extra services')}<Icon name="right" size={15} /></Link>
-          {SERVICE_KEYS.map((k) => (
-            <Link key={k} href={`/services?type=${k}`} className="svc-b"><span className="si"><Icon name={SERVICES[k].icon} size={17} /></span>{lang === 'en' ? SERVICES[k].en : SERVICES[k].th}</Link>
-          ))}
-        </nav>
       </div>
       <div className="wrap">
         <div className="rhead" id="results">

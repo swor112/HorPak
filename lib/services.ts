@@ -14,7 +14,7 @@ export const SERVICE_KEYS = Object.keys(SERVICES) as ServiceKey[];
 export const isServiceKey = (k: unknown): k is ServiceKey => typeof k === 'string' && Object.hasOwn(SERVICES, k);
 
 export interface ServicePartner {
-  id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; area_text: string | null;
+  id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; zones: string[];
   phone: string | null; line_id: string | null; sort: number; active: boolean;
 }
 

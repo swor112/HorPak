@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
+import { AREAS } from '@/lib/config';
 import { SERVICES, SERVICE_KEYS, type ServiceKey, type ServicePartner } from '@/lib/services';
 
-type Form = { service: ServiceKey; name: string; detail: string; price: string; area: string; phone: string; line: string; sort: string; active: boolean };
-const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', area: '', phone: '', line: '', sort: '100', active: true });
-const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', area: p.area_text ?? '',
+type Form = { service: ServiceKey; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; sort: string; active: boolean };
+const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: true });
+const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', zones: p.zones ?? [],
   phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active });
 
 /** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
@@ -25,7 +26,7 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
   const save = async (id: number | null, v: Form) => {
     setBusy(true); setErr('');
     const { error } = await sb.rpc('admin_save_service_partner', {
-      p_id: id, p_service: v.service, p_name: v.name, p_detail: v.detail, p_price: v.price, p_area: v.area,
+      p_id: id, p_service: v.service, p_name: v.name, p_detail: v.detail, p_price: v.price, p_zones: v.zones,
       p_phone: v.phone, p_line: v.line, p_sort: Number(v.sort) || 100, p_active: v.active,
     });
     setBusy(false);
@@ -33,7 +34,8 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
     await refreshAll(); router.refresh();
     return true;
   };
-  const submit = async () => { if (await save(edit, f)) { setEdit(null); setF(blank()); } };
+  const submit = async () => {
+    if (!f.zones.length) return setErr('เลือกโซนที่ให้บริการอย่างน้อย 1 โซน'); if (await save(edit, f)) { setEdit(null); setF(blank()); } };
   const del = async (p: ServicePartner) => {
     if (!window.confirm(`ลบ "${p.name}"?`)) return;
     setBusy(true); setErr('');
@@ -47,12 +49,13 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
     <div>
       <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์ที่เปิดแสดงจะขึ้นที่หน้า /services ทันที · ลูกค้าติดต่อตรงด้วยเบอร์/LINE · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
       {err && <div className="err">{err}</div>}
-      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>ติดต่อ</th><th>ลำดับ</th><th>แสดง</th><th></th></tr></thead>
+      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>โซน</th><th>ติดต่อ</th><th>ลำดับ</th><th>แสดง</th><th></th></tr></thead>
         <tbody>
-          {items.length === 0 && <tr><td colSpan={6} className="note">ยังไม่มีพาร์ทเนอร์</td></tr>}
+          {items.length === 0 && <tr><td colSpan={7} className="note">ยังไม่มีพาร์ทเนอร์</td></tr>}
           {items.map((p) => (
             <tr key={p.id}>
               <td>{SERVICES[p.service].th}</td><td><b>{p.name}</b></td>
+              <td className="note">{(p.zones ?? []).join(', ')}</td>
               <td className="note">{[p.phone, p.line_id && `LINE ${p.line_id}`].filter(Boolean).join(' · ')}</td>
               <td>{p.sort}</td>
               <td><button type="button" className={`pill ${p.active ? 'ok' : 'red'}`} style={{ border: 0, cursor: 'pointer' }} disabled={busy}
@@ -72,11 +75,20 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
             <select id="svS" value={f.service} onChange={(e) => set('service', e.target.value as ServiceKey)}>{SERVICE_KEYS.map((k) => <option key={k} value={k}>{SERVICES[k].th}</option>)}</select></div>
           <div><label htmlFor="svN">ชื่อร้าน/ชื่อพาร์ทเนอร์ *</label><input id="svN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="เช่น ขนย้ายพี่เอก" /></div>
           <div><label htmlFor="svP">ราคา (ข้อความ)</label><input id="svP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder="เช่น เริ่ม 500 บาท/เที่ยว" /></div>
-          <div><label htmlFor="svA">พื้นที่ให้บริการ</label><input id="svA" maxLength={80} value={f.area} onChange={(e) => set('area', e.target.value)} placeholder="เช่น ขามเรียง, ในเมือง" /></div>
           <div><label htmlFor="svT">เบอร์โทร</label><input id="svT" maxLength={20} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="08x-xxx-xxxx" /></div>
           <div><label htmlFor="svL">LINE ID</label><input id="svL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder="@ร้าน หรือ ไอดีส่วนตัว" /></div>
           <div><label htmlFor="svO">ลำดับ (น้อยขึ้นก่อน)</label><input id="svO" type="number" value={f.sort} onChange={(e) => set('sort', e.target.value)} /></div>
         </div>
+        <label style={{ marginTop: 10 }}>โซนที่ให้บริการ * <span className="note">(เลือกได้หลายโซน · ชุดเดียวกับโซนหอพัก)</span></label>
+        {Object.entries(AREAS).map(([k, a]) => (
+          <div key={k} style={{ marginBottom: 6 }}><div className="note" style={{ margin: '4px 0' }}>{a.n}
+            {' '}<button type="button" className="linkbtn" onClick={() => { const all = a.z.every((z) => f.zones.includes(z)); set('zones', all ? f.zones.filter((z) => !(a.z as readonly string[]).includes(z)) : [...new Set([...f.zones, ...a.z])]); }}>เลือกทั้งเขต</button></div>
+            <div className="amen-pick">{a.z.map((z) => (
+              <label key={z} className={`chk amen ${f.zones.includes(z) ? 'on' : ''}`}>
+                <input type="checkbox" checked={f.zones.includes(z)} onChange={(e) => set('zones', e.target.checked ? [...f.zones, z] : f.zones.filter((x) => x !== z))} /> {z}
+              </label>))}</div>
+          </div>
+        ))}
         <label htmlFor="svD" style={{ marginTop: 10 }}>รายละเอียด</label>
         <textarea id="svD" maxLength={500} rows={3} value={f.detail} onChange={(e) => set('detail', e.target.value)} placeholder="เช่น มีรถกระบะ 2 คัน ช่วยยกของ ห่อของให้" />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
