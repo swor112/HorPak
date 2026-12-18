@@ -2,6 +2,7 @@
 const P: Record<string, React.ReactNode> = {
   home: <><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></>,
   building: <><path d="M4 20.5V5.5l8-2.5v17.5" /><path d="M12 8.5l8 2.5v9.5" /><path d="M2.5 20.5h19" /><path d="M7 8h2M7 11.5h2M7 15h2M15 13.5h2M15 17h2" /></>,
+  house: <><path d="M2.5 12 12 4l9.5 8" /><path d="M16.5 6.5V4h2.5v4.6" /><path d="M5 10.5v10h14v-10" /><rect x="7.5" y="13" width="3.5" height="3" /><path d="M14 20.5v-6h2.5v6" /></>,
   bed: <><path d="M3 18.5V6" /><path d="M3 14h18v4.5" /><path d="M21 14v-2.5a3 3 0 0 0-3-3h-7v5.5" /><circle cx="7" cy="11" r="1.8" /></>,
   swap: <><path d="M4 9a8 8 0 0 1 14-3.5L20 8" /><path d="M20 3.5V8h-4.5" /><path d="M20 15a8 8 0 0 1-14 3.5L4 16" /><path d="M4 20.5V16h4.5" /></>,
   tag: <><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z" /><circle cx="8.5" cy="8.5" r="1.6" /></>,

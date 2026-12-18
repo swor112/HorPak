@@ -23,12 +23,12 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
         <div className="photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {photo && <img src={photoUrl(photo.path)} alt={t(`รูปห้อง ${p.dorm_name}`, `Room photo, ${p.dorm_name}`)} />}
-          <span className={`lbl ${p.kind === 'resale' ? 'rs' : ''}`}>{pick(lang, KIND_L[p.kind])}</span>
+          <span className={`lbl ${p.kind === 'resale' ? 'rs' : p.kind === 'house' ? 'hs' : ''}`}>{pick(lang, KIND_L[p.kind])}</span>
         </div>
         <div className="info">
           <h3>{p.dorm_name}</h3>
           <div style={{ fontSize: 14, fontWeight: 500 }}>
-            {p.kind === 'resale' ? t('ขายต่อสัญญา', 'Lease resale') : t(`ห้องว่าง ${free.length} จาก ${rooms.length} ห้อง`, `${free.length} of ${rooms.length} rooms free`)}
+            {p.kind === 'resale' ? t('ขายต่อสัญญา', 'Lease resale') : p.kind === 'house' ? t(`ว่าง ${free.length} จาก ${rooms.length} หลัง`, `${free.length} of ${rooms.length} houses free`) : t(`ห้องว่าง ${free.length} จาก ${rooms.length} ห้อง`, `${free.length} of ${rooms.length} rooms free`)}
             {' · '}{[...new Set(rooms.map((r) => (r.is_air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'))))].join('/')}
           </div>
           <div className="loc">{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
@@ -37,14 +37,14 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
           <div className="badges">
             {note}
             {free.length === 0 && <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span>}
-            {p.kind === 'rent' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
+            {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
             {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', 'Dorm verified')}</span>}
             {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} {t('รีวิว', 'reviews')})</span>}
           </div>
         </div>
         <div className="pr"><div>
           <div className="price">{rooms.length > 1 ? t('เริ่ม ', 'from ') : ''}{baht(lo)} <small>{t('บาท/เดือน', '฿/month')}</small></div>
-          <div className="s">{t('ค่าห้องต่อเดือน', 'Monthly rent')}</div>
+          <div className="s">{p.kind === 'house' ? t('ค่าเช่าต่อเดือน', 'Monthly rent') : t('ค่าห้องต่อเดือน', 'Monthly rent')}</div>
           {ask != null && <div className="s ask">{t('ขายต่อสัญญา', 'Lease price')} <b>{baht(ask)}</b> {t('บาท', '฿')}</div>}
         </div></div>
       </Link>

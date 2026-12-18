@@ -25,7 +25,7 @@ const PLACE_EN: Record<string, string> = {
 export const place = (lang: Lang, th: string) => (lang === 'en' ? PLACE_EN[th] ?? th : th);
 
 /** ป้ายที่เป็นค่าคงที่ (ประเภทประกาศ เพศ สถานะห้อง) */
-export const KIND_L = { all: ['ทั้งหมด', 'All'], rent: ['หอให้เช่า', 'Dorm for rent'], resale: ['ขายต่อสัญญา', 'Lease resale'] } as const;
+export const KIND_L = { all: ['ทั้งหมด', 'All'], rent: ['หอให้เช่า', 'Dorm for rent'], house: ['บ้านเช่า', 'House for rent'], resale: ['ขายต่อสัญญา', 'Lease resale'] } as const;
 export const GENDER_L = { mixed: ['หอรวม', 'Mixed'], female: ['หอหญิงล้วน', 'Women only'], male: ['หอชายล้วน', 'Men only'] } as const;
 export const ROOM_L = { available: ['ว่าง', 'Available'], reserved: ['ติดจอง', 'Reserved'], rented: ['เต็ม', 'Taken'] } as const;
 export const pick = (lang: Lang, v: readonly [string, string]) => (lang === 'en' ? v[1] : v[0]);

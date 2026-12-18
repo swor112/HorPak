@@ -147,9 +147,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       <h1>{post.dorm_name}</h1>
       {isAdmin && <div className="alert lock-a">{tx('กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที', 'Editing someone else\'s listing as admin. Changes apply as soon as you save.')}</div>}
       <form onSubmit={save} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} amenities={amenities} />
+        <PostFields v={f} onChange={setF} rs={rs} house={post.kind === 'house'} amenities={amenities} />
         <div className="sec"><h3><span>3</span>{tx('ห้อง', 'Rooms')}</h3><div className="in">
-          <RoomRows rooms={rooms} onChange={setRooms} rs={rs} />
+          <RoomRows rooms={rooms} onChange={setRooms} rs={rs} house={post.kind === 'house'} />
         </div></div>
         <div className="sec"><h3><span>4</span>{tx('รูปภาพ', 'Photos')} ({photos.length + newPhotos.length}/{MAX_PHOTOS})</h3><div className="in">
           <div className="thumbs edit-thumbs">

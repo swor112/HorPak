@@ -46,7 +46,7 @@ export function ContactWarn({ text, review = false }: { text: string; review?: b
 }
 
 /** ช่องข้อมูลโพสต์ที่ใช้ร่วมกันระหว่าง "ลงประกาศ" และ "แก้ไขประกาศ" */
-export default function PostFields({ v, onChange, rs, amenities = AMENITIES as Amenity[] }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; amenities?: Amenity[] }) {
+export default function PostFields({ v, onChange, rs, house = false, amenities = AMENITIES as Amenity[] }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; house?: boolean; amenities?: Amenity[] }) {
   const { lang, t } = useT();
   const set = <K extends keyof PostFieldsValue>(k: K, val: PostFieldsValue[K]) => onChange({ ...v, [k]: val });
   /** ✓ = มี, ✗ = ไม่มี, กดซ้ำ = ไม่ระบุ */
@@ -68,8 +68,8 @@ export default function PostFields({ v, onChange, rs, amenities = AMENITIES as A
             </select></div>
           <div><label htmlFor="pzone">{t('โซน', 'Zone')} <em>*</em></label>
             <select id="pzone" value={v.zone} onChange={(e) => set('zone', e.target.value)}>{AREAS[v.area].z.map((z) => <option key={z} value={z}>{place(lang, z)}</option>)}</select></div>
-          <div><label htmlFor="pname">{rs ? t('ชื่อหอพักที่เช่าอยู่', 'Name of the dorm you rent') : t('ชื่อหอพัก', 'Dorm name')} <em>*</em></label>
-            <input id="pname" maxLength={MAXLEN.dorm_name} value={v.dorm} onChange={(e) => set('dorm', e.target.value)} placeholder={t('ชื่อหอตามป้าย', 'Name on the sign')} />
+          <div><label htmlFor="pname">{rs ? t('ชื่อหอพักที่เช่าอยู่', 'Name of the dorm you rent') : house ? t('ชื่อบ้าน/หมู่บ้าน', 'House or village name') : t('ชื่อหอพัก', 'Dorm name')} <em>*</em></label>
+            <input id="pname" maxLength={MAXLEN.dorm_name} value={v.dorm} onChange={(e) => set('dorm', e.target.value)} placeholder={house ? t('เช่น บ้านเดี่ยว หมู่บ้านพฤกษา', 'e.g. Pruksa Village detached house') : t('ชื่อหอตามป้าย', 'Name on the sign')} />
             <ContactWarn text={v.dorm} /></div>
           <div><label htmlFor="pmap">{t('ลิงก์หมุด Google Maps', 'Google Maps pin link')}</label>
             <input id="pmap" type="url" maxLength={MAXLEN.map_url} value={v.mapUrl} onChange={(e) => set('mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/..." />
@@ -84,9 +84,9 @@ export default function PostFields({ v, onChange, rs, amenities = AMENITIES as A
         </div>
       </div></div>
 
-      <div className="sec"><h3><span>2</span>{t('รายละเอียดหอ', 'Dorm details')}</h3><div className="in">
+      <div className="sec"><h3><span>2</span>{house ? t('รายละเอียดบ้าน', 'House details') : t('รายละเอียดหอ', 'Dorm details')}</h3><div className="in">
         {!rs && <>
-          <label htmlFor="pgender">{t('ประเภทหอ', 'Dorm type')}</label>
+          <label htmlFor="pgender">{house ? t('รับผู้เช่า', 'Tenants') : t('ประเภทหอ', 'Dorm type')}</label>
           <select id="pgender" value={v.gender} onChange={(e) => set('gender', e.target.value as Gender)}>
             {Object.keys(GENDERS).map((k) => <option key={k} value={k}>{pick(lang, GENDER_L[k as Gender])}</option>)}
           </select>
