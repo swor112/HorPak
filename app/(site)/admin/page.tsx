@@ -13,6 +13,8 @@ import SecureFile from './SecureFile';
 import LineAdmin from './LineAdmin';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
+import ServiceAdmin from './ServiceAdmin';
+import type { ServicePartner } from '@/lib/services';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS } from '@/lib/moderation';
@@ -44,7 +46,7 @@ const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
   { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
   { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
   { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell'], ['line', 'แจ้งเตือน LINE', 'mail']] },
-  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
+  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['services', 'บริการเสริม', 'truck'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
   { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
@@ -143,6 +145,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     body = (
       <div className="box"><h2>นโยบายความเป็นส่วนตัว</h2>
         <PolicyForm body={pg?.body ?? PRIVACY_DEFAULT} custom={!!pg?.body} />
+      </div>
+    );
+  }
+
+  if (tab === 'services') {
+    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,area_text,phone,line_id,sort,active').order('service').order('sort').order('id');
+    body = (
+      <div className="box"><h2>บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า)</h2>
+        <ServiceAdmin items={(sv ?? []) as ServicePartner[]} />
       </div>
     );
   }

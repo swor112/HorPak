@@ -10,6 +10,7 @@ export default async function Footer() {
         <Link href="/?kind=rent">{t('หอให้เช่า', 'Dorms for rent')}</Link>
         <Link href="/?kind=house">{t('บ้านเช่า', 'Houses for rent')}</Link>
         <Link href="/?kind=resale">{t('ขายต่อสัญญา', 'Lease resale')}</Link>
+        <Link href="/services">{t('บริการเสริม', 'Extra services')}</Link>
         <Link href="/post/new">{t('ลงประกาศฟรี', 'Post for free')}</Link>
         <Link href="/privacy">{t('นโยบายความเป็นส่วนตัว', 'Privacy policy')}</Link>
         <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>

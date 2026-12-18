@@ -879,3 +879,32 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
   .sw-box,body:has(.hold-bar) .sw-box{inset:0;width:auto;height:auto;border-radius:0;border:0;z-index:45}
 }
 @media print{.sw{display:none}}
+
+/* ---------- บริการเสริม (รองจากหอ/บ้านเช่า: เล็กกว่า ไม่ใช้สีหลักเต็ม) ---------- */
+.svc-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 2px 0}
+.svc-row .svc-h{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:600;color:var(--mute);text-decoration:none;margin-right:2px}
+.svc-row .svc-h:hover{color:var(--p)}
+.svc-b{display:inline-flex;align-items:center;gap:7px;padding:6px 13px 6px 6px;border-radius:999px;font-size:14px;font-weight:500;color:var(--ink);text-decoration:none;
+  background:var(--card);border:1px solid var(--line);transition:border-color .15s,color .15s}
+.svc-b:hover{border-color:var(--p);color:var(--p)}
+.svc-b .si,.svc-cat .si,.svc-top .si{display:grid;place-items:center;border-radius:50%;color:var(--p);background:color-mix(in srgb,var(--p) 12%,transparent)}
+.svc-b .si{width:28px;height:28px}
+@media(max-width:560px){.svc-row{gap:6px}.svc-row .svc-h{width:100%}.svc-b{font-size:13px;padding:5px 10px 5px 5px}.svc-b .si{width:24px;height:24px}}
+.svc-page{padding-top:18px;padding-bottom:30px}
+.svc-page h1{margin:0 0 4px}
+.svc-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.svc-cat{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.svc-cat .si{width:42px;height:42px;margin-bottom:4px}
+.svc-cat small{color:var(--mute);font-size:13px;line-height:1.35}
+.svc-cat.on{border-color:var(--p);box-shadow:0 0 0 2px color-mix(in srgb,var(--p) 30%,transparent)}
+@media(max-width:560px){.svc-cats{gap:6px}.svc-cat{padding:10px 8px;align-items:center;text-align:center}.svc-cat small{display:none}.svc-cat b{font-size:13.5px}}
+.svc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.svc-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow-s)}
+.svc-top{display:flex;gap:10px;align-items:center}
+.svc-top .si{width:40px;height:40px;flex:none}
+.svc-top h3{margin:0 0 2px;font-size:17px}
+.svc-d{margin:10px 0 6px;white-space:pre-line}
+.svc-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.svc-act .btn{display:inline-flex;align-items:center;gap:6px}
+.svc-empty{text-align:center}
+.svc-foot{margin-top:18px}
