@@ -10,7 +10,6 @@ import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions }
 import MfaGate from './MfaGate';
 import AutoRefresh from './AutoRefresh';
 import SecureFile from './SecureFile';
-import LineAdmin from './LineAdmin';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
 import ServiceAdmin from './ServiceAdmin';
@@ -45,7 +44,7 @@ const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
   { name: '', tabs: [['overview', 'ภาพรวม', 'home']] },
   { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
   { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
-  { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell'], ['line', 'แจ้งเตือน LINE', 'mail']] },
+  { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell']] },
   { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['services', 'บริการเสริม', 'truck'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
   { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
 ];
@@ -332,43 +331,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  if (tab === 'line') {
-    const [{ data: sellers }, { data: logs }] = await Promise.all([
-      sb.from('profiles').select('id,line_user_id,line_friend').eq('verify_status', 'approved'),
-      sb.from('line_messages').select('id,kind,user_id,body,status,error,created_at').order('created_at', { ascending: false }).limit(50),
-    ]);
-    const all = sellers ?? [];
-    const ok = all.filter((p) => p.line_user_id && p.line_friend).length;
-    const blocked = all.filter((p) => p.line_user_id && !p.line_friend).length;
-    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
-    const { count: monthSent } = await sb.from('line_messages').select('id', { count: 'exact', head: true }).eq('status', 'sent').gte('created_at', month.toISOString());
-    body = (
-      <>
-        <div className="ktiles">
-          <div className="kt"><span className="kl">คนลงประกาศที่ยืนยันแล้ว</span><b className="kv">{all.length}</b></div>
-          <div className="kt"><span className="kl">เชื่อม LINE และรับแจ้งเตือนได้</span><b className="kv">{ok}</b></div>
-          <div className="kt"><span className="kl">เชื่อมแล้วแต่บล็อก OA</span><b className="kv">{blocked}</b></div>
-          <div className="kt"><span className="kl">ส่งสำเร็จเดือนนี้ (จากเว็บ)</span><b className="kv">{monthSent ?? 0}</b></div>
-        </div>
-        <div className="box"><h2>ส่งข้อความถึงคนลงประกาศ</h2>
-          <p className="note" style={{ marginTop: -6 }}>ระบบส่ง LINE อัตโนมัติแค่ตอนมีคนขอห้อง นอกนั้นแอดมินส่งเองจากตรงนี้ · นักศึกษาไม่ได้รับ LINE</p>
-          <LineAdmin />
-        </div>
-        <div className="box"><h2>ประวัติการส่ง (50 ล่าสุด)</h2>
-          {(logs ?? []).length === 0 && <p className="note">ยังไม่มีการส่ง</p>}
-          {(logs ?? []).map((l) => (
-            <div className="adm-row" key={l.id}><div>
-              <span className={`pill ${l.status === 'sent' ? 'ok' : l.status === 'failed' ? 'red' : ''}`}>{l.status === 'sent' ? 'ส่งแล้ว' : l.status === 'failed' ? 'ส่งไม่สำเร็จ' : 'ข้าม'}</span>
-              {' '}{l.kind === 'request' ? 'แจ้งคำขอห้อง' : 'แอดมินส่ง'} · <span className="note">{fmtTime(l.created_at)}</span>
-              {l.user_id && <> · <Link href={`/admin?tab=users&u=${l.user_id}`}>ดูผู้รับ</Link></>}
-              <div className="note" style={{ whiteSpace: 'pre-line' }}>{l.body.slice(0, 160)}{l.error ? ` · ${l.error.slice(0, 120)}` : ''}</div>
-            </div></div>
-          ))}
-        </div>
-      </>
-    );
-  }
-
   if (tab === 'pdpa') {
     const [{ data: logs }, { data: purges }, { data: users }] = await Promise.all([
       sb.from('file_access_log').select('*').order('at', { ascending: false }).limit(100),
@@ -465,7 +427,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; card_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
     type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
     type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
-      profile: { role: string; account_type: string | null; dorm_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null; line_user_id: string | null; line_friend: boolean };
+      profile: { role: string; account_type: string | null; dorm_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null };
       verifications: V[]; posts: { id: number; dorm_name: string; status: string; kind: string; created_at: string }[];
       requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
     const x = data as X | null;
@@ -485,13 +447,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ['สมัครเมื่อ', x.account ? fmtTime(x.account.created_at) : '-'],
             ['เข้าใช้ล่าสุด', x.account?.last_sign_in_at ? fmtTime(x.account.last_sign_in_at) : '-'],
             ['สถานะบัญชี', x.profile.banned_at ? `ถูกระงับ (${x.profile.ban_reason})` : 'ปกติ'],
-            ['LINE แจ้งเตือน', x.profile.line_user_id ? (x.profile.line_friend ? 'เชื่อมแล้ว รับแจ้งเตือนได้' : 'เชื่อมแล้ว แต่บล็อก OA') : 'ยังไม่เชื่อม'],
             ['จำนวน', `ประกาศ ${x.posts.length} · จอง ${x.requests_made.length} · จ่ายเงิน ${x.payments.length} · ข้อพิพาท ${x.disputes.length} · ข้อความ ${x.support_messages.length}`],
           ]} />
           <div style={{ marginTop: 10 }}><AdminProfileEdit userId={sp.u} p={x.profile} /></div>
           <div style={{ marginTop: 10 }}><PdpaUserTools userId={sp.u} email={x.account?.email ?? ''} isAdmin={x.profile.role === 'admin'} isSelf={sp.u === user!.id} /></div>
         </div>
-        {x.profile.line_user_id && x.profile.line_friend && <div className="box"><h2>ส่ง LINE หาคนนี้</h2><LineAdmin userId={sp.u} userLabel={x.account?.email ?? ''} /></div>}
 
         <div className="box adm"><h2>หลักฐานยืนยันตัวตน</h2>
           {x.verifications.length === 0 && <p className="note">ไม่เคยส่งยืนยันตัวตน</p>}

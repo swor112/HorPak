@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { AREAS } from '@/lib/config';
-import { baht, photoUrl, roomPrice, type Post, type Room } from '@/lib/db';
+import { baht, bedRange, photoUrl, roomPrice, type Post, type Room } from '@/lib/db';
 import { amenityLabel } from '@/lib/amenities';
 import FavButton from './FavButton';
 import { GENDER_L, KIND_L, amenEn, pick, place, type Lang } from '@/lib/i18n';
@@ -17,6 +17,8 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
   const shown = rooms.length ? rooms : p.rooms;
   const lo = Math.min(...shown.map((r) => r.month_price));
   const ask = p.kind === 'resale' ? Math.min(...shown.map((r) => roomPrice(p, r))) : null;
+  const beds = p.kind === 'house' ? bedRange(shown) : null;
+  const bedTxt = beds && (beds.lo === beds.hi ? String(beds.lo) : `${beds.lo}–${beds.hi}`);
   return (
     <div className="item-w">
       <Link href={`/p/${p.id}`} className="item">
@@ -29,6 +31,7 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
           <h3>{p.dorm_name}</h3>
           <div style={{ fontSize: 14, fontWeight: 500 }}>
             {p.kind === 'resale' ? t('ขายต่อสัญญา', 'Lease resale') : p.kind === 'house' ? t(`ว่าง ${free.length} จาก ${rooms.length} หลัง`, `${free.length} of ${rooms.length} houses free`) : t(`ห้องว่าง ${free.length} จาก ${rooms.length} ห้อง`, `${free.length} of ${rooms.length} rooms free`)}
+            {bedTxt && <>{' · '}{t(`${bedTxt} ห้องนอน`, `${bedTxt} bedroom${beds!.hi === 1 ? '' : 's'}`)}</>}
             {' · '}{[...new Set(rooms.map((r) => (r.is_air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'))))].join('/')}
           </div>
           <div className="loc">{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>

@@ -18,6 +18,8 @@ export type Room = {
   id: number; post_id: number; room_no: string; floor: number; is_air: boolean;
   month_price: number; term_price: number | null; deposit: number; extra_cost: number;
   ask_price: number | null; status: RoomStatus;
+  /** จำนวนห้องนอน (เฉพาะบ้านเช่า 1–20) หอ/ขายต่อเป็น null */
+  bedrooms: number | null;
 };
 
 export type Post = {
@@ -57,7 +59,7 @@ export type BlockedTerm = { id: number; term: string; kind: 'gambling' | 'spam' 
 
 export const POST_SELECT =
   'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,amenities_no,gender,admin_hidden,admin_reason,' +
-  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort),reviews(stars)';
+  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort),reviews(stars)';
 
 export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');
 export const fmtTime = (t: string | number) =>
@@ -68,8 +70,20 @@ export const photoUrl = (path: string) =>
 
 /** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
 export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
-/** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของค่าห้อง/เดือน หรือมูลค่าสัญญา */
-export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Room) => Math.max(Math.round(roomPrice(p, r) * s.booking_rate), 1);
+/**
+ * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = ค่าห้อง/เดือน · บ้านเช่า = ค่าเช่าเดือนแรก + เงินประกัน · ขายต่อ = มูลค่าสัญญา
+ * ต้องตรงกับ create_request ในฐานข้อมูล
+ */
+export const bookingBase = (p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
+  p.kind === 'resale' ? r.ask_price ?? r.month_price : p.kind === 'house' ? r.month_price + (r.deposit || 0) : r.month_price;
+/** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของฐานค่าจอง ขั้นต่ำ 1 บาท */
+export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
+  Math.max(Math.round(bookingBase(p, r) * s.booking_rate), 1);
+/** ช่วงจำนวนห้องนอนของบ้านหลายหลัง (ข้ามหลังที่ยังไม่ระบุ) · ไม่มีข้อมูลคืน null */
+export const bedRange = (rooms: Pick<Room, 'bedrooms'>[]) => {
+  const b = rooms.map((r) => r.bedrooms).filter((n): n is number => typeof n === 'number' && n > 0);
+  return b.length ? { lo: Math.min(...b), hi: Math.max(...b) } : null;
+};
 export const pct = (rate: number) => +(rate * 100).toFixed(2);
 
 /** แปลง error จากฐานข้อมูลเป็นข้อความที่อ่านได้ */

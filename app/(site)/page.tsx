@@ -13,7 +13,7 @@ import { KIND_L, amenEn, pick, place } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
-type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; am?: string | string[] };
+type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; bed?: string; am?: string | string[] };
 
 /** ช่วงงบต่อเดือน (บาท) · ไม่มี max = ขึ้นไป */
 const BUDGETS = [
@@ -21,6 +21,13 @@ const BUDGETS = [
   { k: '2000-3000', n: ['2,000 – 3,000 บาท', '฿2,000 – 3,000'], min: 2000, max: 3000 },
   { k: '3000-4000', n: ['3,000 – 4,000 บาท', '฿3,000 – 4,000'], min: 3000, max: 4000 },
   { k: '4000-', n: ['4,000 บาทขึ้นไป', '฿4,000 and up'], min: 4000, max: 0 },
+] as const;
+/** จำนวนห้องนอน (เฉพาะแท็บบ้านเช่า) · 1–3 = ตรงตัว · 4 = 4 ห้องขึ้นไป */
+const BEDS = [
+  { k: '1', n: ['1 ห้องนอน', '1 bedroom'] },
+  { k: '2', n: ['2 ห้องนอน', '2 bedrooms'] },
+  { k: '3', n: ['3 ห้องนอน', '3 bedrooms'] },
+  { k: '4', n: ['4 ห้องนอนขึ้นไป', '4+ bedrooms'] },
 ] as const;
 const SORTS = [['', ['ล่าสุด', 'Newest']], ['lo', ['ราคาต่ำ → สูง', 'Price low → high']], ['hi', ['ราคาสูง → ต่ำ', 'Price high → low']]] as const;
 
@@ -38,17 +45,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
     getAmenities(),
   ]);
+  // ช่องที่ 4 ต่างกันตามแท็บ: บ้านเช่า = จำนวนห้องนอน · แท็บอื่น = ประเภทหอ (g)
+  // อ่านเฉพาะ param ของแท็บปัจจุบัน กันค่าที่ค้างมาจากอีกแท็บกรองผิด
+  const isHouse = f.kind === 'house';
+  const g = !isHouse && (f.g === 'female' || f.g === 'male') ? f.g : '';
+  const bed = isHouse && BEDS.some((x) => x.k === f.bed) ? Number(f.bed) : 0;
   const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
   const data = all.filter((p) =>
     (f.area !== 'city' && f.area !== 'mu' || p.area === f.area)
     && (!f.zone || p.zone === f.zone)
     && (f.kind !== 'rent' && f.kind !== 'house' && f.kind !== 'resale' || p.kind === f.kind)
-    && (f.g !== 'female' && f.g !== 'male' || p.gender === f.g || p.gender === 'mixed')
+    && (!g || p.gender === g || p.gender === 'mixed')
     && am.every((a) => (p.amenities ?? []).includes(a)));
   const lockedSet = new Set<number>(locked);
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
-  // กรองระดับห้อง: แอร์/พัดลม และงบ · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
+  // กรองระดับห้อง: แอร์/พัดลม งบ และจำนวนห้องนอน (บ้านเช่า) · โพสต์ต้องมีห้องที่ตรงเงื่อนไขอย่างน้อย 1 ห้อง
   const bud = BUDGETS.find((x) => x.k === f.b);
   const min = bud?.min ?? 0;
   const max = bud ? bud.max : Number(f.max) || 0; // f.max = ลิงก์แบบเก่า
@@ -57,7 +69,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       p,
       rooms: p.rooms.filter((r) => r.status === 'available'
         && (f.ac !== 'air' || r.is_air) && (f.ac !== 'fan' || !r.is_air)
-        && r.month_price >= min && (!max || r.month_price <= max)),
+        && r.month_price >= min && (!max || r.month_price <= max)
+        && (!bed || (bed >= 4 ? (r.bedrooms ?? 0) >= 4 : r.bedrooms === bed))),
     }))
     .filter((x) => x.rooms.length > 0);
   const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => r.month_price)); // งบ/เรียงราคา ใช้ค่าห้องต่อเดือน ตรงกับราคาบนการ์ด
@@ -70,10 +83,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     const sp = new URLSearchParams();
     Object.entries({ ...f, kind: k }).forEach(([key, v]) => (Array.isArray(v) ? v : [v]).forEach((x) => x && sp.append(key, x)));
     if (k === 'all') sp.delete('kind');
+    // ไม่พาตัวกรองช่องที่ 4 ข้ามแท็บ (ห้องนอนใช้กับบ้านเช่าเท่านั้น · ประเภทหอไม่ใช้กับบ้านเช่า)
+    if (k === 'house') sp.delete('g'); else sp.delete('bed');
     return `/?${sp}`;
   };
 
-  const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.b || f.max || f.g || am.length);
+  const filtered = !!(f.area || f.zone || (f.kind && f.kind !== 'all') || f.ac || f.b || f.max || g || bed || am.length);
   const sortHref = (v: string) => {
     const sp = new URLSearchParams();
     Object.entries({ ...f, sort: v }).forEach(([key, x]) => (Array.isArray(x) ? x : [x]).forEach((y) => y && sp.append(key, y)));
@@ -123,8 +138,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               <select id="sAc" name="ac" defaultValue={f.ac ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="air">{t('ห้องแอร์', 'Air-con')}</option><option value="fan">{t('ห้องพัดลม', 'Fan')}</option></select></div>
             <div><label htmlFor="sMax">{t('งบต่อเดือน', 'Monthly budget')}</label>
               <select id="sMax" name="b" defaultValue={f.b ?? ''}><option value="">{t('ไม่จำกัด', 'Any')}</option>{BUDGETS.map((x) => <option key={x.k} value={x.k}>{pick(lang, x.n)}</option>)}</select></div>
-            <div><label htmlFor="sG">{f.kind === 'house' ? t('ผู้เช่า', 'Tenants') : t('ประเภทหอ', 'Dorm type')}</label>
-              <select id="sG" name="g" defaultValue={f.g ?? ''}><option value="">{t('ทั้งหมด', 'All')}</option><option value="female">{t('รับผู้หญิง', 'Women')}</option><option value="male">{t('รับผู้ชาย', 'Men')}</option></select></div>
+            {isHouse
+              ? <div><label htmlFor="sBed">{t('จำนวนห้องนอน', 'Bedrooms')}</label>
+                <select id="sBed" name="bed" defaultValue={bed ? String(bed) : ''}><option value="">{t('ทั้งหมด', 'All')}</option>{BEDS.map((x) => <option key={x.k} value={x.k}>{pick(lang, x.n)}</option>)}</select></div>
+              : <div><label htmlFor="sG">{t('ประเภทหอ', 'Dorm type')}</label>
+                <select id="sG" name="g" defaultValue={g}><option value="">{t('ทั้งหมด', 'All')}</option><option value="female">{t('รับผู้หญิง', 'Women')}</option><option value="male">{t('รับผู้ชาย', 'Men')}</option></select></div>}
             <button className="btn sx-go"><Icon name="search" size={20} />{t('ค้นหา', 'Search')}</button>
           </div>
           <details className="amen-filter" open={am.length > 0}>

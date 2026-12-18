@@ -17,7 +17,7 @@
 | กติกาเงิน/เวลา | `lib/fees.ts`, `lib/deadline.ts`, ตั้งค่าจริงในตาราง `app_settings` |
 | ความปลอดภัยฝั่งเว็บ | `lib/safe-next.ts` (กัน open redirect), `lib/image.ts` (ตรวจหัวไฟล์รูป), `lib/md.tsx` (markdown ปลอดภัย), `next.config.ts` (security headers) |
 | ฐานข้อมูล | `supabase/migrations/*.sql` · เทสต์ SQL `supabase/tests/rules_test.sql` (รันใน SQL Editor, จบด้วย ROLLBACK) |
-| edge functions (Deno) | `supabase/functions/slip` (SlipOK), `line`, `pdpa` — ใช้ service role, ตั้ง secret ใน Supabase |
+| edge functions (Deno) | `supabase/functions/slip` (SlipOK), `pdpa` — ใช้ service role, ตั้ง secret ใน Supabase |
 | เทสต์ | `tests/*.test.ts(x)` (vitest, alias `@/`) |
 | session | `proxy.ts` (Next 16 เปลี่ยน middleware → proxy) |
 

@@ -130,12 +130,12 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         )}
 
         <div className="box"><h2>{p.kind === 'house' ? t('เลือกหลัง', 'Choose a house') : p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
-          <table className="rooms-t"><thead><tr><th>{unitL}</th><th>{hs ? t('จำนวนชั้น', 'Storeys') : t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{hs ? t('ค่าเช่า/เดือน', 'Rent/month') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
+          <table className="rooms-t"><thead><tr><th>{unitL}</th>{hs && <th>{t('ห้องนอน', 'Bedrooms')}</th>}<th>{hs ? t('จำนวนชั้น', 'Storeys') : t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{hs ? t('ค่าเช่า/เดือน', 'Rent/month') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));
               return (
                 <tr key={r.id} className={r.id === picked?.id ? 'on' : ''}>
-                  <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td><td>{r.floor}</td><td>{ac(r.is_air)}</td>
+                  <td><Link href={`/p/${p.id}?room=${r.id}`}><b>{r.room_no}</b></Link></td>{hs && <td>{r.bedrooms ?? '-'}</td>}<td>{r.floor}</td><td>{ac(r.is_air)}</td>
                   {p.kind === 'resale' && <td><b>{baht(roomPrice(p, r))} {t('บ.', '฿')}</b></td>}<td>{baht(r.month_price)} {t('บ.', '฿')}</td><td>{baht(r.deposit)} {t('บ.', '฿')}</td>
                   <td>{r.status === 'rented' ? <span className="pill red">{t('เต็ม', 'Taken')}</span>
                     : r.status === 'reserved' ? <span className="pill resv">{t('ติดจอง', 'Reserved')}{me?.status === 'open' ? t(' (คุณจอง)', ' (yours)') : ''}</span>
@@ -183,7 +183,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {picked && <>
           {p.kind === 'resale' && <div className="note" style={{ margin: 0 }}>{t('มูลค่าสัญญา (ราคาขายต่อ)', 'Lease price (resale)')}</div>}
           <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? t('บาท', '฿') : t('บาท/เดือน', '฿/month')}</small></div>
-          <div className="note" style={{ margin: 0 }}>{unitL} {picked.room_no} · {ac(picked.is_air)} {hs ? t(`${picked.floor} ชั้น`, `${picked.floor} storey${picked.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {picked.floor}</>}{p.kind === 'resale' && <> · {t('ค่าห้อง', 'rent')} {t(`${baht(picked.month_price)} บาท/เดือน`, `฿${baht(picked.month_price)}/month`)}</>} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
+          <div className="note" style={{ margin: 0 }}>{unitL} {picked.room_no}{hs && picked.bedrooms ? <> · {t(`${picked.bedrooms} ห้องนอน`, `${picked.bedrooms} bedroom${picked.bedrooms === 1 ? '' : 's'}`)}</> : null} · {ac(picked.is_air)} {hs ? t(`${picked.floor} ชั้น`, `${picked.floor} storey${picked.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {picked.floor}</>}{p.kind === 'resale' && <> · {t('ค่าห้อง', 'rent')} {t(`${baht(picked.month_price)} บาท/เดือน`, `฿${baht(picked.month_price)}/month`)}</>} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
           <RequestBox
             loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'} house={hs}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}

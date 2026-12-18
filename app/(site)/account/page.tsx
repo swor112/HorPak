@@ -5,13 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
-import LineConnect from '@/components/site/LineConnect';
 import { useT } from '@/components/site/LangProvider';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
 type P = {
   id: string; account_type: AcctType | null; nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null;
-  verified_name: string | null; verify_status: string; line_user_id: string | null; line_friend: boolean;
+  verified_name: string | null; verify_status: string;
 };
 const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ/บ้านเช่า', 'Dorm/house owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
 const VS: Record<string, [string, string]> = { none: ['ยังไม่ยืนยัน', 'Not verified'], pending: ['รอทีมงานตรวจ', 'Waiting for review'], approved: ['ผ่านแล้ว', 'Verified'], rejected: ['ไม่ผ่าน', 'Rejected'] };
@@ -34,7 +33,7 @@ export default function AccountPage() {
       if (!user) return router.replace('/login?next=/account');
       setEmail(user.email ?? '');
       const { data } = await sb.from('profiles')
-        .select('id,account_type,nickname,phone,line_id,dorm_name,verified_name,verify_status,line_user_id,line_friend').eq('id', user.id).single();
+        .select('id,account_type,nickname,phone,line_id,dorm_name,verified_name,verify_status').eq('id', user.id).single();
       const p = data as P;
       setMe(p);
       setF({ type: p.account_type ?? 'seeker', name: p.nickname ?? '', phone: p.phone ?? '', line: p.line_id ?? '', dorm: p.dorm_name ?? '' });
@@ -105,7 +104,6 @@ export default function AccountPage() {
         )}
       </div>
 
-      {me.verify_status === 'approved' && <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after="/account" />}
     </div>
   );
 }

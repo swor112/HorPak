@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
-import LineConnect from '@/components/site/LineConnect';
 import { NotImageError, VERIFY_MAX_BYTES, fmtSize, shrinkImage, sniffFile } from '@/lib/image';
 import { useT } from '@/components/site/LangProvider';
 import { fixed } from '@/lib/i18n';
 
-type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; line_user_id: string | null; line_friend: boolean };
+type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null };
 
 
 /** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 200 KB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
@@ -73,7 +72,7 @@ function VerifyForm() {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return router.replace(`/login?next=/verify?kind=${back}`);
-      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id,line_user_id,line_friend').eq('id', user.id).single();
+      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single();
       setMe(data as Profile);
       // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
       if (data) { setName(data.nickname ?? ''); setPhone(data.phone ?? ''); setLine(data.line_id ?? ''); }
@@ -86,16 +85,15 @@ function VerifyForm() {
 
   if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
 
-  // อนุมัติแล้ว: แนะนำเชื่อม LINE ก่อนไปลงประกาศ
+  // อนุมัติแล้ว: ไปลงประกาศได้เลย
   if (me.verify_status === 'approved') return (
     <div className="wrap form" style={{ maxWidth: 560 }}>
       <div className="alert ok">{tx('ทีมงานอนุมัติตัวตนแล้ว', 'Your identity is approved')} ({me.verified_name})</div>
-      <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after={`/post/new?kind=${back}`} skipHref={`/post/new?kind=${back}`} />
-      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
+      <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>
     </div>
   );
   if (me.verify_status === 'pending') return (
-    <div className="wrap form"><div className="alert lock-a"><b>{tx('ได้รับข้อมูลแล้ว', 'We got your details')}</b><br />{tx('ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้เพื่อเชื่อม LINE รับแจ้งเตือนคนสนใจห้อง แล้วลงประกาศได้เลย', 'Our team reviews within 24 hours. Once approved, come back here to connect LINE for alerts, then post your listing.')}</div></div>
+    <div className="wrap form"><div className="alert lock-a"><b>{tx('ได้รับข้อมูลแล้ว', 'We got your details')}</b><br />{tx('ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้แล้วลงประกาศได้เลย', 'Our team reviews within 24 hours. Once approved, come back here and post your listing.')}</div></div>
   );
 
   const submit = async () => {

@@ -65,7 +65,7 @@ function PostForm() {
       <p className="note" style={{ marginBottom: 16 }}>{tx('ลงฟรี ไม่มีค่าบริการ เลือกก่อนว่าจะลงแบบไหน', 'Free, no fees. First choose the listing type.')}</p>
       <div className="who">
         <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
-        <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ เหมือนหอพัก`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee online, same as dorms`)}</em></button>
+        <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของค่าเช่าเดือนแรก + เงินประกัน ผ่านเว็บ`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee of the first month's rent + deposit online`)}</em></button>
         <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
       </div>
     </div>
@@ -82,11 +82,13 @@ function PostForm() {
 
   const rs = kind === 'resale';
   const ask0 = Number(rooms[0]?.ask_price) || 0;
+  // บ้านเช่า: ฐานค่าจอง = ค่าเช่าเดือนแรก + เงินประกัน (ตรงกับ bookingBase ใน lib/db.ts)
+  const house0 = (Number(rooms[0]?.month_price) || 0) + (Number(rooms[0]?.deposit) || 0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang)];
+    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang, kind === 'house')];
     if (rs && !end) miss.push(tx('วันสิ้นสุดสัญญา', 'lease end date'));
     if (rs && !consent) miss.push(tx('ความยินยอมจากหอพัก', 'dorm consent'));
     if (!photos.length) miss.push(tx('รูปห้อง', 'room photos'));
@@ -105,7 +107,7 @@ function PostForm() {
       }).select('id').single();
       if (error) throw error;
       postId = post.id;
-      const { error: e2 } = await sb.from('rooms').insert(rooms.map((r) => ({ post_id: post.id, ...roomToRow(r, rs) })));
+      const { error: e2 } = await sb.from('rooms').insert(rooms.map((r) => ({ post_id: post.id, ...roomToRow(r, rs, kind === 'house') })));
       if (e2) throw e2;
       const t = Date.now();
       const paths: string[] = [];
@@ -137,6 +139,7 @@ function PostForm() {
         <div className="sec"><h3><span>3</span>{rs ? tx('ห้องและสัญญา', 'Room & lease') : tx(`ห้อง (${rooms.length})`, `Rooms (${rooms.length})`)}</h3><div className="in">
           {!rs && <p className="note" style={{ marginTop: 0 }}>{tx('มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ', 'When a room is booked, only that room is held; the others stay bookable.')}</p>}
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} house={kind === 'house'} />
+          {kind === 'house' && <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของค่าเช่าเดือนแรก + เงินประกัน ผ่านเว็บ`, `You pay no fee · the booker pays a ${pct(s.booking_rate)}% booking fee of the first month's rent + deposit online`)}{Number(rooms[0]?.month_price) > 0 && <> {tx('เช่น หลังแรก', 'e.g. first house')} = <b>{tx(`${baht(Math.max(Math.round(house0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(house0 * s.booking_rate), 1))}`)}</b></>}</div>}
           {rs && <>
             <div className="fee">{tx(`คุณไม่ต้องจ่ายค่าบริการ · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญา`, `You pay no fee · the taker pays a ${pct(s.booking_rate)}% booking fee of the lease price`)}{ask0 > 0 && <> = <b>{tx(`${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))} บาท`, `฿${baht(Math.max(Math.round(ask0 * s.booking_rate), 1))}`)}</b></>} {tx('ผ่านเว็บ และใช้ยอดนี้ลดค่าสัญญาได้', 'online, deducted from the lease price')}</div>
             <label htmlFor="pend" style={{ marginTop: 10 }}>{tx('สัญญาสิ้นสุด', 'Lease ends')} <em>*</em></label><input id="pend" type="month" value={end} onChange={(e) => setEnd(e.target.value)} />

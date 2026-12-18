@@ -111,7 +111,7 @@ function Welcome() {
         </button>
       </form>
       {seller && me.verify_status !== 'approved' && (
-        <p className="note" style={{ marginTop: 12 }}>{tx('ขั้นต่อไป: ยืนยันตัวตน → ทีมงานอนุมัติภายใน 24 ชม. → เชื่อม LINE เพื่อรับแจ้งเตือนเมื่อมีคนสนใจห้อง', 'Next: verify your identity → our team approves within 24 h → connect LINE to get alerts when someone is interested')}</p>
+        <p className="note" style={{ marginTop: 12 }}>{tx('ขั้นต่อไป: ยืนยันตัวตน → ทีมงานอนุมัติภายใน 24 ชม. → ลงประกาศได้เลย', 'Next: verify your identity → our team approves within 24 h → post your listing')}</p>
       )}
     </div></div>
   );
