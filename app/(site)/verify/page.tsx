@@ -49,7 +49,11 @@ const ext = (f: File) => (f.type === 'application/pdf' ? 'pdf' : 'jpg');
 /** ยืนยันตัวตนผู้ลงประกาศ: รูปคู่บัตร + รหัส → แอดมินตรวจภายใน 24 ชม. */
 function VerifyForm() {
   const router = useRouter();
-  const kind = useSearchParams().get('kind') === 'resale' ? 'resale' : 'rent';
+  const kp = useSearchParams().get('kind');
+  // บ้านเช่ายืนยันตัวตนแบบเจ้าของ (rent) แต่ยืนยันเสร็จต้องพากลับไปฟอร์มบ้านเช่า
+  const kind = kp === 'resale' ? 'resale' : 'rent';
+  const house = kp === 'house';
+  const back = house ? 'house' : kind;
   const sb = useMemo(() => createClient(), []);
   const { lang, t: tx } = useT();
   // รหัสออกโดยเซิร์ฟเวอร์ (ผู้ใช้เลือกเองไม่ได้) กันการใช้รูปคู่บัตรที่ขโมยมา
@@ -68,7 +72,7 @@ function VerifyForm() {
   useEffect(() => {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace(`/login?next=/verify?kind=${kind}`);
+      if (!user) return router.replace(`/login?next=/verify?kind=${back}`);
       const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id,line_user_id,line_friend').eq('id', user.id).single();
       setMe(data as Profile);
       // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
@@ -78,7 +82,7 @@ function VerifyForm() {
         setCode((c as string) ?? '');
       }
     })();
-  }, [sb, router, kind]);
+  }, [sb, router, back]);
 
   if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
 
@@ -86,8 +90,8 @@ function VerifyForm() {
   if (me.verify_status === 'approved') return (
     <div className="wrap form" style={{ maxWidth: 560 }}>
       <div className="alert ok">{tx('ทีมงานอนุมัติตัวตนแล้ว', 'Your identity is approved')} ({me.verified_name})</div>
-      <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after={`/post/new?kind=${kind}`} skipHref={`/post/new?kind=${kind}`} />
-      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${kind}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
+      <LineConnect linked={!!me.line_user_id} friend={me.line_friend} after={`/post/new?kind=${back}`} skipHref={`/post/new?kind=${back}`} />
+      {me.line_user_id && me.line_friend && <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
     </div>
   );
   if (me.verify_status === 'pending') return (
@@ -158,9 +162,9 @@ function VerifyForm() {
           </ol></div>
         <label htmlFor="vselfie">{tx('รูปถ่ายคู่บัตรประชาชน', 'Selfie with ID card')} <em>*</em></label>
         <FilePick id="vselfie" accept="image/jpeg,image/png,image/webp" file={selfie} onFile={setSelfie} />
-        <div className="howto"><b>3. {kind === 'resale' ? tx('สัญญาเช่า', 'Lease contract') : tx('หลักฐานความเป็นเจ้าของหอ', 'Proof of dorm ownership')}</b></div>
+        <div className="howto"><b>3. {kind === 'resale' ? tx('สัญญาเช่า', 'Lease contract') : house ? tx('หลักฐานความเป็นเจ้าของบ้าน', 'Proof of house ownership') : tx('หลักฐานความเป็นเจ้าของหอ', 'Proof of dorm ownership')}</b></div>
         <label htmlFor="vdoc">
-          {kind === 'resale' ? <>{tx('สัญญาเช่า (ชื่อตรงกับบัตร)', 'Lease contract (name matches ID)')} <em>*</em></> : tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (building electricity bill or dorm license) · optional, earns the "Dorm verified" badge')}
+          {kind === 'resale' ? <>{tx('สัญญาเช่า (ชื่อตรงกับบัตร)', 'Lease contract (name matches ID)')} <em>*</em></> : house ? tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟ หรือสำเนาโฉนด/ทะเบียนบ้าน) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (electricity bill, or a copy of the title deed / house registration) · optional, earns the "Property verified" badge') : tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (building electricity bill or dorm license) · optional, earns the "Dorm verified" badge')}
         </label>
         <FilePick id="vdoc" accept="image/jpeg,image/png,image/webp,application/pdf" file={doc} onFile={setDoc} pdf />
         <p className="note">{tx('ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง ผ่าน: เก็บตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ลบอัตโนมัติใน 90 วัน เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก', 'Reviewed by our team within 24 hours · these photos and details are stored privately as anti-fraud evidence. Approved: kept while your account is active · Rejected: deleted automatically within 90 days. Only admins can open them and every access is logged.')}</p>

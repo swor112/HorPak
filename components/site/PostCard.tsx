@@ -38,7 +38,7 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
             {note}
             {free.length === 0 && <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span>}
             {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
-            {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', 'Dorm verified')}</span>}
+            {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', p.kind === 'house' ? 'Property verified' : 'Dorm verified')}</span>}
             {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} {t('รีวิว', 'reviews')})</span>}
           </div>
         </div>

@@ -9,13 +9,13 @@ import { ROOM_L, pick as pickL } from '@/lib/i18n';
 import { useT } from './LangProvider';
 
 type Booking = { id: number; nickname: string; fee: number | null };
-type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Booking | null; holdH: number };
+type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Booking | null; holdH: number; house?: boolean };
 
 /**
  * เจ้าของโพสต์ตั้งสถานะห้องเอง: ว่าง / ติดจอง / เต็ม
  * ถ้ามีผู้จองที่ชำระค่าจองแล้ว แล้วจะเปลี่ยนเป็นเต็มหรือว่าง → แสดงข้อมูลติดต่อผู้จองให้แจ้งลูกค้าก่อน
  */
-export default function RoomStatusControl({ roomId, roomNo, status, booking, holdH }: Props) {
+export default function RoomStatusControl({ roomId, roomNo, status, booking, holdH, house = false }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
@@ -24,6 +24,10 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
   const [told, setTold] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // บ้านเช่านับเป็น "หลัง"
+  const uth = house ? 'หลัง' : 'ห้อง';
+  const uen = house ? 'house' : 'room';
+  const Uen = house ? 'House' : 'Room';
 
   const run = async (st: RoomStatus, refund: boolean) => {
     setBusy(true); setErr('');
@@ -46,15 +50,15 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
       }
       return;
     }
-    const msg = st === 'rented' ? t(`ตั้งห้อง ${roomNo} เป็น "เต็ม"? คนอื่นจะจองไม่ได้`, `Set room ${roomNo} to "Taken"? Others will not be able to book it.`)
-      : st === 'reserved' ? t(`ตั้งห้อง ${roomNo} เป็น "ติดจอง"? คนอื่นจะจองไม่ได้ (ครบ ${holdH} ชม. ระบบเปลี่ยนเป็นเต็มให้เอง)`, `Set room ${roomNo} to "Reserved"? Others will not be able to book it (after ${holdH} h it becomes Taken automatically).`)
-      : t(`ตั้งห้อง ${roomNo} เป็น "ว่าง"? คนอื่นจองได้ทันที`, `Set room ${roomNo} to "Available"? Others can book it right away.`);
+    const msg = st === 'rented' ? t(`ตั้ง${uth} ${roomNo} เป็น "เต็ม"? คนอื่นจะจองไม่ได้`, `Set ${uen} ${roomNo} to "Taken"? Others will not be able to book it.`)
+      : st === 'reserved' ? t(`ตั้ง${uth} ${roomNo} เป็น "ติดจอง"? คนอื่นจะจองไม่ได้ (ครบ ${holdH} ชม. ระบบเปลี่ยนเป็นเต็มให้เอง)`, `Set ${uen} ${roomNo} to "Reserved"? Others will not be able to book it (after ${holdH} h it becomes Taken automatically).`)
+      : t(`ตั้ง${uth} ${roomNo} เป็น "ว่าง"? คนอื่นจองได้ทันที`, `Set ${uen} ${roomNo} to "Available"? Others can book it right away.`);
     if (window.confirm(msg)) run(st, false);
   };
 
   return (
     <div>
-      <div className="rstat" role="group" aria-label={t(`สถานะห้อง ${roomNo}`, `Room ${roomNo} status`)}>
+      <div className="rstat" role="group" aria-label={t(`สถานะ${uth} ${roomNo}`, `${Uen} ${roomNo} status`)}>
         {(['available', 'reserved', 'rented'] as RoomStatus[]).map((st) => (
           <button key={st} type="button" disabled={busy} className={`${st}${st === status ? ' on' : ''}`} aria-pressed={st === status} onClick={() => pick(st)}>{pickL(lang, ROOM_L[st])}</button>
         ))}
@@ -63,9 +67,9 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
 
       <div className={`modal${target ? ' on' : ''}`} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setTarget(null); }}>
         {target && booking && <div className="mbox">
-          <h3 style={{ marginTop: 0 }}>{target === 'rented' ? t(`ห้อง ${roomNo} เต็มแล้ว?`, `Room ${roomNo} is taken?`) : t(`เปิดห้อง ${roomNo} ให้ว่าง?`, `Make room ${roomNo} available?`)}</h3>
-          <div className="alert">{t('ห้องนี้มีลูกค้าจองและชำระค่าจองแล้ว', 'A customer has booked this room and paid')} <b>{t(`${baht(booking.fee)} บาท`, `฿${baht(booking.fee)}`)}</b>
-            {target === 'rented' ? t(' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. If it was taken elsewhere, please tell the customer first; their fee is refunded in full.') : t(' การเปิดห้องให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. Making it available cancels this booking. Please tell the customer first; their fee is refunded in full.')}</div>
+          <h3 style={{ marginTop: 0 }}>{target === 'rented' ? t(`${uth} ${roomNo} เต็มแล้ว?`, `${Uen} ${roomNo} is taken?`) : t(`เปิด${uth} ${roomNo} ให้ว่าง?`, `Make ${uen} ${roomNo} available?`)}</h3>
+          <div className="alert">{t(house ? 'บ้านหลังนี้มีลูกค้าจองและชำระค่าจองแล้ว' : 'ห้องนี้มีลูกค้าจองและชำระค่าจองแล้ว', `A customer has booked this ${uen} and paid`)} <b>{t(`${baht(booking.fee)} บาท`, `฿${baht(booking.fee)}`)}</b>
+            {target === 'rented' ? t(house ? ' ถ้าบ้านมีผู้เช่าจากที่อื่นแล้ว กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน' : ' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. If it was taken elsewhere, please tell the customer first; their fee is refunded in full.') : t(` การเปิด${house ? 'บ้าน' : 'ห้อง'}ให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน`, '. Making it available cancels this booking. Please tell the customer first; their fee is refunded in full.')}</div>
           <div className="lock open">
             <div className="row"><span>{t('ลูกค้า', 'Customer')}</span><span>{contact?.name ?? booking.nickname}</span></div>
             <div className="row"><span>{t('โทร', 'Phone')}</span><span>{contact ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : '...'}</span></div>

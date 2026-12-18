@@ -36,7 +36,7 @@ export default async function Header() {
       holds = list.filter((r) => r.rooms).map((r) => ({
         id: r.id, deadline: r.student_deadline, pending: pending.has(r.id),
         href: `/p/${r.rooms!.post_id}?room=${r.room_id}`,
-        label: `${r.rooms!.posts.dorm_name} ${r.rooms!.posts.kind === 'resale' ? t('(ขายต่อสัญญา)', '(lease resale)') : t(`ห้อง ${r.rooms!.room_no}`, `room ${r.rooms!.room_no}`)}`,
+        label: `${r.rooms!.posts.dorm_name} ${r.rooms!.posts.kind === 'resale' ? t('(ขายต่อสัญญา)', '(lease resale)') : r.rooms!.posts.kind === 'house' ? t(`หลัง ${r.rooms!.room_no}`, `house ${r.rooms!.room_no}`) : t(`ห้อง ${r.rooms!.room_no}`, `room ${r.rooms!.room_no}`)}`,
       }));
     }
   }

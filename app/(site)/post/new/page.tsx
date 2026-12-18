@@ -76,7 +76,7 @@ function PostForm() {
       <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
       {vst === 'pending'
         ? <div className="alert lock-a"><b>{tx('ทีมงานกำลังตรวจตัวตน', 'Our team is reviewing your identity')}</b> {tx('ปกติไม่เกิน 24 ชม. ผ่านแล้วลงประกาศได้เลย', 'usually within 24 hours. You can post once approved.')}</div>
-        : <div className="alert"><b>{tx('ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน', 'Verify your identity before your first listing')}</b> {tx('ทำครั้งเดียว', '(one time only)')}<br /><Link className="btn" href={`/verify?kind=${kind === 'house' ? 'rent' : kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>{tx('ยืนยันตัวตน', 'Verify identity')}</Link></div>}
+        : <div className="alert"><b>{tx('ก่อนลงประกาศครั้งแรก ต้องยืนยันตัวตนก่อน', 'Verify your identity before your first listing')}</b> {tx('ทำครั้งเดียว', '(one time only)')}<br /><Link className="btn" href={`/verify?kind=${kind}`} style={{ marginTop: 10, display: 'inline-flex' }}>{tx('ยืนยันตัวตน', 'Verify identity')}</Link></div>}
     </div>
   );
 

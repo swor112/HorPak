@@ -4,14 +4,14 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
-import { errText } from '@/lib/db';
+import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
 import { SERVICES, SERVICE_KEYS, type ServiceKey, type ServicePartner } from '@/lib/services';
 
-type Form = { service: ServiceKey; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; sort: string; active: boolean };
-const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: true });
+type Form = { service: ServiceKey; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; sort: string; active: boolean; consent: boolean };
+const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: true, consent: false });
 const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', zones: p.zones ?? [],
-  phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active });
+  phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active, consent: !!p.consent_at });
 
 /** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
 export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
@@ -28,14 +28,18 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
     const { error } = await sb.rpc('admin_save_service_partner', {
       p_id: id, p_service: v.service, p_name: v.name, p_detail: v.detail, p_price: v.price, p_zones: v.zones,
       p_phone: v.phone, p_line: v.line, p_sort: Number(v.sort) || 100, p_active: v.active,
+      // PDPA: เปิดแสดงได้ต่อเมื่อพาร์ทเนอร์ยินยอมแล้ว (ฐานข้อมูลบันทึกเวลายินยอมครั้งแรกเอง)
+      p_consent: v.consent,
     });
     setBusy(false);
     if (error) { setErr(errText(error)); return false; }
     await refreshAll(); router.refresh();
     return true;
   };
+  const consentAt = edit ? items.find((x) => x.id === edit)?.consent_at ?? null : null;
   const submit = async () => {
-    if (!f.zones.length) return setErr('เลือกโซนที่ให้บริการอย่างน้อย 1 โซน'); if (await save(edit, f)) { setEdit(null); setF(blank()); } };
+    if (!f.zones.length) return setErr('เลือกโซนที่ให้บริการอย่างน้อย 1 โซน');
+    if (f.active && !f.consent) return setErr('ต้องได้รับความยินยอมจากพาร์ทเนอร์ก่อนเปิดแสดงบนเว็บ ติ๊กช่องยินยอม หรือบันทึกแบบซ่อนไว้ก่อน'); if (await save(edit, f)) { setEdit(null); setF(blank()); } };
   const del = async (p: ServicePartner) => {
     if (!window.confirm(`ลบ "${p.name}"?`)) return;
     setBusy(true); setErr('');
@@ -59,7 +63,7 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
               <td className="note">{[p.phone, p.line_id && `LINE ${p.line_id}`].filter(Boolean).join(' · ')}</td>
               <td>{p.sort}</td>
               <td><button type="button" className={`pill ${p.active ? 'ok' : 'red'}`} style={{ border: 0, cursor: 'pointer' }} disabled={busy}
-                onClick={() => save(p.id, { ...toForm(p), active: !p.active })}>{p.active ? 'แสดงอยู่' : 'ซ่อน'}</button></td>
+                onClick={() => (!p.active && !p.consent_at ? setErr(`"${p.name}" ยังไม่มีความยินยอมจากพาร์ทเนอร์ กด "แก้" แล้วติ๊กช่องยินยอมก่อนเปิดแสดง`) : save(p.id, { ...toForm(p), active: !p.active }))}>{p.active ? 'แสดงอยู่' : 'ซ่อน'}</button></td>
               <td style={{ display: 'flex', gap: 6 }}>
                 <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => { setEdit(p.id); setF(toForm(p)); }}>แก้</button>
                 <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => del(p)}>ลบ</button>
@@ -89,6 +93,10 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
               </label>))}</div>
           </div>
         ))}
+        {consentAt
+          ? <p className="note" style={{ marginTop: 10 }}>พาร์ทเนอร์ยินยอมให้แสดงชื่อ เบอร์ และ LINE บนเว็บแล้วเมื่อ {fmtTime(consentAt)}</p>
+          : <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} /> พาร์ทเนอร์ยินยอมให้แสดงชื่อ เบอร์ และ LINE บนเว็บแล้ว</label>}
+        <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} /> เปิดแสดงที่หน้า /services</label>
         <label htmlFor="svD" style={{ marginTop: 10 }}>รายละเอียด</label>
         <textarea id="svD" maxLength={500} rows={3} value={f.detail} onChange={(e) => set('detail', e.target.value)} placeholder="เช่น มีรถกระบะ 2 คัน ช่วยยกของ ห่อของให้" />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

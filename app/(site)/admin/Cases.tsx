@@ -222,7 +222,7 @@ export function AdminProfileEdit({ userId, p }: { userId: string; p: EditP }) {
         <div><label htmlFor="e-dn">ชื่อหอ</label><input id="e-dn" maxLength={120} value={v.dorm_name} onChange={set('dorm_name')} /></div>
         <div><label htmlFor="e-at">ประเภทบัญชี</label>
           <select id="e-at" value={v.account_type} onChange={set('account_type')}>
-            <option value="">ไม่ระบุ</option><option value="seeker">หาห้อง</option><option value="owner">เจ้าของหอ</option><option value="resale">ขายต่อสัญญา</option>
+            <option value="">ไม่ระบุ</option><option value="seeker">หาห้อง</option><option value="owner">เจ้าของหอ/บ้านเช่า</option><option value="resale">ขายต่อสัญญา</option>
           </select></div>
       </div>
       <p className="note">ทุกช่องที่แก้จะถูกบันทึกว่าแอดมินคนไหนแก้ ค่าเดิมคืออะไร</p>

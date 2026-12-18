@@ -10,7 +10,7 @@ import { useT } from '@/components/site/LangProvider';
 type AcctType = 'seeker' | 'owner' | 'resale';
 type P = { id: string; account_type: AcctType | null; nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null; verify_status: string; role: string };
 
-const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ', 'Dorm owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
+const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ/บ้านเช่า', 'Dorm/house owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
 
 /** หลังล็อกอิน Google: กรอกข้อมูลที่ยังขาด → หาห้องกลับไปหน้าที่มา · คนลงประกาศไปยืนยันตัวตนต่อ */
 function Welcome() {
@@ -64,7 +64,7 @@ function Welcome() {
     const tel = phone.replace(/[^0-9]/g, '');
     const miss = [];
     if (!name.trim()) miss.push(seller ? tx('ชื่อ-นามสกุล', 'full name') : tx('ชื่อเล่น', 'nickname'));
-    if (type === 'owner' && !dorm.trim()) miss.push(tx('ชื่อหอพัก', 'dorm name'));
+    if (type === 'owner' && !dorm.trim()) miss.push(tx('ชื่อหอพัก/บ้านเช่า', 'dorm or house name'));
     if (!/^0\d{8,9}$/.test(tel)) miss.push(tx('เบอร์โทร (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'phone (9–10 digits starting with 0)'));
     if (!line.trim()) miss.push('LINE ID');
     if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
@@ -93,7 +93,7 @@ function Welcome() {
         <label htmlFor="wname">{seller ? tx('ชื่อ-นามสกุล', 'Full name') : tx('ชื่อเล่น', 'Nickname')} <em>*</em></label>
         <input id="wname" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={seller ? tx('ตามบัตรประชาชน ใช้ตอนยืนยันตัวตน', 'As on your ID card, used for verification') : tx('ให้เจ้าของหอเรียกได้', 'What the owner can call you')} />
         {type === 'owner' && <>
-          <label htmlFor="wdorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก', 'Dorm name')} <em>*</em></label>
+          <label htmlFor="wdorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก/บ้านเช่า', 'Dorm or house name')} <em>*</em></label>
           <input id="wdorm" maxLength={120} value={dorm} onChange={(e) => setDorm(e.target.value)} />
         </>}
         <div className="grid2" style={{ marginTop: 10, marginBottom: 0 }}>

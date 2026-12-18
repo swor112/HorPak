@@ -68,7 +68,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         <div className="alert red"><b>{t(`${adminHidden.length} ประกาศถูกแอดมินซ่อน`, `${adminHidden.length} listing(s) hidden by admin`)}</b> · {t('ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว', 'see the reason below · fixed it?')} <Link href="/support">{t('แจ้งแอดมินให้ตรวจอีกครั้ง', 'Ask admin to re-check')}</Link></div>
       )}
       <div className="stats">
-        <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>{tab === 'resale' ? t('สัญญาในประกาศ', 'Leases listed') : t('ห้องในประกาศ', 'Rooms listed')}</span></div>
+        <div><b>{posts.reduce((n, p) => n + p.rooms.length, 0)}</b><span>{tab === 'resale' ? t('สัญญาในประกาศ', 'Leases listed') : t('ห้อง/หลังในประกาศ', 'Rooms/houses listed')}</span></div>
         <div><b>{reqs.length}</b><span>{t('การจอง', 'Bookings')}</span></div>
         <div><b>{paid.length}</b><span>{t('ติดจอง (ชำระค่าจองแล้ว)', 'Reserved (fee paid)')}</span></div>
       </div>
@@ -86,7 +86,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {p.kind === 'house' ? t('หลัง', p.rooms.length === 1 ? 'house' : 'houses') : t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
 </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link>
@@ -95,9 +95,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
             </div>
             <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
               {p.rooms.map((r) => (
-                <tr key={r.id}><td>{t('ห้อง', 'Room')} {r.room_no}</td><td>{ac(r.is_air)} {t('ชั้น', 'floor')} {r.floor}</td><td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td>
+                <tr key={r.id}><td>{p.kind === 'house' ? t('หลัง', 'House') : t('ห้อง', 'Room')} {r.room_no}</td><td>{ac(r.is_air)} {p.kind === 'house' ? t(`${r.floor} ชั้น`, `${r.floor} storey${r.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {r.floor}</>}</td><td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td>
                   <td>{openBy.has(r.id) ? <span className="note">{t('จองโดย', 'Booked by')} {khun(openBy.get(r.id)!.nickname)}</span> : lockedSet.has(r.id) ? <span className="pill lockp">{t('มีคนกำลังชำระค่าจอง', 'Someone is paying the fee')}</span> : null}</td>
-                  <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h}
+                  <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h} house={p.kind === 'house'}
                     booking={openBy.has(r.id) ? { id: openBy.get(r.id)!.id, nickname: openBy.get(r.id)!.nickname, fee: openBy.get(r.id)!.student_fee } : null} /></td></tr>
               ))}
             </tbody></table>
@@ -110,10 +110,11 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {reqs.length === 0 && <p className="note">{t('ยังไม่มีการจอง', 'No bookings yet')}</p>}
         {reqs.map((q) => {
           const x = roomOf(q.room_id); if (!x) return null;
-          const item = x.p.kind === 'resale' ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
+          const item = x.p.kind === 'resale' ? t('ค่าสัญญา', 'lease price') : x.p.kind === 'house' ? t('ค่าเช่า', 'rent') : t('ค่าห้อง', 'rent');
+          const hs = x.p.kind === 'house';
           return (
             <div className="ord" key={q.id} style={{ display: 'block' }}>
-              <div><b>{khun(q.nickname)}</b> {t('จองห้อง', 'booked room')} {x.r.room_no} ({x.p.dorm_name}){q.move_month && <> · {t('ย้ายเข้า', 'move-in')} {q.move_month}</>}{q.budget && <> · {t('งบ', 'budget')} {q.budget}</>}<br />
+              <div><b>{khun(q.nickname)}</b> {hs ? t('จองหลัง', 'booked house') : t('จองห้อง', 'booked room')} {x.r.room_no} ({x.p.dorm_name}){q.move_month && <> · {t('ย้ายเข้า', 'move-in')} {q.move_month}</>}{q.budget && <> · {t('งบ', 'budget')} {q.budget}</>}<br />
                 <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(q.created_at)}</span><br />
                 {q.status === 'stpay' && <span className="pill lockp">{t('กำลังชำระค่าจอง · ถึง', 'Paying booking fee · until')} {fmtTime(q.student_deadline!)}</span>}
                 {q.status === 'open' && <span className="pill resv">{t(`ติดจอง · ชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว`, `Reserved · ฿${baht(q.student_fee)} fee paid`)}</span>}
@@ -125,8 +126,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <div className="perk" style={{ margin: '8px 0' }}>{t('รหัสการจอง', 'Booking code')} <b>{q.discount_code}</b> · {t(`ผู้จองชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว ใช้ลด${item}ให้ผู้จองตอนรับเงิน`, `the booker paid a ฿${baht(q.student_fee)} fee; deduct it from the ${item} when you get paid`)}</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                   <ContactReveal requestId={q.id} />
-                  <div><div className="note" style={{ margin: '0 0 4px' }}>{t(`สถานะห้อง ${x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด "เต็ม")`, `Room ${x.r.room_no} status (filled while booked → tap "Taken")`)}</div>
-                    <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h}
+                  <div><div className="note" style={{ margin: '0 0 4px' }}>{hs ? t(`สถานะหลัง ${x.r.room_no} (บ้านมีผู้เช่าขณะมีผู้จอง → กด "เต็ม")`, `House ${x.r.room_no} status (taken while booked → tap "Taken")`) : t(`สถานะห้อง ${x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด "เต็ม")`, `Room ${x.r.room_no} status (filled while booked → tap "Taken")`)}</div>
+                    <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h} house={hs}
                       booking={{ id: q.id, nickname: q.nickname, fee: q.student_fee }} /></div>
                 </div>
               </>}

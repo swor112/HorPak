@@ -13,7 +13,7 @@ type P = {
   id: string; account_type: AcctType | null; nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null;
   verified_name: string | null; verify_status: string; line_user_id: string | null; line_friend: boolean;
 };
-const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ', 'Dorm owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
+const TYPE_TH: Record<AcctType, [string, string]> = { seeker: ['หาห้อง', 'Find a room'], owner: ['เจ้าของหอ/บ้านเช่า', 'Dorm/house owner'], resale: ['ขายต่อสัญญา', 'Sell my lease'] };
 const VS: Record<string, [string, string]> = { none: ['ยังไม่ยืนยัน', 'Not verified'], pending: ['รอทีมงานตรวจ', 'Waiting for review'], approved: ['ผ่านแล้ว', 'Verified'], rejected: ['ไม่ผ่าน', 'Rejected'] };
 
 /** ข้อมูลของฉัน: แก้ชื่อเล่น เบอร์ LINE ID ชื่อหอ ประเภทบัญชี · ชื่อตามบัตรแก้ได้โดยทีมงานเท่านั้น */
@@ -84,7 +84,7 @@ export default function AccountPage() {
             <input id="aline" maxLength={50} value={f.line} onChange={set('line')} /></div>
         </div>
         {f.type === 'owner' && <>
-          <label htmlFor="adorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก', 'Dorm name')}</label>
+          <label htmlFor="adorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก/บ้านเช่า', 'Dorm or house name')}</label>
           <input id="adorm" maxLength={120} value={f.dorm} onChange={set('dorm')} />
         </>}
         <p className="note">{seller ? tx('เบอร์และ LINE นี้คือช่องทางที่ลูกค้าจะติดต่อคุณหลังชำระค่าบริการครบ', 'Customers contact you on this phone and LINE after they pay') : tx('เบอร์และ LINE นี้ส่งให้ผู้ลงประกาศเฉพาะห้องที่คุณขอติดต่อ', 'This phone and LINE go only to posters of rooms you contact')} · {tx('ทุกการแก้ไขถูกบันทึกไว้', 'all edits are logged')}</p>

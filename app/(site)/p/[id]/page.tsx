@@ -51,6 +51,9 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const myReview = (myRv as Rv | null) ?? null;
   if (!data) notFound();
   const p = data;
+  // บ้านเช่านับเป็น "หลัง" และช่องชั้นคือจำนวนชั้นของบ้าน
+  const hs = p.kind === 'house';
+  const unitL = hs ? t('หลัง', 'House') : t('ห้อง', 'Room');
   const lockedSet = new Set<number>(locked);
   const rooms = [...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true }));
   const photos = [...p.post_photos].sort((a, b) => a.sort - b.sort);
@@ -111,7 +114,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <div className="badges" style={{ padding: 0 }}>
             {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
             <span className="vb">{t('ยืนยันตัวตนผู้ลงประกาศแล้ว', 'Poster ID-verified')}</span>
-            {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', 'Dorm verified')}</span>}
+            {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', p.kind === 'house' ? 'Property verified' : 'Dorm verified')}</span>}
           </div>
           {!isOwner && !isAdmin && <ReportPost postId={p.id} loggedIn={!!user} />}
         </div>
@@ -127,7 +130,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         )}
 
         <div className="box"><h2>{p.kind === 'house' ? t('เลือกหลัง', 'Choose a house') : p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
-          <table className="rooms-t"><thead><tr><th>{t('ห้อง', 'Room')}</th><th>{t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
+          <table className="rooms-t"><thead><tr><th>{unitL}</th><th>{hs ? t('จำนวนชั้น', 'Storeys') : t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{hs ? t('ค่าเช่า/เดือน', 'Rent/month') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));
               return (
@@ -180,15 +183,15 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {picked && <>
           {p.kind === 'resale' && <div className="note" style={{ margin: 0 }}>{t('มูลค่าสัญญา (ราคาขายต่อ)', 'Lease price (resale)')}</div>}
           <div className="price">{baht(roomPrice(p, picked))} <small>{p.kind === 'resale' ? t('บาท', '฿') : t('บาท/เดือน', '฿/month')}</small></div>
-          <div className="note" style={{ margin: 0 }}>{t('ห้อง', 'Room')} {picked.room_no} · {ac(picked.is_air)} {t('ชั้น', 'floor')} {picked.floor}{p.kind === 'resale' && <> · {t('ค่าห้อง', 'rent')} {t(`${baht(picked.month_price)} บาท/เดือน`, `฿${baht(picked.month_price)}/month`)}</>} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
+          <div className="note" style={{ margin: 0 }}>{unitL} {picked.room_no} · {ac(picked.is_air)} {hs ? t(`${picked.floor} ชั้น`, `${picked.floor} storey${picked.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {picked.floor}</>}{p.kind === 'resale' && <> · {t('ค่าห้อง', 'rent')} {t(`${baht(picked.month_price)} บาท/เดือน`, `฿${baht(picked.month_price)}/month`)}</>} · {t('ประกัน', 'deposit')} {t(`${baht(picked.deposit)} บาท`, `฿${baht(picked.deposit)}`)}</div>
           <RequestBox
-            loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'}
+            loggedIn={!!user} isOwner={isOwner} banned={!!profile?.banned_at} postId={p.id} roomId={picked.id} roomNo={picked.room_no} resale={p.kind === 'resale'} house={hs}
             roomAvailable={picked.status === 'available' && p.status === 'active' && !p.admin_hidden} locked={lockedSet.has(picked.id)}
             roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
             uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)} paidId={myReq ? paidOf.get(myReq.id) ?? null : null}
-            others={others.map((r) => ({ id: r.id, label: `${t('ห้อง', 'Room')} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
+            others={others.map((r) => ({ id: r.id, label: `${unitL} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />
         </>}
       </div></aside></div>

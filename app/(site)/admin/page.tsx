@@ -107,7 +107,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: bs } = await q;
     type B = { id: number; status: string; nickname: string; move_month: string | null; budget: string | null; student_id: string; student_fee: number | null;
       discount_code: string | null; student_deadline: string | null; created_at: string; updated_at: string; expire_reason: string | null;
-      rooms: { room_no: string; posts: { id: number; kind: 'rent' | 'resale'; dorm_name: string; poster_name: string; owner_id: string } | null } | null };
+      rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string; owner_id: string } | null } | null };
     const list = (bs ?? []) as unknown as B[];
     const ids = [...new Set(list.flatMap((b) => [b.student_id, b.rooms?.posts?.owner_id].filter(Boolean) as string[]))];
     const { data: ps } = ids.length ? await sb.from('profiles').select('id,phone,line_id,nickname').in('id', ids) : { data: [] };
@@ -124,7 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           const post = b.rooms?.posts; const st = who.get(b.student_id); const ow = post ? who.get(post.owner_id) : null;
           return (
             <div className="ord" key={b.id} style={{ display: 'block' }}>
-              <b>{post ? <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> : '-'} ห้อง {b.rooms?.room_no}</b>{post?.kind === 'resale' && ' (ขายต่อสัญญา)'}
+              <b>{post ? <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> : '-'} {post?.kind === 'house' ? 'หลัง' : 'ห้อง'} {b.rooms?.room_no}</b>{post?.kind === 'resale' && ' (ขายต่อสัญญา)'}
               {' · '}{b.status === 'open' ? <span className="pill ok">ชำระ {baht(b.student_fee)} บาทแล้ว</span>
                 : b.status === 'stpay' ? <span className="pill lockp">รอชำระ {baht(b.student_fee)} บาท ถึง {b.student_deadline && fmtTime(b.student_deadline)}</span>
                 : <span className="pill">{b.status === 'expired' ? 'ยกเลิกแล้ว · ต้องคืนเงิน' : b.status}</span>}
@@ -150,7 +150,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'services') {
-    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active').order('service').order('sort').order('id');
+    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,consent_at').order('service').order('sort').order('id');
     body = (
       <div className="box"><h2>บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า)</h2>
         <ServiceAdmin items={(sv ?? []) as ServicePartner[]} />
@@ -203,7 +203,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <p className="note" style={{ marginTop: -6 }}>ทุกครั้งที่กดดูรูปบัตรหรือเอกสาร ระบบจะบันทึกว่าใครเปิดเมื่อไหร่ (ดูได้ในแท็บข้อมูลส่วนบุคคล)</p>
         {verifs.map(({ v }) => (
           <div className="ord" key={v.id} style={{ display: 'block' }}>
-            <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก'}<br />
+            <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก/บ้านเช่า'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
             <div className="imgs">
               {v.card_path && <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ตรวจตัวตน #${v.id}`} />}
@@ -242,7 +242,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .select('id,post_id,reason,detail,created_at,posts(id,dorm_name,poster_name,zone,kind,admin_hidden,status)')
       .eq('status', 'open').order('created_at');
     type R = { id: number; post_id: number; reason: keyof typeof REPORT_REASONS; detail: string | null; created_at: string;
-      posts: { id: number; dorm_name: string; poster_name: string; zone: string; kind: 'rent' | 'resale'; admin_hidden: boolean; status: string } | null };
+      posts: { id: number; dorm_name: string; poster_name: string; zone: string; kind: keyof typeof KINDS; admin_hidden: boolean; status: string } | null };
     const byPost = new Map<number, R[]>();
     for (const r of (rs ?? []) as unknown as R[]) byPost.set(r.post_id, [...(byPost.get(r.post_id) ?? []), r]);
     const groups = [...byPost.values()].sort((a, b) => b.length - a.length);
@@ -287,12 +287,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'disputes') {
     const all = sp.f === 'all';
     let q = sb.from('disputes')
-      .select('*,payments(id,kind,amount,ref,slip_path,slip_purged_at,refunded_amount,reviewed_at,post_id,request_id,requests(nickname,room_id,rooms(room_no,posts(id,dorm_name,poster_name))))')
+      .select('*,payments(id,kind,amount,ref,slip_path,slip_purged_at,refunded_amount,reviewed_at,post_id,request_id,requests(nickname,room_id,rooms(room_no,posts(id,kind,dorm_name,poster_name))))')
       .order('created_at', { ascending: !all }).limit(100);
     if (!all) q = q.in('status', ['open', 'investigating']);
     const { data: ds } = await q;
     type P = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
-      requests: { nickname: string; rooms: { room_no: string; posts: { id: number; dorm_name: string; poster_name: string } | null } | null } | null };
+      requests: { nickname: string; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
     type D = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; opened_by: string | null; created_at: string; payments: P | null };
     const list = (ds ?? []) as unknown as D[];
     const ids = [...new Set(list.map((d) => d.opened_by).filter(Boolean))] as string[];
@@ -317,7 +317,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {pay ? <div className="note">
                   รายการ: {PAY_KIND[pay.kind]} {baht(pay.amount)} บาท · อ้างอิง {pay.ref} · อนุมัติ {fmtTime(pay.reviewed_at)}
                   {pay.refunded_amount > 0 && ` · คืนไปแล้ว ${baht(pay.refunded_amount)} บาท`}
-                  {post && <> · <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> ห้อง {pay.requests?.rooms?.room_no} (ผู้ลงประกาศ {post.poster_name}, ผู้ขอ {pay.requests?.nickname})</>}
+                  {post && <> · <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> {post.kind === 'house' ? 'หลัง' : 'ห้อง'} {pay.requests?.rooms?.room_no} (ผู้ลงประกาศ {post.poster_name}, ผู้ขอ {pay.requests?.nickname})</>}
                 </div> : <div className="note">ไม่พบรายการชำระ</div>}
                 {pay && !pay.slip_purged_at && <div className="imgs"><SecureFile bucket="slips" path={pay.slip_path} label="สลิป" purpose={`ตรวจข้อพิพาท #${d.id}`} /></div>}
                 {d.admin_note && <div className="note">บันทึกทีมงาน: {d.admin_note}{d.refund_ref ? ` · เลขอ้างอิงคืนเงิน ${d.refund_ref}` : ''}</div>}
@@ -440,7 +440,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {(posts ?? []).map((p) => (
           <div className="adm-row" key={p.id}>
             <div>
-              <Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as 'rent' | 'resale']} · โซน{p.zone} · {(p.rooms as unknown[]).length} ห้อง<br />
+              <Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as keyof typeof KINDS]} · โซน{p.zone} · {(p.rooms as unknown[]).length} {p.kind === 'house' ? 'หลัง' : 'ห้อง'}<br />
               <span className="note">ผู้ลงประกาศ {p.poster_name} · ลงเมื่อ {fmtTime(p.created_at)}</span><br />
               {p.admin_hidden ? <span className="pill red">แอดมินซ่อน · {p.admin_reason}</span>
                 : p.status === 'hidden' ? <span className="pill">ระบบซ่อน (หอไม่จ่ายทันเวลา)</span> : <span className="pill ok">แสดงอยู่</span>}
@@ -477,7 +477,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Rows3 rows={[
             ['ชื่อตามบัตร', x.profile.verified_name ?? '-'],
             ['ชื่อเล่น', x.profile.nickname ?? '-'],
-            ['ประเภทบัญชี', ({ seeker: 'หาห้อง', owner: 'เจ้าของหอ', resale: 'ขายต่อสัญญา' } as Record<string, string>)[x.profile.account_type ?? ''] ?? 'ไม่ระบุ'],
+            ['ประเภทบัญชี', ({ seeker: 'หาห้อง', owner: 'เจ้าของหอ/บ้านเช่า', resale: 'ขายต่อสัญญา' } as Record<string, string>)[x.profile.account_type ?? ''] ?? 'ไม่ระบุ'],
             ...(x.profile.dorm_name ? [['ชื่อหอ', x.profile.dorm_name] as [string, string]] : []),
             ['เบอร์โทร', x.profile.phone ?? '-'],
             ['LINE ID', x.profile.line_id ?? '-'],
@@ -497,7 +497,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {x.verifications.length === 0 && <p className="note">ไม่เคยส่งยืนยันตัวตน</p>}
           {x.verifications.map((v) => (
             <div className="adm-row" key={v.id}><div style={{ flex: 1 }}>
-              <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
+              <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ/บ้านเช่า'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
               <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่ง {fmtTime(v.submitted_at)}{v.reviewed_at ? ` · ตรวจ ${fmtTime(v.reviewed_at)}` : ''}{v.reason ? ` · ${v.reason}` : ''}</span>
               <div className="imgs">
                 <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />
@@ -523,7 +523,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>}
 
         {x.posts.length > 0 && <div className="box"><h2>ประกาศ</h2>
-          {x.posts.map((p) => <div className="adm-row" key={p.id}><div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as 'rent' | 'resale']} · {p.status === 'active' ? 'แสดงอยู่' : p.status === 'hidden' ? 'ปิดชั่วคราว' : 'ปิดแล้ว'} · <span className="note">{fmtTime(p.created_at)}</span></div></div>)}
+          {x.posts.map((p) => <div className="adm-row" key={p.id}><div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {KINDS[p.kind as keyof typeof KINDS]} · {p.status === 'active' ? 'แสดงอยู่' : p.status === 'hidden' ? 'ปิดชั่วคราว' : 'ปิดแล้ว'} · <span className="note">{fmtTime(p.created_at)}</span></div></div>)}
         </div>}
 
         {x.payments.length > 0 && <div className="box adm"><h2>การชำระเงิน</h2>
