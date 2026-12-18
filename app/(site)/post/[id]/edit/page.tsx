@@ -41,7 +41,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       if (!user) return router.replace(`/login?next=/post/${postId}/edit`);
       setUid(user.id);
       const { data } = await sb.from('posts')
-        .select('*,rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status),post_photos(path,sort)')
+        .select('*,rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort)')
         .eq('id', postId).maybeSingle();
       const { data: admin } = await sb.rpc('is_admin');
       const { data: am } = await sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key');
@@ -65,6 +65,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         id: r.id, locked: locked.has(r.id),
         room_no: r.room_no, floor: String(r.floor), is_air: r.is_air, month_price: String(r.month_price),
         term_price: r.term_price ? String(r.term_price) : '', deposit: String(r.deposit), ask_price: r.ask_price ? String(r.ask_price) : '',
+        bedrooms: r.bedrooms ? String(r.bedrooms) : '',
       })));
       setPhotos([...p.post_photos].sort((a, b) => a.sort - b.sort));
     })();
@@ -86,7 +87,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang)];
+    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang, post.kind === 'house')];
     if (photos.length + newPhotos.length === 0) miss.push(tx('รูปห้องอย่างน้อย 1 รูป', 'at least 1 room photo'));
     if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true);
@@ -98,12 +99,14 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       if (error) throw error;
       const orig = new Map(post.rooms.map((r) => [r.id, r]));
       for (const r of rooms) {
-        const row = roomToRow(r, rs);
+        const row = roomToRow(r, rs, post.kind === 'house');
         if (r.id) {
           const o = orig.get(r.id)!;
           const patch: Record<string, unknown> = {};
           if (row.floor !== o.floor) patch.floor = row.floor;
           if (row.is_air !== o.is_air) patch.is_air = row.is_air;
+          // จำนวนห้องนอนไม่ใช่ราคา แก้ได้แม้ห้องมีผู้จอง
+          if ((row.bedrooms ?? null) !== (o.bedrooms ?? null)) patch.bedrooms = row.bedrooms;
           if (!r.locked) {
             if (row.month_price !== o.month_price) patch.month_price = row.month_price;
             if (row.deposit !== o.deposit) patch.deposit = row.deposit;

@@ -12,7 +12,7 @@ import { useT } from '@/components/site/LangProvider';
 import { fixed, type T } from '@/lib/i18n';
 
 type Props = {
-  loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean;
+  loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean; house?: boolean;
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
@@ -50,9 +50,11 @@ export default function RequestBox(p: Props) {
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
   const waitMs = useCountdown(p.againAt);
-  const what = p.resale ? t('สัญญา', 'lease') : t('ห้อง', 'room');
-  const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : t('ค่าห้อง', 'rent');
-  const thisOne = p.resale ? t('สัญญานี้', 'this lease') : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
+  const what = p.resale ? t('สัญญา', 'lease') : p.house ? t('บ้าน', 'house') : t('ห้อง', 'room');
+  const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : p.house ? t('ค่าเช่า', 'rent') : t('ค่าห้อง', 'rent');
+  // ข้อความที่พูดถึง "ห้อง" ตรงๆ: บ้านเช่าใช้คำของบ้านแทน
+  const hx = (th: string, en: string, hth: string, hen: string) => (p.house ? t(hth, hen) : t(th, en));
+  const thisOne = p.resale ? t('สัญญานี้', 'this lease') : p.house ? t(`หลัง ${p.roomNo}`, `house ${p.roomNo}`) : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
 
   // เปิดหน้าแจ้งยอด: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
   useEffect(() => {
@@ -78,12 +80,12 @@ export default function RequestBox(p: Props) {
   }, [open]);
 
   const othersList = p.others.length > 0 && (
-    <div className="sug"><div className="note" style={{ margin: 0 }}>{t('ห้องอื่นในหอนี้ที่ยังว่าง', 'Other free rooms in this dorm')}</div>
+    <div className="sug"><div className="note" style={{ margin: 0 }}>{p.house ? t('หลังอื่นในประกาศนี้ที่ยังว่าง', 'Other free houses in this listing') : t('ห้องอื่นในหอนี้ที่ยังว่าง', 'Other free rooms in this dorm')}</div>
       {p.others.map((o) => <Link key={o.id} href={`/p/${p.postId}?room=${o.id}`}><span>{o.label}</span><b>{baht(o.price)} {t('บ.', '฿')}</b></Link>)}</div>
   );
   const booked = p.roomStatus !== 'available';
   const takenLabel = p.roomStatus === 'rented' ? t(`${what}นี้เต็มแล้ว`, `This ${what} is taken`) : p.roomStatus === 'reserved' ? t(`${what}นี้ติดจองแล้ว`, `This ${what} is reserved`) : t(`${what}นี้ไม่ว่างแล้ว`, `This ${what} is no longer available`);
-  const lockedNote = <div className="alert lock-a"><b>{t('มีผู้สนใจกำลังจองห้องนี้', 'Someone is booking this room')}</b><br />{t('ถ้าไม่ได้ชำระค่าจอง ห้องจะกลับมาให้จองได้อีกครั้ง', 'If they do not pay the booking fee, it becomes available again.')}</div>;
+  const lockedNote = <div className="alert lock-a"><b>{hx('มีผู้สนใจกำลังจองห้องนี้', 'Someone is booking this room', 'มีผู้สนใจกำลังจองบ้านหลังนี้', 'Someone is booking this house')}</b><br />{hx('ถ้าไม่ได้ชำระค่าจอง ห้องจะกลับมาให้จองได้อีกครั้ง', 'If they do not pay the booking fee, it becomes available again.', 'ถ้าไม่ได้ชำระค่าจอง บ้านจะกลับมาให้จองได้อีกครั้ง', 'If they do not pay the booking fee, it becomes available again.')}</div>;
 
   if (p.isOwner) return <div className="alert">{t('ประกาศนี้เป็นของคุณ', 'This is your listing')} <Link href="/seller">{t('จัดการประกาศ', 'Manage listings')}</Link></div>;
   if (!p.loggedIn) {
@@ -91,7 +93,7 @@ export default function RequestBox(p: Props) {
     if (p.locked) return <>{lockedNote}{othersList}</>;
     return <>
       <Link className="btn" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={`/login?next=/p/${p.postId}?room=${p.roomId}`}>{t(`เข้าสู่ระบบเพื่อจอง${what}`, `Log in to book this ${what}`)}</Link>
-      <p className="note">{t(`ค่าจอง ${p.ratePct}%${p.resale ? ' ของมูลค่าสัญญา' : ' ของค่าห้อง/เดือน'} = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ห้องเต็มคืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}%${p.resale ? " of the lease price" : " of monthly rent"} = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the room is taken.`)}</p>
+      <p className="note">{t(`ค่าจอง ${p.ratePct}%${p.resale ? ' ของมูลค่าสัญญา' : p.house ? ' ของค่าเช่าเดือนแรก + เงินประกัน' : ' ของค่าห้อง/เดือน'} = ${baht(p.fee)} บาท ใช้ลด${priceWord}ได้ ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `Booking fee ${p.ratePct}%${p.resale ? " of the lease price" : p.house ? " of the first month's rent + deposit" : " of monthly rent"} = ฿${baht(p.fee)}, deducted from the ${priceWord}. Full refund if the ${p.house ? 'house' : 'room'} is taken.`)}</p>
     </>;
   }
 
@@ -108,9 +110,9 @@ export default function RequestBox(p: Props) {
         </> : <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
         <div className="row" style={{ marginTop: 6 }}><span>{t('ค่าจองที่ชำระแล้ว', 'Booking fee paid')}</span><span>{t(`${baht(r.student_fee)} บาท`, `฿${baht(r.student_fee)}`)}</span></div>
         <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>{t('รหัสการจอง', 'Booking code')}</div><code>{contact?.discount_code ?? r.discount_code}</code>
-          <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของหอ ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the dorm owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
+          <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของ${p.house ? 'บ้าน' : 'หอ'} ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the ${p.house ? 'house' : 'dorm'} owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
         {contact && <div className="alert" style={{ marginTop: 8 }}>{t(`ตอนโอน${priceWord} ชื่อบัญชีปลายทางต้องเป็น`, `When you pay the ${priceWord}, the receiving account name must be`)} <b>{contact.name}</b> {t('ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว', 'If it differs, do not transfer and')}<Link href="/support">{t('แจ้งทีมงาน', 'tell our team')}</Link></div>}
-        <p className="note">{t('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund')} {t(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`)}</p>
+        <p className="note">{hx('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund', 'บ้านมีผู้เช่าแล้ว เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'House taken, a mistake, or not satisfied? You can get a full refund')} {hx(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`, `ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเช่าและขึ้นสถานะเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the house taken.`)}</p>
         <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
       </div>
       {othersList}
@@ -118,14 +120,14 @@ export default function RequestBox(p: Props) {
   );
   if (r?.status === 'expired' && r.discount_code) return (
     <>
-      <div className="alert"><b>{t('การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว', 'This booking was cancelled because the room is no longer available')}</b><br />{t(`ทีมงานจะคืนค่าจอง ${baht(r.student_fee)} บาทเต็มจำนวน ติดตามได้ที่`, `Our team will refund the full ฿${baht(r.student_fee)}. Track it on`)} <Link href="/support">{t('ขอความช่วยเหลือ', 'Help')}</Link></div>
+      <div className="alert"><b>{hx('การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว', 'This booking was cancelled because the room is no longer available', 'การจองนี้ถูกยกเลิก เพราะบ้านไม่ว่างแล้ว', 'This booking was cancelled because the house is no longer available')}</b><br />{t(`ทีมงานจะคืนค่าจอง ${baht(r.student_fee)} บาทเต็มจำนวน ติดตามได้ที่`, `Our team will refund the full ฿${baht(r.student_fee)}. Track it on`)} <Link href="/support">{t('ขอความช่วยเหลือ', 'Help')}</Link></div>
       {othersList}
     </>
   );
 
   if (r?.status === 'stpay') return (
     <div>
-      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} pending={p.pendingSlip} />
+      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} />
       {!p.pendingSlip && (
         <div style={{ marginTop: 10 }}>
           <label htmlFor="cr">{t('ไม่จองแล้ว? เลือกเหตุผลเพื่อยกเลิก (ยังไม่ได้โอน)', 'Changed your mind? Pick a reason to cancel (before paying)')}</label>
@@ -169,23 +171,23 @@ export default function RequestBox(p: Props) {
     <>
       {expiredNote}
       {waitMs > 0 ? <>
-        <button className="btn" style={{ width: '100%' }} disabled>{t('จองห้องนี้ซ้ำได้อีกใน', 'You can book this room again in')} {left(t, waitMs)}</button>
-        <p className="note">{t('คุณเพิ่งจองห้องนี้ไป เพื่อให้คนอื่นมีโอกาสจองด้วย ห้องเดิมจองซ้ำได้เมื่อครบเวลา ระหว่างนี้จองห้องอื่นได้ตามปกติ', 'You booked this room recently. To give others a chance, you can rebook it after the wait. You can book other rooms meanwhile.')}</p>
+        <button className="btn" style={{ width: '100%' }} disabled>{hx('จองห้องนี้ซ้ำได้อีกใน', 'You can book this room again in', 'จองบ้านหลังนี้ซ้ำได้อีกใน', 'You can book this house again in')} {left(t, waitMs)}</button>
+        <p className="note">{hx('คุณเพิ่งจองห้องนี้ไป เพื่อให้คนอื่นมีโอกาสจองด้วย ห้องเดิมจองซ้ำได้เมื่อครบเวลา ระหว่างนี้จองห้องอื่นได้ตามปกติ', 'You booked this room recently. To give others a chance, you can rebook it after the wait. You can book other rooms meanwhile.', 'คุณเพิ่งจองบ้านหลังนี้ไป เพื่อให้คนอื่นมีโอกาสจองด้วย หลังเดิมจองซ้ำได้เมื่อครบเวลา ระหว่างนี้จองหลังอื่นได้ตามปกติ', 'You booked this house recently. To give others a chance, you can rebook it after the wait. You can book other houses meanwhile.')}</p>
         {othersList}
       </> : <>
         <button className="btn" style={{ width: '100%' }} disabled={full} onClick={() => { setErr(''); setOpen(true); }}>
-          {full ? t(`จองค้างชำระครบ ${p.maxReq} ห้องแล้ว`, `You already have ${p.maxReq} unpaid bookings`) : t(`จอง${thisOne}`, `Book ${thisOne}`)}
+          {full ? t(`จองค้างชำระครบ ${p.maxReq} ${p.house ? 'รายการ' : 'ห้อง'}แล้ว`, `You already have ${p.maxReq} unpaid bookings`) : t(`จอง${thisOne}`, `Book ${thisOne}`)}
         </button>
-        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}%{p.resale ? t(' ของมูลค่าสัญญา', ' of the lease price') : t(' ของค่าห้อง/เดือน', ' of monthly rent')} = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ห้องเต็มคืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the room is taken`)}</p>
+        <p className="note">{t('ค่าจอง', 'Booking fee')} {p.ratePct}%{p.resale ? t(' ของมูลค่าสัญญา', ' of the lease price') : p.house ? t(' ของค่าเช่าเดือนแรก + เงินประกัน', " of the first month's rent + deposit") : t(' ของค่าห้อง/เดือน', ' of monthly rent')} = <b style={{ color: 'var(--ink)' }}>{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</b> {t(`ใช้ลด${priceWord}ได้ · ${p.house ? 'บ้านมีผู้เช่าแล้ว' : 'ห้องเต็ม'}คืนเงินเต็มจำนวน`, `deducted from the ${priceWord} · full refund if the ${p.house ? 'house' : 'room'} is taken`)}</p>
       </>}
 
       <div className={`modal${open ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bkT" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         {open && <div className="mbox">
           <h3 id="bkT" style={{ margin: '0 0 4px' }}>{t(`ชำระ ${p.ratePct}% เพื่อจอง${thisOne}`, `Pay ${p.ratePct}% to book ${thisOne}`)}</h3>
           <div className="amt">{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</div>
-          <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% {p.resale ? t('ของมูลค่าสัญญา', 'of the lease price') : t('ของค่าห้องต่อเดือน', 'of monthly rent')} · {t('ยอดนี้ล็อกไว้แล้ว', 'amount locked')}</p>
-          <BookingTerms amount={p.fee} resale={p.resale} />
-          <p className="note">{t(`กดดำเนินการต่อแล้ว ระบบล็อกห้องไว้ให้ ${p.payMin} นาที เพื่อสแกน QR ชำระ`, `After you continue, the room is held for ${p.payMin} minutes while you scan the QR to pay.`)}</p>
+          <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% {p.resale ? t('ของมูลค่าสัญญา', 'of the lease price') : p.house ? t('ของค่าเช่าเดือนแรก + เงินประกัน', "of the first month's rent + deposit") : t('ของค่าห้องต่อเดือน', 'of monthly rent')} · {t('ยอดนี้ล็อกไว้แล้ว', 'amount locked')}</p>
+          <BookingTerms amount={p.fee} resale={p.resale} house={p.house} />
+          <p className="note">{t(`กดดำเนินการต่อแล้ว ระบบล็อก${p.house ? 'บ้าน' : 'ห้อง'}ไว้ให้ ${p.payMin} นาที เพื่อสแกน QR ชำระ`, `After you continue, the ${p.house ? 'house' : 'room'} is held for ${p.payMin} minutes while you scan the QR to pay.`)}</p>
 
           <div style={{ borderTop: '1px dashed var(--line)', margin: '12px 0', paddingTop: 12 }}>
             <div className="note" style={{ margin: '0 0 8px' }}>{t('ข้อมูลของคุณ (เจ้าของโพสต์และทีมงานเห็นหลังชำระค่าจอง)', 'Your details (visible to the poster and our team after you pay)')}</div>
@@ -199,7 +201,7 @@ export default function RequestBox(p: Props) {
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <button className="btn sec" style={{ flex: 1 }} onClick={() => setOpen(false)}>{t('ยกเลิก', 'Cancel')}</button>
-            <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={book}>{busy ? t('กำลังล็อกห้อง...', 'Holding room...') : t('ดำเนินการต่อ', 'Continue')}</button>
+            <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={book}>{busy ? hx('กำลังล็อกห้อง...', 'Holding room...', 'กำลังล็อกบ้าน...', 'Holding house...') : t('ดำเนินการต่อ', 'Continue')}</button>
           </div>
         </div>}
       </div>

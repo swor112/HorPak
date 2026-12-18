@@ -62,7 +62,8 @@ begin
   select * into pay from public.payments where id = (res ->> 'payment_id')::bigint;
   msg := msg || format(E'\n[9] สลิปผ่าน: %s · คำขอ %s · สลิป %s ตรวจโดย %s · ห้อง %s (ต้องเป็น open/open/approved/slipok/reserved)', res ->> 'status', req.status, pay.status, pay.verified_by,
     (select status from public.rooms where id = r1));
-  msg := msg || format(E'\n[10] แจ้งเจ้าของหอทาง LINE ตอนชำระแล้ว: %s ครั้ง (ต้องเป็น 1)', (select count(*) from net.calls) - calls0);
+  -- เลิกใช้แจ้งเตือน LINE แล้ว (20261218000005) การชำระต้องไม่ยิง Edge Function ใดๆ
+  msg := msg || format(E'\n[10] ชำระแล้วไม่ยิงแจ้งเตือน LINE: %s ครั้ง (ต้องเป็น 0)', (select count(*) from net.calls) - calls0);
 
   -- [11] เจ้าของหอเห็นเบอร์ผู้จอง · ผู้จองเห็นแค่ชื่อผู้ลงประกาศ + รหัสการจอง
   execute format(as_user, o); execute 'set local role authenticated';
@@ -753,6 +754,538 @@ begin
   if n <> 1 then bad := bad || format(' [ส่งใหม่หลังอ่าน แอดมินได้แจ้งเตือน %s (ต้อง 1)]', n); end if;
   msg := msg || case when bad = '' then E'\n[66] admin_mark_support_read: ผู้ใช้/anon เรียกไม่ได้ · p_upto null คืน 0 · อ่านถึงข้อความแรกคืน 1 ข้อความ id > p_upto ยังไม่อ่าน · อ่านถึงข้อความถัดไปห้องนั้นค้างอ่าน 0 ห้องอื่นไม่กระทบ · ไม่แตะข้อความทีมงาน · เรียกซ้ำคืน 0 · ส่งใหม่หลังอ่านแจ้งแอดมิน 1 ✓'
     else E'\n[66] FAIL' || bad end;
+
+  -- [67] ประเภทประกาศ (20261218000001): บ้านเช่าลงได้เหมือนหอให้เช่า · ค่าแปลกโดนปฏิเสธ · ขายต่อสัญญายังต้องมีวันสิ้นสุด + ความยินยอม
+  --   ทุกเคสใช้ข้อมูลชุดเดียวกับเคสที่ผ่าน ต่างกันแค่ 1 อย่าง และตรวจชื่อ constraint ที่ทำให้ล้ม (กันผ่านเพราะชนกฎอื่น)
+  declare hp bigint; hr1 bigint; hr2 bigint; hs uuid := gen_random_uuid(); hreq public.requests; exp_fee int; d jsonb; sp1 bigint; sp2 bigint; spr public.service_partners;
+  begin
+    bad := '';
+    execute format(as_user, o); execute 'set local role authenticated';
+    -- เคสที่ผ่าน: บ้านเช่า ไม่มี contract_end / dorm_consent · 1 ประกาศมีได้หลายหลัง
+    begin
+      insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
+        values (o, 'house', 'mu', 'ขามเรียง', 'บ้านเช่าทดสอบ', 'x', 18, 7) returning id into hp;
+      insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (hp, 'A1', 1, true, 4500, 4500) returning id into hr1;
+      insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (hp, 'A2', 1, true, 5000, 5000) returning id into hr2;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [บ้านเช่าลงไม่ได้: ' || e || ']'; end;
+    -- kind ค่าแปลก: ใส่ contract_end + dorm_consent ให้ด้วย ไม่งั้นจะชน posts_check ก่อน (ต่างจากเคสขายต่อสัญญาที่ผ่านแค่ kind)
+    begin
+      insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+        values (o, 'condo', 'mu', 'ขามเรียง', 'หอขายต่อ 2', 'x', 18, 7, current_date + 90, true);
+      bad := bad || ' [kind=condo ลงได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e <> 'posts_kind_check' then bad := bad || ' [kind=condo ล้มด้วยเหตุอื่น: ' || coalesce(e, '-') || ']'; end if; end;
+    -- ขายต่อสัญญา: เคสที่ผ่าน (มีทั้งสองอย่าง) · ขาด contract_end อย่างเดียว · ไม่ยินยอมอย่างเดียว
+    begin
+      insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+        values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 2', 'x', 18, 7, current_date + 90, true);
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ขายต่อสัญญาครบเงื่อนไขลงไม่ได้: ' || e || ']'; end;
+    begin
+      insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+        values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 2', 'x', 18, 7, null, true);
+      bad := bad || ' [ขายต่อสัญญาไม่มีวันสิ้นสุดสัญญาลงได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e <> 'posts_check' then bad := bad || ' [resale ไม่มี contract_end ล้มด้วยเหตุอื่น: ' || coalesce(e, '-') || ']'; end if; end;
+    begin
+      insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+        values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 2', 'x', 18, 7, current_date + 90, false);
+      bad := bad || ' [ขายต่อสัญญาไม่มีความยินยอมจากหอลงได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e <> 'posts_check' then bad := bad || ' [resale ไม่ยินยอม ล้มด้วยเหตุอื่น: ' || coalesce(e, '-') || ']'; end if; end;
+    -- เปลี่ยนประกาศหอให้เช่าเป็นบ้านเช่าเองไม่ได้ (kind ล็อกหลังลงประกาศ)
+    begin update public.posts set kind = 'house' where id = pid; bad := bad || ' [เจ้าของเปลี่ยน kind เองได้]';
+    exception when others then get stacked diagnostics e = message_text;
+      if e <> 'แก้ไขสถานะประกาศได้ผ่านปุ่มในหน้าจัดการประกาศเท่านั้น' then bad := bad || ' [เปลี่ยน kind ล้มด้วยเหตุอื่น: ' || e || ']'; end if; end;
+    execute 'reset role';
+    msg := msg || case when bad = '' then E'\n[67] บ้านเช่าลงได้ไม่ต้องมีสัญญา หลายหลังต่อประกาศ · kind แปลกชน posts_kind_check · ขายต่อสัญญาขาดวันสิ้นสุด/ความยินยอมชน posts_check · เปลี่ยน kind เองไม่ได้ ✓'
+      else E'\n[67] FAIL' || bad end;
+
+    -- [68] จองบ้านเช่า: ค่าจองคิดจากค่าเช่าเดือนแรก + เงินประกัน (20261218000004) · ภาพรวมแอดมินนับบ้านเช่า
+    bad := '';
+    insert into auth.users (id, email, aud, role) values (hs, 't-house@example.test', 'authenticated', 'authenticated');
+    select greatest(round((4500 + 4500) * booking_rate), 1) into exp_fee from public.app_settings limit 1;
+    execute format(as_user, hs); execute 'set local role authenticated';
+    begin hreq := public.create_request(hr1, 'เจ', '0866666666', 'jay');
+      if hreq.student_fee is distinct from exp_fee or hreq.status <> 'stpay' then
+        bad := bad || format(' [ค่าจองบ้านเช่า %s สถานะ %s (ต้อง %s / stpay)]', hreq.student_fee, hreq.status, exp_fee); end if;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [จองบ้านเช่าไม่ได้: ' || e || ']'; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    d := public.admin_dashboard(30);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if (d #>> '{posts,active_house}')::int is distinct from (select count(*)::int from public.posts where kind = 'house' and status = 'active' and not admin_hidden)
+       or (d #>> '{posts,active_house}')::int < 1 then bad := bad || format(' [active_house = %s]', d #>> '{posts,active_house}'); end if;
+    if (d #>> '{rooms,avg_rent}')::numeric is distinct from (select round(avg(r.month_price)) from public.rooms r join public.posts p on p.id = r.post_id
+          where p.kind in ('rent', 'house') and p.status = 'active' and not p.admin_hidden and r.status = 'available')
+      then bad := bad || format(' [avg_rent = %s ไม่รวมบ้านเช่า]', d #>> '{rooms,avg_rent}'); end if;
+    msg := msg || case when bad = '' then format(E'\n[68] จองบ้านเช่า ค่าจอง %s บาท (= booking_rate ปัจจุบัน %s%% ของค่าเช่า 4,500 + เงินประกัน 4,500 · ตั้งไว้ 5%% ใน [22]) · admin_dashboard นับ active_house = %s และ avg_rent รวมบ้านเช่า ✓',
+        exp_fee, (select round(booking_rate * 100, 2) from public.app_settings limit 1), d #>> '{posts,active_house}') else E'\n[68] FAIL' || bad end;
+
+    -- [69] service_partners (20261218000002): ทุกคนเห็นเฉพาะ active · เขียนตรงตารางไม่ได้ ต้องผ่าน RPC แอดมิน
+    bad := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    spr := public.admin_save_service_partner(null, 'move', ' ย้ายไวทดสอบ ', null, 'เริ่ม 500 บาท', array[' ขามเรียง', 'ขามเรียง', '', 'ในเมือง'], '081-234 5678', null, 100, true, true);
+    sp1 := spr.id;
+    if cardinality(spr.zones) <> 2 or spr.name <> 'ย้ายไวทดสอบ' then bad := bad || format(' [ตัดช่องว่าง/ค่าซ้ำไม่ถูก: %s / %s]', spr.name, spr.zones); end if;
+    sp2 := (public.admin_save_service_partner(null, 'clean', 'ซ่อนไว้ทดสอบ', null, null, array['ขามเรียง'], null, '@hidden.test', 100, false)).id;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
+    if not exists (select 1 from public.service_partners where id = sp1) then bad := bad || ' [anon ไม่เห็นพาร์ทเนอร์ที่เปิดแสดง]'; end if;
+    if exists (select 1 from public.service_partners where id = sp2) then bad := bad || ' [anon เห็นพาร์ทเนอร์ที่ปิดแสดง]'; end if;
+    -- สิทธิ์รายคอลัมน์: คอลัมน์ที่หน้าเว็บใช้ (lib/public-cache.ts) อ่านได้ · consent_by / select * ได้ 42501 (ต่างกันแค่คอลัมน์ที่ขอ)
+    begin perform id, service, name, detail, price_text, zones, phone, line_id, sort, active, consent_at from public.service_partners where id = sp1;
+      if not found then bad := bad || ' [anon อ่านคอลัมน์สาธารณะของ sp1 ไม่ได้]'; end if;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [anon อ่านคอลัมน์สาธารณะไม่ได้: ' || e || ']'; end;
+    begin perform consent_by from public.service_partners where id = sp1; bad := bad || ' [anon อ่าน consent_by ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon consent_by ล้มด้วย ' || e || ']'; end if; end;
+    begin perform * from public.service_partners where id = sp1; bad := bad || ' [anon select * ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon select * ล้มด้วย ' || e || ']'; end if; end;
+    begin insert into public.service_partners (service, name, zones, phone) values ('move', 'anon ปลอม', '{ขามเรียง}', '0811111111'); bad := bad || ' [anon insert ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon insert ล้มด้วย ' || e || ']'; end if; end;
+    execute 'reset role';
+    execute format(as_user, s1); execute 'set local role authenticated';
+    if exists (select 1 from public.service_partners where id = sp2) then bad := bad || ' [ผู้ใช้ทั่วไปเห็นพาร์ทเนอร์ที่ปิดแสดง]'; end if;
+    begin perform consent_by from public.service_partners where id = sp1; bad := bad || ' [ผู้ใช้ทั่วไปอ่าน consent_by ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [ผู้ใช้ consent_by ล้มด้วย ' || e || ']'; end if; end;
+    begin insert into public.service_partners (service, name, zones, phone) values ('move', 'ปลอม', '{ขามเรียง}', '0811111111'); bad := bad || ' [ผู้ใช้ทั่วไป insert ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [insert ล้มด้วย ' || e || ']'; end if; end;
+    begin update public.service_partners set phone = '0899999999' where id = sp1;
+      get diagnostics n = row_count; if n > 0 then bad := bad || ' [ผู้ใช้ทั่วไป update ได้]'; end if;
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [update ล้มด้วย ' || e || ']'; end if; end;
+    begin delete from public.service_partners where id = sp1;
+      get diagnostics n = row_count; if n > 0 then bad := bad || ' [ผู้ใช้ทั่วไป delete ได้]'; end if;
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [delete ล้มด้วย ' || e || ']'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if (select phone from public.service_partners where id = sp1) <> '081-234 5678' then bad := bad || ' [เบอร์ถูกแก้]'; end if;
+    msg := msg || case when bad = '' then E'\n[69] service_partners: anon/ผู้ใช้เห็นเฉพาะ active · อ่านคอลัมน์สาธารณะได้ consent_by/select * ไม่ได้ · insert/update/delete ตรงตารางไม่ได้ · RPC ตัดช่องว่างและโซนซ้ำ ✓'
+      else E'\n[69] FAIL' || bad end;
+
+    -- [70] admin_save_service_partner / admin_delete_service_partner: เฉพาะแอดมิน + ตรวจข้อมูล
+    --   ทุกเคสใช้ข้อมูลชุดเดียวกับเคสที่ผ่าน (move, 'พาร์ทเนอร์ทดสอบ', {ขามเรียง}, เบอร์ 0812345678) ต่างกันแค่ 1 อย่าง และตรวจข้อความ error ตรงตัว
+    bad := '';
+    execute format(as_user, s1); execute 'set local role authenticated';
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true); bad := bad || ' [ผู้ใช้ทั่วไปเพิ่มพาร์ทเนอร์ได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)' then bad := bad || ' [ผู้ใช้ทั่วไปล้มด้วย: ' || e || ']'; end if; end;
+    begin perform public.admin_save_service_partner(sp1, 'move', 'แก้โดยผู้ใช้', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true); bad := bad || ' [ผู้ใช้ทั่วไปแก้พาร์ทเนอร์ได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)' then bad := bad || ' [ผู้ใช้ทั่วไปแก้ ล้มด้วย: ' || e || ']'; end if; end;
+    begin perform public.admin_delete_service_partner(sp1); bad := bad || ' [ผู้ใช้ทั่วไปลบพาร์ทเนอร์ได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)' then bad := bad || ' [ผู้ใช้ทั่วไปลบ ล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    -- แอดมินที่ยังไม่ยืนยัน 2 ชั้น (aal1) ต่างจากแอดมินจริงแค่ aal
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    execute 'set local role authenticated';
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true); bad := bad || ' [แอดมิน aal1 เพิ่มพาร์ทเนอร์ได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)' then bad := bad || ' [aal1 ล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true); bad := bad || ' [anon เรียกได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon ล้มด้วย ' || e || ' ไม่ใช่ไม่มีสิทธิ์ execute]'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into i from public.service_partners;
+    -- เคสที่ผ่าน (เทียบ)
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบไม่ผ่าน: ' || e || ']'; end;
+    foreach tx in array array['zones_empty', 'zones_blank', 'zones_null', 'no_contact', 'blank_contact', 'service_null', 'no_consent', 'phone_dashes', 'bad_phone'] loop
+      begin
+        perform case tx
+          when 'zones_empty' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, '{}'::text[], '0812345678', null, 100, true, true)
+          when 'zones_blank' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['  ', ''], '0812345678', null, 100, true, true)
+          when 'zones_null' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, null, '0812345678', null, 100, true, true)
+          when 'no_contact' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], null, null, 100, true, true)
+          when 'blank_contact' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '  ', '')
+          when 'service_null' then public.admin_save_service_partner(null, null, 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true)
+          when 'no_consent' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, false)
+          when 'phone_dashes' then public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '------', null, 100, true, true)
+          else public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '08-abc', null, 100, true, true) end;
+        bad := bad || ' [' || tx || ' ผ่านได้]';
+      exception when others then get stacked diagnostics e = message_text;
+        h := case when tx like 'zones%' then 'เลือกโซนที่ให้บริการอย่างน้อย 1 โซน'
+                  when tx like '%contact' then 'ใส่เบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง'
+                  when tx = 'service_null' then 'เลือกประเภทบริการ'
+                  when tx = 'no_consent' then 'ต้องได้รับความยินยอมจากพาร์ทเนอร์ก่อนแสดงเบอร์/LINE บนเว็บ'
+                  else 'เบอร์โทรไม่ถูกต้อง' end;
+        if e <> h then bad := bad || ' [' || tx || ' ล้มด้วยเหตุอื่น: ' || e || ']'; end if;
+      end;
+    end loop;
+    if (select count(*) from public.service_partners) <> i + 1 then bad := bad || ' [จำนวนแถวไม่ใช่ +1 จากเคสเทียบ]'; end if;
+    -- แก้แถวที่ไม่มีอยู่ → แจ้งว่าไม่พบ · แอดมินลบได้
+    begin perform public.admin_save_service_partner(-1, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true); bad := bad || ' [แก้ id ที่ไม่มีได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'ไม่พบพาร์ทเนอร์นี้' then bad := bad || ' [แก้ id ที่ไม่มี: ' || e || ']'; end if; end;
+    perform public.admin_delete_service_partner(sp2);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if exists (select 1 from public.service_partners where id = sp2) then bad := bad || ' [แอดมินลบไม่ได้]'; end if;
+    if not exists (select 1 from public.service_partners where id = sp1) then bad := bad || ' [ผู้ใช้ทั่วไปลบ sp1 ได้]'; end if;
+    msg := msg || case when bad = '' then E'\n[70] admin_save/delete_service_partner: ผู้ใช้ทั่วไป/แอดมิน aal1/anon เรียกไม่ได้ · โซนว่าง/ไม่มีเบอร์และ LINE/ไม่เลือกบริการ/ไม่มี consent/เบอร์ ------/เบอร์ผิด ถูกปฏิเสธด้วยข้อความไทย · แก้ id ที่ไม่มีแจ้งไม่พบ ✓'
+      else E'\n[70] FAIL' || bad end;
+    -- [71] PDPA ความยินยอมของพาร์ทเนอร์: เปิดแสดงเบอร์/LINE (active) ได้เมื่อบันทึกความยินยอมแล้ว · ความยินยอมเดิมไม่ถูกทับ
+    --   เคส no_consent ใน [70] ต่างจากเคสเทียบแค่ p_consent · เคสแรกของ [71] ต่างจาก no_consent แค่ active = false
+    bad := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    begin
+      spr := public.admin_save_service_partner(null, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, false, false);
+      sp2 := spr.id;
+      if spr.active or spr.consent_at is not null then bad := bad || ' [active=false ไม่มี consent บันทึกค่าผิด]'; end if;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [active=false ไม่มี consent ไม่ผ่าน: ' || e || ']'; end;
+    -- เปิดแสดงโดยยังไม่มี consent (ต่างจากบรรทัดบนแค่ active)
+    begin perform public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, false);
+      bad := bad || ' [เปิดแสดงโดยไม่มี consent ได้]';
+    exception when others then get stacked diagnostics e = message_text;
+      if e <> 'ต้องได้รับความยินยอมจากพาร์ทเนอร์ก่อนแสดงเบอร์/LINE บนเว็บ' then bad := bad || ' [เปิดแสดงไม่มี consent ล้มด้วย: ' || e || ']'; end if; end;
+    -- บันทึกความยินยอม (ยังไม่เปิดแสดง)
+    spr := public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, false, true);
+    if spr.consent_at is null or spr.consent_by is distinct from a or spr.active then bad := bad || ' [บันทึก consent ไม่ถูก]'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    -- จำลองว่าได้ความยินยอมไว้นานแล้ว เพื่อตรวจว่าไม่ถูกทับด้วย now()
+    update public.service_partners set consent_at = '2026-01-01 10:00+07' where id = sp2;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    -- มี consent แล้ว เปิดแสดงภายหลังโดยไม่ส่ง p_consent → ผ่าน
+    begin spr := public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true);
+      if not spr.active then bad := bad || ' [เปิดแสดงภายหลังแต่ active ยังเป็น false]'; end if;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [มี consent แล้วเปิดแสดงไม่ได้: ' || e || ']'; end;
+    -- ส่ง p_consent ซ้ำ → คงค่าเดิม
+    spr := public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
+    if spr.consent_at <> '2026-01-01 10:00+07'::timestamptz then bad := bad || ' [consent เดิมถูกทับ: ' || spr.consent_at || ']'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    -- log มีแค่ consent true/false ไม่มีเบอร์
+    select detail::text into tx from public.admin_log where action = 'service_partner_save' and target = sp2::text order by id desc limit 1;
+    if tx is null or (tx::jsonb ->> 'consent') is distinct from 'true' then bad := bad || ' [log ไม่มี consent=true: ' || coalesce(tx, '-') || ']'; end if;
+    if tx like '%0812345678%' then bad := bad || ' [log มีเบอร์โทร]'; end if;
+    -- ระดับตาราง (superuser ข้าม RPC): เคสเทียบผ่าน · active ไม่มี consent ชน constraint · เบอร์ '------' ชน check
+    begin insert into public.service_partners (service, name, zones, phone, active) values ('move', 'ตรงตาราง', '{ขามเรียง}', '0812345678', false);
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [insert ตรงเคสเทียบไม่ผ่าน: ' || e || ']'; end;
+    begin insert into public.service_partners (service, name, zones, phone, active) values ('move', 'ตรงตาราง', '{ขามเรียง}', '0812345678', true);
+      bad := bad || ' [ตาราง: active ไม่มี consent ได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e <> 'service_partners_active_consent' then bad := bad || ' [active ไม่มี consent ชน: ' || coalesce(e, '-') || ']'; end if; end;
+    begin insert into public.service_partners (service, name, zones, phone, active) values ('move', 'ตรงตาราง', '{ขามเรียง}', '------', false);
+      bad := bad || ' [ตาราง: เบอร์ ------ ได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e <> 'service_partners_phone_check' then bad := bad || ' [เบอร์ ------ ชน: ' || coalesce(e, '-') || ']'; end if; end;
+    msg := msg || case when bad = '' then E'\n[71] PDPA พาร์ทเนอร์: ปิดแสดงไม่มี consent ผ่าน · เปิดแสดงไม่มี consent ถูกปฏิเสธ · มี consent แล้วเปิดภายหลังผ่าน · consent เดิมไม่ถูกทับ · log มีแค่ consent ไม่มีเบอร์ · ตารางบังคับ consent และเบอร์ต้องมีตัวเลข ✓'
+      else E'\n[71] FAIL' || bad end;
+  end;
+
+  -- [72]–[77] (20261218000004): ค่าจองบ้านเช่ารวมเงินประกัน · จำนวนห้องนอน · บัญชีทดสอบข้ามการชำระ
+  --   ทุกเคสที่ "ต้องโดนปฏิเสธ" ใช้คำขอ/ข้อมูลชุดเดียวกับเคสที่ผ่าน ต่างแค่ 1 เงื่อนไข และตรวจข้อความ/constraint ที่ทำให้ล้ม
+  declare
+    tt uuid := gen_random_uuid(); uu uuid := gen_random_uuid();
+    hp2 bigint; hr bigint; rp2 bigint; rr bigint; sp bigint; sr bigint; tq public.requests; uq public.requests;
+    rate numeric; d0 jsonb; d1 jsonb; tpay public.payments; pend bigint; res2 text; base int;
+  begin
+    bad := '';
+    select booking_rate into rate from public.app_settings limit 1;
+    insert into auth.users (id, email, aud, role) values
+      (tt, 't-tester@example.test', 'authenticated', 'authenticated'), (uu, 't-user72@example.test', 'authenticated', 'authenticated');
+    execute format(as_user, o); execute 'set local role authenticated';
+    insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
+      values (o, 'house', 'mu', 'ขามเรียง', 'บ้านเช่า 72', 'x', 18, 7) returning id into hp2;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B1', 1, true, 4500, 3000, 3) returning id into hr;
+    insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
+      values (o, 'rent', 'mu', 'ขามเรียง', 'หอ 72', 'x', 18, 7) returning id into rp2;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '72', 1, true, 3200, 3200) returning id into rr;
+    insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
+      values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 72', 'x', 18, 7, current_date + 100, true) returning id into sp;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (sp, '73', 1, true, 2900, 2000, 9000) returning id into sr;
+    execute 'reset role';
+
+    -- [72] ฐานค่าจอง: บ้านเช่า = เดือนแรก + ประกัน · หอ = ค่าห้อง · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
+    select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = hr;
+    if base is distinct from 7500 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 7500]', base); end if;
+    select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = rr;
+    if base is distinct from 3200 then bad := bad || format(' [ฐานหอ %s ต้อง 3200]', base); end if;
+    select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = sr;
+    if base is distinct from 9000 then bad := bad || format(' [ฐานขายต่อ %s ต้อง 9000]', base); end if;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    tq := public.create_request(hr, 'เทส', '0855555555', 'tester');
+    execute 'reset role';
+    execute format(as_user, uu); execute 'set local role authenticated';
+    uq := public.create_request(rr, 'ยู', '0844444444', 'uu72');
+    execute 'reset role';
+    if tq.student_fee is distinct from greatest(round(7500 * rate), 1)::int then
+      bad := bad || format(' [ค่าจองบ้านเช่า %s ต้อง %s]', tq.student_fee, greatest(round(7500 * rate), 1)); end if;
+    if uq.student_fee is distinct from greatest(round(3200 * rate), 1)::int then
+      bad := bad || format(' [ค่าจองหอ %s ต้อง %s]', uq.student_fee, greatest(round(3200 * rate), 1)); end if;
+    -- ระหว่างมีผู้จอง: แก้เงินประกันไม่ได้ (ฐานค่าจองบ้านเช่า) · แก้จำนวนห้องนอนได้ (ต่างกันแค่คอลัมน์)
+    execute format(as_user, o); execute 'set local role authenticated';
+    begin update public.rooms set deposit = 3500 where id = hr; bad := bad || ' [แก้เงินประกันระหว่างมีผู้จองได้]';
+    exception when others then get stacked diagnostics e = message_text;
+      if e <> 'แก้ราคาไม่ได้ระหว่างมีผู้จองห้องนี้' then bad := bad || ' [แก้ประกันล้มด้วย: ' || e || ']'; end if; end;
+    begin update public.rooms set bedrooms = 4 where id = hr;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [แก้ห้องนอนระหว่างมีผู้จองไม่ได้: ' || e || ']'; end;
+    execute 'reset role';
+    msg := msg || case when bad = '' then format(E'\n[72] ค่าจองบ้านเช่า %s บาท = %s%% ของ (4,500 + ประกัน 3,000) · หอ %s บาท (ค่าห้องอย่างเดียว) · ขายต่อคิดจากมูลค่าสัญญา 9,000 · แก้ประกันระหว่างมีผู้จองไม่ได้ แก้ห้องนอนได้ ✓',
+        tq.student_fee, round(rate * 100, 2), uq.student_fee) else E'\n[72] FAIL' || bad end;
+
+    -- [73] จำนวนห้องนอน 1–20 หรือว่าง
+    bad := '';
+    if (select bedrooms from public.rooms where id = hr) is distinct from 4::smallint then bad := bad || ' [bedrooms ไม่ถูกบันทึก]'; end if;
+    execute format(as_user, o); execute 'set local role authenticated';
+    foreach i in array array[0, 21, -1] loop
+      begin insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B2', 1, true, 4500, 3000, i);
+        bad := bad || format(' [bedrooms=%s ลงได้]', i);
+      exception when others then get stacked diagnostics e = constraint_name;
+        if e is distinct from 'rooms_bedrooms_check' then bad := bad || format(' [bedrooms=%s ล้มด้วย %s]', i, coalesce(e, '-')); end if; end;
+    end loop;
+    begin update public.rooms set bedrooms = 21 where id = hr; bad := bad || ' [แก้ bedrooms=21 ได้]';
+    exception when others then get stacked diagnostics e = constraint_name;
+      if e is distinct from 'rooms_bedrooms_check' then bad := bad || ' [แก้ 21 ล้มด้วย ' || coalesce(e, '-') || ']'; end if; end;
+    -- เคสเทียบ: ค่าขอบ 1 และ 20 ผ่าน
+    begin insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B3', 1, true, 4500, 3000, 20);
+      insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B4', 1, true, 4500, 3000, 1);
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [bedrooms 1/20 ลงไม่ได้: ' || e || ']'; end;
+    execute 'reset role';
+    msg := msg || case when bad = '' then E'\n[73] จำนวนห้องนอน: เจ้าของใส่/แก้ได้ · 1 และ 20 ผ่าน · 0 / 21 / -1 ชน rooms_bedrooms_check ✓' else E'\n[73] FAIL' || bad end;
+
+    -- [74] payment_testers: ผู้ใช้ทั่วไปอ่าน/เขียนตรงไม่ได้ · is_payment_tester ตอบถูก
+    bad := '';
+    execute format(as_user, uu); execute 'set local role authenticated';
+    begin perform count(*) from public.payment_testers; bad := bad || ' [ผู้ใช้อ่าน payment_testers ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [select ล้มด้วย ' || e || ']'; end if; end;
+    begin insert into public.payment_testers (user_id) values (uu); bad := bad || ' [ผู้ใช้เพิ่มตัวเองเป็น tester ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [insert ล้มด้วย ' || e || ']'; end if; end;
+    if public.is_payment_tester() then bad := bad || ' [ผู้ใช้ทั่วไป is_payment_tester = true]'; end if;
+    execute 'reset role';
+    insert into public.payment_testers (user_id, note) values (tt, 'rules_test');
+    execute format(as_user, tt); execute 'set local role authenticated';
+    if not public.is_payment_tester() then bad := bad || ' [tester is_payment_tester = false]'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
+    begin perform public.is_payment_tester(); bad := bad || ' [anon เรียก is_payment_tester ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon is_payment_tester ล้มด้วย ' || e || ']'; end if; end;
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [anon เรียก test_skip_payment ได้]';
+    exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [anon test_skip ล้มด้วย ' || e || ']'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    msg := msg || case when bad = '' then E'\n[74] payment_testers: ผู้ใช้ทั่วไป select/insert ได้ 42501 · is_payment_tester false/true ถูก · anon เรียก RPC ไม่ได้ ✓' else E'\n[74] FAIL' || bad end;
+
+    -- [75] test_skip_payment: ทุกเคสปฏิเสธใช้คำขอเดียวกับเคสผ่าน ต่างแค่ 1 เงื่อนไข
+    bad := '';
+    -- ไม่ใช่ tester (คำขอของตัวเอง สถานะ stpay ห้องว่าง)
+    execute format(as_user, uu); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(uq.id); bad := bad || ' [ผู้ใช้ทั่วไปข้ามการชำระได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'บัญชีนี้ใช้ปุ่มทดสอบไม่ได้' then bad := bad || ' [ไม่ใช่ tester ล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    -- tester แต่คำขอเป็นของคนอื่น
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(uq.id); bad := bad || ' [tester ข้ามคำขอของคนอื่นได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'ไม่พบการจองนี้' then bad := bad || ' [คำขอคนอื่นล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    if (select status from public.requests where id = uq.id) <> 'stpay' then bad := bad || ' [คำขอของคนอื่นเปลี่ยนสถานะ]'; end if;
+    -- ห้องไม่ว่าง → ปฏิเสธ ไม่สร้าง payment / ไม่เปิดเรื่องคืนเงิน
+    update public.rooms set status = 'rented' where id = hr;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [ห้องไม่ว่างก็ข้ามได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'ห้องนี้ไม่ว่างแล้ว' then bad := bad || ' [ห้องไม่ว่างล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    update public.rooms set status = 'available' where id = hr;
+    if exists (select 1 from public.payments where request_id = tq.id) then bad := bad || ' [ห้องไม่ว่างแต่สร้าง payment]'; end if;
+    -- มีสลิปรอตรวจค้าง
+    insert into public.payments (payer_id, kind, amount, request_id, ref, slip_path) values (tt, 'booking_fee', tq.student_fee, tq.id, 'X', tt || '/pend72.jpg') returning id into pend;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [มีสลิปค้างก็ข้ามได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'ส่งสลิปแล้ว รอทีมงานตรวจ' then bad := bad || ' [สลิปค้างล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    update public.payments set status = 'rejected', reviewed_at = now() where id = pend;
+    -- หมดเวลาชำระ (ยังไม่ถูก cron ปิด)
+    update public.requests set student_deadline = now() - interval '1 minute' where id = tq.id;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [หมดเวลาแล้วก็ข้ามได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'การจองนี้หมดเวลาชำระหรือไม่อยู่ในขั้นชำระแล้ว' then bad := bad || ' [หมดเวลาล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    update public.requests set student_deadline = now() + interval '30 minutes' where id = tq.id;
+    -- ถูกระงับบัญชี
+    update public.profiles set banned_at = now() where id = tt;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [บัญชีถูกระงับก็ข้ามได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'บัญชีของคุณถูกระงับ%' then bad := bad || ' [ระงับล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);  -- guard_banned ดู auth.uid() ของ claims ที่ค้างอยู่
+    update public.profiles set banned_at = null where id = tt;
+    -- เจ้าของประกาศไม่ใช่บัญชีทดสอบ (ประกาศจริง) → ปฏิเสธ ไม่สร้าง payment
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [ข้ามการชำระบนประกาศของเจ้าของจริงได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'ปุ่มทดสอบใช้ได้เฉพาะประกาศของบัญชีทดสอบ' then bad := bad || ' [ประกาศจริงล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if exists (select 1 from public.payments where request_id = tq.id and status = 'approved') then bad := bad || ' [ประกาศจริงแต่สร้าง payment]'; end if;
+    -- เจ้าของประกาศเป็นแอดมิน (เจ้าของเว็บลงประกาศทดสอบเอง) → ข้ามได้ ทั้งที่เจ้าของไม่อยู่ใน payment_testers
+    update public.profiles set role = 'admin' where id = o;
+    -- เคสผ่าน (ภาพรวมแอดมินก่อน/หลัง)
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated'; d0 := public.admin_dashboard(30); execute 'reset role';
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin res2 := public.test_skip_payment(tq.id);
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [tester ข้ามไม่ได้: ' || e || ']'; end;
+    execute 'reset role';
+    select * into tq from public.requests where id = tq.id;
+    select * into tpay from public.payments where request_id = tq.id and status = 'approved';
+    if res2 is distinct from 'open' or tq.status <> 'open' or tq.discount_code is null then
+      bad := bad || format(' [ผล %s คำขอ %s]', res2, tq.status); end if;
+    if (select status from public.rooms where id = hr) <> 'reserved' then bad := bad || ' [ห้องไม่เป็น reserved]'; end if;
+    if tpay.id is null or not tpay.is_test or tpay.amount <> tq.student_fee or tpay.ref <> 'TEST-SKIP' or tpay.verified_by is not null or tpay.slip_purged_at is null then
+      bad := bad || format(' [payment ทดสอบผิด: %s]', to_jsonb(tpay)); end if;
+    if not exists (select 1 from public.admin_log where action = 'test_skip_payment' and target = tq.id::text and actor_id = tt) then bad := bad || ' [ไม่มี log]'; end if;
+    if exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [เปิดเรื่องคืนเงินให้ยอดทดสอบ]'; end if;
+    update public.profiles set role = 'user' where id = o;
+    -- ข้ามซ้ำคำขอเดิม (open แล้ว)
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.test_skip_payment(tq.id); bad := bad || ' [ข้ามซ้ำได้]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'การจองนี้หมดเวลาชำระหรือไม่อยู่ในขั้นชำระแล้ว' then bad := bad || ' [ข้ามซ้ำล้มด้วย: ' || e || ']'; end if; end;
+    execute 'reset role';
+    msg := msg || case when bad = '' then E'\n[75] test_skip_payment: ไม่ใช่ tester / คำขอคนอื่น / ห้องไม่ว่าง / สลิปค้าง / หมดเวลา / ถูกระงับ / ประกาศของเจ้าของจริง / ข้ามซ้ำ ถูกปฏิเสธ · tester ข้ามได้ คำขอ open ห้อง reserved payment is_test=true + log ไม่มีเรื่องคืนเงิน ✓'
+      else E'\n[75] FAIL' || bad end;
+
+    -- [76] ภาพรวมแอดมินไม่นับยอดทดสอบเป็นรายได้
+    bad := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated'; d1 := public.admin_dashboard(30); execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if coalesce(tpay.amount, 0) < 1 then bad := bad || ' [ไม่มียอดทดสอบให้เทียบ]'; end if;
+    if d1 -> 'revenue' is distinct from d0 -> 'revenue' then bad := bad || format(' [revenue เปลี่ยน %s → %s]', d0 -> 'revenue', d1 -> 'revenue'); end if;
+    if (select sum((x ->> 'revenue')::int) from jsonb_array_elements(d1 -> 'daily') x) is distinct from (select sum((x ->> 'revenue')::int) from jsonb_array_elements(d0 -> 'daily') x) then
+      bad := bad || ' [daily revenue นับยอดทดสอบ]'; end if;
+    -- กันเทสต์ผ่านลอยๆ: ถ้ายอดนี้เป็นเงินจริง ต้องถูกนับ
+    update public.payments set is_test = false where id = tpay.id;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated'; d1 := public.admin_dashboard(30); execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    update public.payments set is_test = true where id = tpay.id;
+    if (d1 #>> '{revenue,all_time}')::int is distinct from (d0 #>> '{revenue,all_time}')::int + tpay.amount then bad := bad || ' [เคสเทียบ (เงินจริง) ไม่ถูกนับ]'; end if;
+    msg := msg || case when bad = '' then format(E'\n[76] ภาพรวมแอดมิน: ยอดทดสอบ %s บาทไม่ถูกนับใน revenue/daily (ถ้าเป็นเงินจริงจะถูกนับ) ✓', tpay.amount) else E'\n[76] FAIL' || bad end;
+
+    -- [77] ยอดทดสอบไม่เปิดเรื่องคืนเงิน: ผู้ใช้แจ้งเอง / เจ้าของยกเลิกการจอง (เทียบกับแถวเดียวกันแบบเงินจริง)
+    bad := '';
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [open_dispute ยอดทดสอบล้ม: ' || e || ']'; end;
+    execute 'reset role';
+    if exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [แจ้งคืนเงินยอดทดสอบได้]'; end if;
+    delete from public.disputes where payment_id = tpay.id;  -- ให้เคสเทียบด้านล่างไม่ชนกฎ "มีเรื่องค้างอยู่แล้ว"
+    update public.payments set is_test = false where id = tpay.id;
+    execute format(as_user, tt); execute 'set local role authenticated';
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบ open_dispute ล้ม: ' || e || ']'; end;
+    execute 'reset role';
+    if not exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [เคสเทียบ (เงินจริง) เปิดเรื่องไม่ได้]'; end if;
+    delete from public.disputes where payment_id = tpay.id;
+    update public.payments set is_test = true where id = tpay.id;
+    execute format(as_user, o); execute 'set local role authenticated';
+    perform public.set_room_status(hr, 'available');
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if (select status from public.requests where id = tq.id) <> 'expired' then bad := bad || ' [เจ้าของยกเลิกแล้วคำขอไม่ปิด]'; end if;
+    if exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [ยกเลิกแล้วเปิดเรื่องคืนเงินยอดทดสอบ]'; end if;
+    msg := msg || case when bad = '' then E'\n[77] ยอดทดสอบ: แจ้งคืนเงินเอง/เจ้าของยกเลิกการจอง ไม่สร้างเรื่องคืนเงิน (แถวเดียวกันแบบเงินจริงสร้างได้) ✓' else E'\n[77] FAIL' || bad end;
+
+    -- [78] ผู้ใช้ตั้ง is_test เองไม่ได้: insert ตรงชน RLS · update แถวของตัวเอง/คนอื่นไม่โดนสักแถว
+    bad := '';
+    declare nrow int;
+    begin
+      execute format(as_user, uu); execute 'set local role authenticated';
+      begin insert into public.payments (payer_id, kind, amount, request_id, ref, slip_path, status, is_test)
+        values (uu, 'booking_fee', uq.student_fee, uq.id, 'X', uu || '/fake78.jpg', 'approved', true);
+        bad := bad || ' [ผู้ใช้ insert payment is_test/approved เองได้]';
+      exception when others then get stacked diagnostics e = returned_sqlstate; if e <> '42501' then bad := bad || ' [insert ล้มด้วย ' || e || ']'; end if; end;
+      update public.payments set is_test = false where id = tpay.id; get diagnostics nrow = row_count;
+      if nrow <> 0 then bad := bad || ' [ผู้ใช้อื่นแก้ is_test ได้]'; end if;
+      execute 'reset role';
+      execute format(as_user, tt); execute 'set local role authenticated';
+      update public.payments set is_test = false, refunded_amount = 0 where id = tpay.id; get diagnostics nrow = row_count;
+      if nrow <> 0 then bad := bad || ' [เจ้าของแถวแก้ is_test ของตัวเองได้]'; end if;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', '', true);
+      if not (select is_test from public.payments where id = tpay.id) then bad := bad || ' [is_test ถูกเปลี่ยน]'; end if;
+      if exists (select 1 from public.payments where slip_path = uu || '/fake78.jpg') then bad := bad || ' [มีแถวปลอมในตาราง]'; end if;
+    end;
+    msg := msg || case when bad = '' then E'\n[78] payments.is_test: ผู้ใช้ insert ตรง (approved + is_test) ได้ 42501 · update is_test ของตัวเอง/คนอื่น 0 แถว ✓' else E'\n[78] FAIL' || bad end;
+  end;
+
+  -- [79]–[84] (20261218000005): เลิกใช้ระบบแจ้งเตือน LINE · ยังกรอก LINE ID ได้
+  -- [79] คอลัมน์/ตาราง LINE ที่เลิกใช้ถูกลบแล้ว
+  bad := '';
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles'
+             and column_name in ('line_user_id', 'line_linked_at', 'line_friend')) then bad := bad || ' [ยังมีคอลัมน์ line_user_id/line_linked_at/line_friend]'; end if;
+  if to_regclass('public.line_messages') is not null then bad := bad || ' [ยังมีตาราง line_messages]'; end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'line_id') then
+    bad := bad || ' [คอลัมน์ line_id หายไปด้วย]'; end if;
+  if exists (select 1 from vault.secrets where name = 'line_notify_key') then bad := bad || ' [ยังมี vault secret line_notify_key]'; end if;
+  msg := msg || case when bad = '' then E'\n[79] ไม่มีคอลัมน์ line_user_id/line_linked_at/line_friend · ไม่มีตาราง line_messages / secret line_notify_key · line_id ยังอยู่ ✓' else E'\n[79] FAIL' || bad end;
+
+  -- [80] ไม่มี trigger requests_notify_line และฟังก์ชัน LINE เดิม
+  bad := '';
+  if exists (select 1 from pg_trigger where tgname = 'requests_notify_line') then bad := bad || ' [ยังมี trigger requests_notify_line]'; end if;
+  if exists (select 1 from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+             where ns.nspname = 'public' and p.proname in ('notify_owner_line', 'line_key_ok', 'unlink_line')) then
+    bad := bad || ' [ยังมีฟังก์ชัน notify_owner_line/line_key_ok/unlink_line]'; end if;
+  msg := msg || case when bad = '' then E'\n[80] ไม่มี trigger requests_notify_line · ไม่มีฟังก์ชัน notify_owner_line/line_key_ok/unlink_line ✓' else E'\n[80] FAIL' || bad end;
+
+  -- [81] ไม่มีฟังก์ชันใน public ที่ยังอ้างคอลัมน์/ตาราง LINE ที่ลบไป (plpgsql ไม่ตรวจตอน drop column)
+  select string_agg(p.proname, ', ') into tx from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+   where ns.nspname = 'public' and p.prosrc ~ '(line_user_id|line_linked_at|line_friend|line_messages|line_notify_key)';
+  msg := msg || case when tx is null then E'\n[81] ไม่มีฟังก์ชันที่ยังอ้าง line_user_id/line_friend/line_messages/line_notify_key ✓' else E'\n[81] FAIL ยังอ้างอยู่: ' || tx end;
+
+  -- [82] ผู้ใช้ยังแก้ LINE ID ของตัวเองได้ (guard ใหม่ไม่พัง) และถูกบันทึกประวัติ
+  bad := '';
+  declare nrow int;
+  begin
+    execute format(as_user, s2); execute 'set local role authenticated';
+    begin update public.profiles set line_id = 'newline82' where id = s2; get diagnostics nrow = row_count;
+      if nrow <> 1 then bad := bad || format(' [แก้ได้ %s แถว]', nrow); end if;
+    exception when others then get stacked diagnostics e = message_text; bad := bad || ' [แก้ line_id ล้ม: ' || e || ']'; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if (select line_id from public.profiles where id = s2) is distinct from 'newline82' then bad := bad || ' [ค่าไม่เปลี่ยน]'; end if;
+    if not exists (select 1 from public.profile_changes where user_id = s2 and field = 'line_id' and new_value = 'newline82') then bad := bad || ' [ไม่บันทึกประวัติ]'; end if;
+  end;
+  msg := msg || case when bad = '' then E'\n[82] ผู้ใช้แก้ LINE ID ของตัวเองได้ + บันทึกใน profile_changes ✓' else E'\n[82] FAIL' || bad end;
+
+  -- [83] guard ยังกันผู้ใช้แก้ role / verify_status ของตัวเอง (ต่างจาก [82] แค่คอลัมน์ที่แก้)
+  bad := '';
+  execute format(as_user, s2); execute 'set local role authenticated';
+  begin update public.profiles set role = 'admin' where id = s2; bad := bad || ' [แก้ role เป็น admin ได้]';
+  exception when others then get stacked diagnostics e = message_text; if e <> 'ไม่มีสิทธิ์แก้ไขข้อมูลนี้' then bad := bad || ' [role ล้มด้วย: ' || e || ']'; end if; end;
+  begin update public.profiles set verify_status = 'approved' where id = s2; bad := bad || ' [แก้ verify_status ได้]';
+  exception when others then get stacked diagnostics e = message_text; if e <> 'ไม่มีสิทธิ์แก้ไขข้อมูลนี้' then bad := bad || ' [verify_status ล้มด้วย: ' || e || ']'; end if; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  if (select role from public.profiles where id = s2) = 'admin' then bad := bad || ' [role เปลี่ยน]'; end if;
+  msg := msg || case when bad = '' then E'\n[83] guard ยังกันผู้ใช้แก้ role / verify_status ของตัวเอง ✓' else E'\n[83] FAIL' || bad end;
+
+  -- [84] เส้นทางจอง → ชำระ ยังทำงานหลังลบ LINE (ห้องใหม่ ผู้จองใหม่) และไม่ยิง net.http_post
+  bad := '';
+  declare r84 bigint; q84 public.requests; res84 jsonb; c84 int; u84 uuid := gen_random_uuid();
+  begin
+    insert into auth.users (id, email, aud, role) values (u84, 't-s84@example.test', 'authenticated', 'authenticated');
+    execute format(as_user, o); execute 'set local role authenticated';
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, 'L84', 1, true, 3000, 3000) returning id into r84;
+    execute 'reset role';
+    execute format(as_user, u84); execute 'set local role authenticated';
+    q84 := public.create_request(r84, 'ทดสอบ84', '0866666684', 'line84');
+    execute 'reset role';
+    if (select line_id from public.profiles where id = u84) is distinct from 'line84' then bad := bad || ' [LINE ID ของผู้จองไม่ถูกเก็บใน profiles]'; end if;
+    select count(*) into c84 from net.calls;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+    res84 := public.booking_record_slip(u84, q84.id, u84 || '/slip84.jpg', true, 'TX-84', q84.student_fee, '{}');
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    if res84 ->> 'status' is distinct from 'open' then bad := bad || ' [ผลตรวจสลิป ' || coalesce(res84 ->> 'status', 'null') || ']'; end if;
+    if (select status from public.requests where id = q84.id) <> 'open' then bad := bad || ' [คำขอไม่เป็น open]'; end if;
+    if (select status from public.rooms where id = r84) <> 'reserved' then bad := bad || ' [ห้องไม่เป็น reserved]'; end if;
+    if (select count(*) from net.calls) <> c84 then bad := bad || ' [ยังยิง net.http_post]'; end if;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[84] จอง → ชำระค่าจอง → ติดจอง ทำงานปกติ · เก็บ LINE ID ผู้จอง · ไม่ยิง net.http_post ✓' else E'\n[84] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

@@ -40,27 +40,28 @@ export default async function MinePage() {
     <div className="wrap form">
       <h1>{t('การจองของฉัน', 'My bookings')}</h1>
       <p className="note" style={{ marginBottom: 16 }}>
-        {t(`ค่าจอง ${pct(s.booking_rate)}% ของค่าห้อง (หรือมูลค่าสัญญา) ใช้ลดค่าห้องได้ · ห้องเต็ม ผิดพลาด หรือไม่พอใจ ขอคืนได้เต็มจำนวน`,
-          `Booking fee is ${pct(s.booking_rate)}% of the rent (or lease price) and is deducted from your rent · full refund if the room is taken, there is a mistake, or you are not satisfied`)}
+        {t(`ค่าจอง ${pct(s.booking_rate)}% ของค่าห้อง (บ้านเช่า: ค่าเช่าเดือนแรก + เงินประกัน · ขายต่อ: มูลค่าสัญญา) ใช้ลดค่าห้องได้ · ห้องเต็ม ผิดพลาด หรือไม่พอใจ ขอคืนได้เต็มจำนวน`,
+          `Booking fee is ${pct(s.booking_rate)}% of the rent (houses: first month's rent + deposit · resale: lease price) and is deducted from your rent · full refund if the room is taken, there is a mistake, or you are not satisfied`)}
         {' · '}{t(`จองค้างชำระได้พร้อมกัน ${s.max_active_requests} ห้อง ตอนนี้`, `Up to ${s.max_active_requests} unpaid bookings at a time, now`)} <b style={{ color: 'var(--ink)' }}>{active}</b>
       </p>
       <div className="box">
         {rows.length === 0 && <p className="note">{t('ยังไม่ได้จองห้องไหน', 'No bookings yet.')} <Link href="/">{t('ไปดูห้อง', 'Browse rooms')}</Link></p>}
         {rows.map((r) => {
           const post = r.rooms.posts;
+          const hs = post.kind === 'house';
           return (
             <div className="ord" key={r.id} style={{ display: 'block' }}>
-              <div><b>{post.dorm_name} {t('ห้อง', 'room')} {r.rooms.room_no}</b> · {r.rooms.is_air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan')}<br />
+              <div><b>{post.dorm_name} {hs ? t('หลัง', 'house') : t('ห้อง', 'room')} {r.rooms.room_no}</b> · {r.rooms.is_air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan')}<br />
                 <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(r.created_at)}{r.move_month && <>, {t('ย้ายเข้า', 'move-in')} {r.move_month}</>}{r.student_fee ? t(` · ค่าจอง ${baht(r.student_fee)} บาท`, ` · booking fee ฿${baht(r.student_fee)}`) : ''}</span><br />{pill(r)}
-                {r.discount_code && r.status === 'open' && <div className="note" style={{ marginTop: 4 }}>{t('รหัสการจอง', 'Booking code')} <b style={{ color: 'var(--ink)' }}>{r.discount_code}</b> {t(`แจ้งเจ้าของหอเพื่อลดค่าห้อง ${baht(r.student_fee)} บาท`, `show it to the dorm owner to get ฿${baht(r.student_fee)} off your rent`)}</div>}
+                {r.discount_code && r.status === 'open' && <div className="note" style={{ marginTop: 4 }}>{t('รหัสการจอง', 'Booking code')} <b style={{ color: 'var(--ink)' }}>{r.discount_code}</b> {hs ? t(`แจ้งเจ้าของบ้านเพื่อลดค่าเช่า ${baht(r.student_fee)} บาท`, `show it to the house owner to get ฿${baht(r.student_fee)} off your rent`) : t(`แจ้งเจ้าของหอเพื่อลดค่าห้อง ${baht(r.student_fee)} บาท`, `show it to the dorm owner to get ฿${baht(r.student_fee)} off your rent`)}</div>}
               </div>
               {r.status === 'stpay' && r.student_deadline && (
-                <BookingPay requestId={r.id} uid={user.id} deadline={r.student_deadline} resale={post.kind === 'resale'}
+                <BookingPay requestId={r.id} uid={user.id} deadline={r.student_deadline} resale={post.kind === 'resale'} house={hs}
                   amount={r.student_fee ?? bookingFee(s, post, r.rooms)} pending={pendingReq.has(r.id)} />
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : t('ดูห้อง', 'View room')}</Link>
-                {r.discount_code && <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}#reviews`}>★ {t('รีวิวหอนี้', 'Review this dorm')}</Link>}
+                <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : hs ? t('ดูบ้าน', 'View house') : t('ดูห้อง', 'View room')}</Link>
+                {r.discount_code && <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}#reviews`}>★ {hs ? t('รีวิวบ้านนี้', 'Review this house') : t('รีวิวหอนี้', 'Review this dorm')}</Link>}
                 {paidOf.has(r.id) && <Link className="btn sec refund-b" href={`/support?pay=${paidOf.get(r.id)}#refund`}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>}
               </div>
             </div>

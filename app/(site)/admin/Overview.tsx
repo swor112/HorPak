@@ -11,7 +11,7 @@ export type Dash = {
   disputes_open: N;
   users: { total: N; new: N; new_prev: N; verified: N; banned: N; admins: N };
   verifications: { pending: N; approved: N; rejected: N };
-  posts: { active: N; active_rent: N; active_resale: N; system_hidden: N; admin_hidden: N; new: N; closed: N };
+  posts: { active: N; active_rent: N; active_house?: N; active_resale: N; system_hidden: N; admin_hidden: N; new: N; closed: N };
   rooms: { listed: N; available: N; rented: N; locked: N; avg_rent: N | null };
   requests: { new: N; new_prev: N; stpay: N; paid: N; open: N; expired_student: N; expired_closed: N; cancelled: N };
   support: { unread_users: N; messages: N };
@@ -102,7 +102,7 @@ export default function Overview({ d }: { d: Dash }) {
         <Tile label={`รายได้ ${d.days} วัน`} value={`${baht(d.revenue.period)} ฿`} sub={<Delta now={d.revenue.period} prev={d.revenue.prev} />} />
         <Tile label={`การจองใหม่ ${d.days} วัน`} value={rq.new} sub={<Delta now={rq.new} prev={rq.new_prev} />} href="/admin?tab=bookings" />
         <Tile label={`ผู้ใช้ใหม่ ${d.days} วัน`} value={d.users.new} sub={<Delta now={d.users.new} prev={d.users.new_prev} />} />
-        <Tile label="ประกาศที่แสดงอยู่" value={d.posts.active} sub={<span className="kd">หอ {d.posts.active_rent} · ขายต่อ {d.posts.active_resale}</span>} href="/admin?tab=posts" />
+        <Tile label="ประกาศที่แสดงอยู่" value={d.posts.active} sub={<span className="kd">หอ {d.posts.active_rent} · บ้าน {d.posts.active_house ?? 0} · ขายต่อ {d.posts.active_resale}</span>} href="/admin?tab=posts" />
       </div>
 
       <div className="dash2">
@@ -154,7 +154,7 @@ export default function Overview({ d }: { d: Dash }) {
             ['ยังว่าง', d.rooms.available],
             ['มีคนกำลังชำระค่าจอง', d.rooms.locked],
             ['ให้เช่าแล้ว (ทั้งหมด)', d.rooms.rented],
-            ['ค่าห้องเฉลี่ย (หอให้เช่า)', d.rooms.avg_rent ? `${baht(d.rooms.avg_rent)} บาท` : '-'],
+            ['ค่าเช่าเฉลี่ย (หอ + บ้านเช่า)', d.rooms.avg_rent ? `${baht(d.rooms.avg_rent)} บาท` : '-'],
             [`ประกาศใหม่ ${d.days} วัน`, d.posts.new],
             ['ประกาศที่แอดมินซ่อน', d.posts.admin_hidden],
           ]} />

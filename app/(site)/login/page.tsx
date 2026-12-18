@@ -69,7 +69,7 @@ function LoginForm() {
   };
 
   return (
-    <Shell title={tx('เข้าสู่ระบบ', 'Log in')} sub={tx('เข้าสู่ระบบเพื่อจองห้อง ลงประกาศ และดูหอที่ถูกใจ', 'Log in to book rooms, post listings and see your saved dorms')}>
+    <Shell title={tx('เข้าสู่ระบบ', 'Log in')} sub={tx('เข้าสู่ระบบเพื่อจองหอพักหรือบ้านเช่า ลงประกาศ และดูที่พักที่ถูกใจ', 'Log in to book dorms or houses, post listings and see your saved places')}>
       <h2 className="ac-h"><span className="ac-i"><Icon name="login" size={20} /></span>{tx('เข้าสู่ระบบด้วยบัญชี Google', 'Log in with your Google account')}</h2>
       <GoogleBtn label={tx('เข้าสู่ระบบด้วย Google', 'Continue with Google')} busy={busy} onClick={google} />
       {err && <div className="err">{err}</div>}

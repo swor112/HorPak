@@ -8,8 +8,8 @@ import { LangProvider } from '@/components/site/LangProvider';
 
 export async function generateMetadata(): Promise<Metadata> {
   return (await getLang()) === 'en'
-    ? { title: 'HorSure Maha Sarakham', description: 'Find dorms in Maha Sarakham: vacant rooms from dorm owners and lease resales from students. Every poster is ID-verified.' }
-    : { title: 'หอชัวร์ มหาสารคาม', description: 'หาหอพักในมหาสารคาม ห้องว่างจากเจ้าของหอ และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว' };
+    ? { title: 'HorSure Maha Sarakham', description: 'Find dorms and houses for rent in Maha Sarakham: vacant rooms from dorm owners, houses from landlords and lease resales from students. Every poster is ID-verified.' }
+    : { title: 'หอชัวร์ มหาสารคาม', description: 'หาหอพักและบ้านเช่าในมหาสารคาม ห้องว่างจากเจ้าของหอ บ้านเช่าจากเจ้าของบ้าน และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว' };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

@@ -7,7 +7,7 @@ import Icon from './Icon';
 import { useT } from './LangProvider';
 import { SERVICES, SERVICE_KEYS } from '@/lib/services';
 
-/** ปุ่มบริการเสริมบนแถบหัวเว็บ: กดแล้วมีเมนู ย้ายของ / ทำความสะอาด / ซักผ้า · ปิดเองเมื่อกดข้างนอกหรือเปลี่ยนหน้า */
+/** ปุ่มบริการเสริมบนแถบหัวเว็บ: กดแล้วมีเมนู ย้ายของ / ทำความสะอาด / ซักผ้า · ปิดเองเมื่อกดข้างนอก กด Esc หรือเปลี่ยนหน้า */
 export default function ServicesMenu() {
   const { lang, t } = useT();
   const ref = useRef<HTMLDetailsElement>(null);
@@ -15,8 +15,16 @@ export default function ServicesMenu() {
   useEffect(() => { ref.current?.removeAttribute('open'); }, [path]);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.removeAttribute('open'); };
+    // กด Esc ปิดเมนูแล้วคืนโฟกัสให้ปุ่ม ผู้ใช้คีย์บอร์ดไม่หลงตำแหน่ง
+    const esc = (e: KeyboardEvent) => {
+      const d = ref.current;
+      if (e.key !== 'Escape' || !d?.open) return;
+      d.removeAttribute('open');
+      d.querySelector('summary')?.focus();
+    };
     document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
   }, []);
   return (
     <details className="svc-menu" ref={ref}>

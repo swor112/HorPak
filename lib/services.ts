@@ -16,6 +16,8 @@ export const isServiceKey = (k: unknown): k is ServiceKey => typeof k === 'strin
 export interface ServicePartner {
   id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; zones: string[];
   phone: string | null; line_id: string | null; sort: number; active: boolean;
+  /** เวลาที่พาร์ทเนอร์ยินยอมให้แสดงข้อมูล (PDPA) · มีเฉพาะฝั่งแอดมิน หน้าสาธารณะไม่ได้ select */
+  consent_at?: string | null;
 }
 
 /** ลิงก์เพิ่มเพื่อน LINE · @ = บัญชีทางการ (line.me/R/ti/p/@id) · ไม่มี @ = บัญชีส่วนตัว (line.me/ti/p/~id) */

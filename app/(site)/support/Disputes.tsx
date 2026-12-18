@@ -28,7 +28,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   const load = async () => {
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
     const [{ data: p }, { data: d }] = await Promise.all([
-      sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
+      sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').eq('is_test', false).gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
       sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
     ]);
     setPays((p ?? []) as Pay[]);
