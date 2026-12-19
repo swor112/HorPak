@@ -132,7 +132,14 @@ Edge Function `supabase/functions/slip` ส่งสลิปไปตรวจ�
 
 1. สมัคร SlipOK → สร้างสาขา → ผูกบัญชีรับเงินพร้อมเพย์เดียวกับ `NEXT_PUBLIC_PROMPTPAY_ID`
 2. Supabase → Edge Functions → Secrets: `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY` · (ไม่บังคับ) `PROMPTPAY_ID` ถ้าเปลี่ยนเลขพร้อมเพย์ (ค่าเริ่มต้นเขียนไว้ใน `supabase/functions/slip/index.ts` ต้องตรงกับ `NEXT_PUBLIC_PROMPTPAY_ID`)
-3. Deploy: `supabase functions deploy slip` และ `supabase functions deploy line` (ข้อความแจ้งเตือนเปลี่ยน)
+3. ตั้งโดเมนเว็บที่เรียก Edge Function ได้ (CORS · ใช้กับทั้ง `slip` และ `pdpa`) คั่นด้วย `,` ไม่มีช่องว่าง
+   ```bash
+   supabase secrets set ALLOWED_ORIGINS=https://horpak-beta.vercel.app,http://localhost:3000
+   ```
+   ไม่ตั้ง = ใช้สองโดเมนนี้เป็นค่าเริ่มต้น (`supabase/functions/_shared/guards.ts`) · เพิ่มโดเมนจริง/โดเมน preview ของ Vercel ต่อท้ายถ้ามี
+4. Deploy: `supabase functions deploy slip pdpa`
+
+**ผลข้างเคียงของ ALLOWED_ORIGINS:** เว็บที่เปิดจากโดเมนที่ไม่อยู่ในรายการ (เช่น preview ของ Vercel ที่ยังไม่ได้เพิ่ม) จะเรียก Edge Function ไม่ผ่าน (preflight ไม่ผ่าน) แล้วหน้าเว็บจะส่งสลิปผ่าน `submit_payment` ให้แอดมินตรวจเองแทนแบบเงียบๆ (ไม่อนุมัติอัตโนมัติ) และปุ่มลบข้อมูล PDPA ในหน้าแอดมินจะใช้ไม่ได้จากโดเมนนั้น
 
 ยังไม่ตั้งค่า SlipOK / SlipOK ล่ม / ธนาคารล่าช้า → สลิปไปรอที่แท็บ "ตรวจสลิป" ให้แอดมินอนุมัติเอง (ห้องยังล็อกไว้ให้)
 · สลิปที่ไม่ผ่านแน่ๆ (ยอดไม่ตรง / ซ้ำ / ผู้รับผิด / ไม่ใช่สลิป) แจ้งผู้จองให้แนบใหม่ทันที · ทุกครั้งที่ตรวจบันทึกในตาราง `slip_checks`

@@ -15,19 +15,23 @@
 // ตั้งบัญชีรับเงิน (พร้อมเพย์เดียวกับ NEXT_PUBLIC_PROMPTPAY_ID) ในหน้า SlipOK ด้วย SlipOK จะตรวจบัญชีผู้รับให้
 // ถ้ายังไม่ตั้งค่า SlipOK ระบบยังใช้ได้: ทุกสลิปจะไปรอทีมงานตรวจในหน้าแอดมิน
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { corsFor, DAILY_LIMIT, isSlipPathOk, overQuota, parseOrigins } from '../_shared/guards.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+// CORS: ตอบเฉพาะโดเมนเว็บของเรา (ตั้ง secret ALLOWED_ORIGINS คั่นด้วย , ถ้าเพิ่มโดเมนใหม่)
+const ORIGINS = parseOrigins(env('ALLOWED_ORIGINS'));
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** ส่งสลิปตรวจได้สูงสุดกี่ครั้งต่อวันต่อคน (กันใช้โควตา SlipOK หมด) */
-const DAILY_LIMIT = 15;
+/** ข้อความ error จากฐานข้อมูล: ส่งให้ผู้ใช้เห็นเฉพาะข้อความที่เราเขียนเอง (raise exception = P0001)
+ *  error อื่น (ชื่อ constraint/ตาราง) เก็บไว้ใน log ฝั่งเซิร์ฟเวอร์ ไม่ส่งออกไป */
+function dbMsg(e: { code?: string; message: string }): string {
+  if (e.code === 'P0001') return e.message;
+  console.error('slip: booking_record_slip failed', e.code);
+  return 'ระบบตรวจสลิปขัดข้อง ลองใหม่อีกครั้ง หรือติดต่อทีมงาน';
+}
+
 
 /** รหัส error ของ SlipOK ที่แปลว่า "สลิปนี้ไม่ผ่านแน่นอน" → แจ้งผู้ใช้ให้แก้ (รหัสอื่นส่งให้ทีมงานตรวจเอง) */
 const HARD_FAIL: Record<number, string> = {
@@ -83,39 +87,42 @@ function isImageBytes(b: Uint8Array): boolean {
   return b.length >= 12 && a(0, 4) === 'RIFF' && a(8, 4) === 'WEBP';
 }
 
-async function log(user: string, requestId: number, result: string, code: number | null, message: string) {
-  await admin.from('slip_checks').insert({ user_id: user, request_id: requestId, result, code, message: message.slice(0, 500) });
+/** บันทึกผลของการส่งตรวจครั้งนี้ลงแถวที่จองโควตาไว้ (ดู handle) */
+type Ctx = { user: string; requestId: number; slot: number };
+async function log(c: Ctx, result: string, code: number | null, message: string) {
+  await admin.from('slip_checks').update({ result, code, message: message.slice(0, 500) }).eq('id', c.slot);
 }
 
 /** บันทึกสลิปผ่านฟังก์ชันในฐานข้อมูล (ฐานข้อมูลตรวจซ้ำว่าเป็นคำขอของคนนี้ ยอดตรง และสลิปไม่ซ้ำ) */
-async function record(user: string, requestId: number, path: string, auto: boolean, transRef?: string, amount?: number, check?: unknown) {
+async function record(c: Ctx, path: string, auto: boolean, transRef?: string, amount?: number, check?: unknown) {
   return await admin.rpc('booking_record_slip', {
-    p_user: user, p_request_id: requestId, p_slip_path: path, p_auto: auto,
+    p_user: c.user, p_request_id: c.requestId, p_slip_path: path, p_auto: auto,
     p_trans_ref: transRef ?? null, p_amount: amount ?? null, p_check: check ?? null,
   });
 }
 
 /** SlipOK ใช้ไม่ได้ตอนนี้ → ส่งให้ทีมงานตรวจเอง */
-async function toManual(user: string, requestId: number, path: string, why: string, code: number | null) {
-  const { data, error } = await record(user, requestId, path, false);
+async function toManual(c: Ctx, path: string, why: string, code: number | null) {
+  const { data, error } = await record(c, path, false);
   if (error) {
-    await log(user, requestId, 'error', code, `${why} · ${error.message}`);
-    return json({ error: error.message }, 400);
+    await log(c, 'error', code, `${why} · ${error.message}`);
+    return json({ error: dbMsg(error) }, 400);
   }
-  await log(user, requestId, 'pending', code, why);
+  await log(c, 'pending', code, why);
   return json({ status: 'pending', payment_id: (data as { payment_id: number }).payment_id });
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+async function handle(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response('ok');
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
 
   const user = await caller(req);
   if (!user) return json({ error: 'กรุณาเข้าสู่ระบบก่อน' }, 401);
-  const body = await req.json().catch(() => ({})) as { request_id?: number; slip_path?: string };
-  const requestId = Number(body.request_id);
-  const path = String(body.slip_path ?? '');
-  if (!requestId || !path.startsWith(`${user}/`) || path.includes('..')) return json({ error: 'ข้อมูลไม่ถูกต้อง ลองใหม่อีกครั้ง' }, 400);
+  const raw = await req.json().catch(() => null);
+  const body = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as { request_id?: unknown; slip_path?: unknown };
+  const requestId = typeof body.request_id === 'number' || typeof body.request_id === 'string' ? Number(body.request_id) : NaN;
+  const path = body.slip_path;
+  if (!Number.isSafeInteger(requestId) || requestId <= 0 || !isSlipPathOk(path, user)) return json({ error: 'ข้อมูลไม่ถูกต้อง ลองใหม่อีกครั้ง' }, 400);
 
   const { data: rq } = await admin.from('requests').select('id,student_id,status,expire_reason,student_fee').eq('id', requestId).maybeSingle();
   if (!rq || rq.student_id !== user) return json({ error: 'ไม่พบการจองนี้' }, 404);
@@ -124,23 +131,42 @@ Deno.serve(async (req) => {
     return json({ error: 'การจองนี้หมดเวลาชำระแล้ว กดจองใหม่ได้' }, 400);
   }
 
+  // จองโควตาก่อนแล้วค่อยนับ (insert ก่อน count) → ยิงพร้อมกันหลายคำขอก็ผ่านได้ไม่เกิน DAILY_LIMIT ครั้ง
+  // (ถ้านับก่อนแล้วบันทึกทีหลัง คำขอที่ยิงพร้อมกันจะเห็นยอดเดิมทั้งหมดและเรียก SlipOK ได้ไม่จำกัด)
+  const { data: slotRow, error: se } = await admin.from('slip_checks')
+    .insert({ user_id: user, request_id: requestId, result: 'error', message: 'กำลังตรวจ' }).select('id').single();
+  if (se || !slotRow) {
+    console.error('slip: reserve quota failed', se?.code);
+    return json({ error: 'ระบบตรวจสลิปขัดข้องชั่วคราว ลองใหม่ในอีกสักครู่' }, 503);
+  }
+  const c: Ctx = { user, requestId, slot: (slotRow as { id: number }).id };
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const { count } = await admin.from('slip_checks').select('id', { count: 'exact', head: true }).eq('user_id', user).gte('created_at', since);
-  if ((count ?? 0) >= DAILY_LIMIT) return json({ error: `ส่งสลิปได้สูงสุด ${DAILY_LIMIT} ครั้งต่อวัน ติดต่อทีมงานที่หน้าขอความช่วยเหลือ` }, 429);
+  if (overQuota(count)) {
+    // คืนแถวที่จองไว้ ไม่ให้ครั้งที่ถูกปฏิเสธนับเป็นโควตา (แถวของครั้งที่ผ่านไม่เคยถูกลบ จึงยังผ่านได้ไม่เกิน DAILY_LIMIT)
+    await admin.from('slip_checks').delete().eq('id', c.slot);
+    return json({ error: `ส่งสลิปได้สูงสุด ${DAILY_LIMIT} ครั้งต่อวัน ติดต่อทีมงานที่หน้าขอความช่วยเหลือ` }, 429);
+  }
 
   const file = await admin.storage.from('slips').download(path);
-  if (file.error || !file.data) return json({ error: 'อ่านไฟล์สลิปไม่ได้ ลองแนบใหม่อีกครั้ง' }, 400);
+  if (file.error || !file.data) {
+    await log(c, 'rejected', null, 'อ่านไฟล์สลิปไม่ได้');
+    return json({ error: 'อ่านไฟล์สลิปไม่ได้ ลองแนบใหม่อีกครั้ง' }, 400);
+  }
   // ไฟล์ที่ไม่ใช่รูปจริง (เช่น เปลี่ยนนามสกุลไฟล์อันตรายเป็น .jpg) → ลบทิ้ง ไม่ส่งต่อให้ใครเปิด
   if (!isImageBytes(new Uint8Array(await file.data.slice(0, 12).arrayBuffer()))) {
-    await log(user, requestId, 'rejected', null, 'ไฟล์ไม่ใช่รูปภาพ');
+    await log(c, 'rejected', null, 'ไฟล์ไม่ใช่รูปภาพ');
     await admin.storage.from('slips').remove([path]);
     return json({ error: 'ไฟล์นี้ไม่ใช่รูปภาพ แนบรูปสลิป (JPG, PNG หรือ WebP) ใหม่อีกครั้ง' }, 400);
   }
 
   // ยังไม่ได้ตั้งค่า SlipOK → ทีมงานตรวจเอง (ต้องยังอยู่ในเวลาชำระ)
   if (!env('SLIPOK_BRANCH_ID') || !env('SLIPOK_API_KEY')) {
-    if (rq.status !== 'stpay') return json({ error: 'การจองนี้หมดเวลาชำระแล้ว กดจองใหม่ได้' }, 400);
-    return toManual(user, requestId, path, 'ยังไม่ได้ตั้งค่า SlipOK', null);
+    if (rq.status !== 'stpay') {
+      await log(c, 'rejected', null, 'หมดเวลาชำระ และยังไม่ได้ตั้งค่า SlipOK');
+      return json({ error: 'การจองนี้หมดเวลาชำระแล้ว กดจองใหม่ได้' }, 400);
+    }
+    return toManual(c, path, 'ยังไม่ได้ตั้งค่า SlipOK', null);
   }
 
   const form = new FormData();
@@ -150,56 +176,84 @@ Deno.serve(async (req) => {
 
   let res: Response; let out: any;
   try {
-    res = await fetch(`https://api.slipok.com/api/line/apikey/${env('SLIPOK_BRANCH_ID')}`, {
+    res = await fetch(`https://api.slipok.com/api/line/apikey/${encodeURIComponent(env('SLIPOK_BRANCH_ID'))}`, {
       method: 'POST', headers: { 'x-authorization': env('SLIPOK_API_KEY') }, body: form,
+      signal: AbortSignal.timeout(20_000),
     });
     out = await res.json().catch(() => ({}));
   } catch (e) {
-    if (rq.status !== 'stpay') return json({ error: 'ระบบตรวจสลิปไม่ตอบ ลองใหม่อีกครั้ง' }, 503);
-    return toManual(user, requestId, path, `เชื่อมต่อ SlipOK ไม่ได้: ${e}`, null);
+    // เก็บแค่ชื่อชนิด error ไม่เก็บข้อความเต็ม (อาจมี URL/รายละเอียดการเชื่อมต่อ)
+    const why = `เชื่อมต่อ SlipOK ไม่ได้: ${e instanceof Error ? e.name : 'unknown'}`;
+    if (rq.status !== 'stpay') {
+      await log(c, 'error', null, why);
+      return json({ error: 'ระบบตรวจสลิปไม่ตอบ ลองใหม่อีกครั้ง' }, 503);
+    }
+    return toManual(c, path, why, null);
   }
 
   const d = out?.data;
   if (res.ok && out?.success && d?.success) {
-    // เทียบยอดจริง ไม่ปัดเศษ (99.50 ต้องไม่ผ่านค่าจอง 100)
+    // เทียบยอดจริง ไม่ปัดเศษ (99.50 ต้องไม่ผ่านค่าจอง 100) · ยอดที่ใช้เทียบมาจากฐานข้อมูลเสมอ ไม่รับจากหน้าเว็บ
     const amount = Number(d.amount);
     if (!Number.isFinite(amount) || amount !== rq.student_fee) {
-      await log(user, requestId, 'rejected', 1013, `ยอดในสลิป ${d.amount}`);
+      await log(c, 'rejected', 1013, `ยอดในสลิป ${d.amount}`);
       await admin.storage.from('slips').remove([path]);
       return json({ error: `ยอดเงินในสลิป (${d.amount} บาท) ไม่ตรงกับค่าจอง ${rq.student_fee} บาท` }, 400);
     }
     const recv = receiverCheck(d.receiver);
     if (recv === 'mismatch') {
-      await log(user, requestId, 'rejected', 1014, `ผู้รับในสลิป ${JSON.stringify(d.receiver ?? null)}`);
+      await log(c, 'rejected', 1014, `ผู้รับในสลิป ${JSON.stringify(d.receiver ?? null)}`);
       await admin.storage.from('slips').remove([path]);
       return json({ error: HARD_FAIL[1014], code: 1014 }, 400);
     }
-    if (recv === 'unknown') {
+    // ไม่มีเลขอ้างอิงธุรกรรม = กันสลิปซ้ำด้วย unique index ไม่ได้ → ไม่อนุมัติอัตโนมัติ
+    const transRef = String(d.transRef ?? '').trim();
+    if (recv === 'unknown' || !transRef) {
       // ยืนยันบัญชีผู้รับเองไม่ได้ → ไม่อนุมัติอัตโนมัติ ให้ทีมงานตรวจ
-      if (rq.status !== 'stpay') return json({ error: 'ระบบยืนยันบัญชีผู้รับไม่ได้ กรุณาติดต่อทีมงานที่หน้าขอความช่วยเหลือ' }, 400);
-      return toManual(user, requestId, path, 'ยืนยันบัญชีผู้รับไม่ได้ (ข้อมูลในสลิปไม่พอ)', null);
+      if (rq.status !== 'stpay') {
+        await log(c, 'rejected', null, 'ยืนยันสลิปอัตโนมัติไม่ได้ และหมดเวลาชำระ');
+        return json({ error: 'ระบบยืนยันบัญชีผู้รับไม่ได้ กรุณาติดต่อทีมงานที่หน้าขอความช่วยเหลือ' }, 400);
+      }
+      return toManual(c, path, transRef ? 'ยืนยันบัญชีผู้รับไม่ได้ (ข้อมูลในสลิปไม่พอ)' : 'สลิปไม่มีเลขอ้างอิงธุรกรรม', null);
     }
     const check = {
-      transRef: d.transRef, amount: d.amount, transDate: d.transDate, transTime: d.transTime,
+      transRef, amount: d.amount, transDate: d.transDate, transTime: d.transTime,
       sendingBank: d.sendingBank, receivingBank: d.receivingBank,
       sender: d.sender?.displayName ?? d.sender?.name ?? null, receiver: d.receiver?.displayName ?? d.receiver?.name ?? null,
     };
-    const { data, error } = await record(user, requestId, path, true, String(d.transRef ?? ''), amount, check);
+    const { data, error } = await record(c, path, true, transRef, amount, check);
     if (error) {
-      await log(user, requestId, 'rejected', null, error.message);
-      return json({ error: error.message }, 400);
+      await log(c, 'rejected', null, error.message);
+      return json({ error: dbMsg(error) }, 400);
     }
-    await log(user, requestId, 'approved', null, String(d.transRef ?? ''));
+    await log(c, 'approved', null, transRef);
     return json(data);
   }
 
   const code = Number(out?.code) || null;
   if (code && HARD_FAIL[code]) {
-    await log(user, requestId, 'rejected', code, String(out?.message ?? ''));
+    await log(c, 'rejected', code, String(out?.message ?? ''));
     await admin.storage.from('slips').remove([path]);
     return json({ error: code === 1013 ? `${HARD_FAIL[code]} (ต้องโอน ${rq.student_fee} บาทพอดี)` : HARD_FAIL[code], code }, 400);
   }
   // ธนาคารล่าช้า / โควตาหมด / SlipOK ขัดข้อง → ทีมงานตรวจเอง
-  if (rq.status !== 'stpay') return json({ error: 'ระบบตรวจสลิปขัดข้องชั่วคราว ลองใหม่ในอีกสักครู่' }, 503);
-  return toManual(user, requestId, path, `SlipOK ${res.status} ${code ?? ''} ${out?.message ?? ''}`.trim(), code);
+  const why = `SlipOK ${res.status} ${code ?? ''} ${out?.message ?? ''}`.trim();
+  if (rq.status !== 'stpay') {
+    await log(c, 'error', code, why);
+    return json({ error: 'ระบบตรวจสลิปขัดข้องชั่วคราว ลองใหม่ในอีกสักครู่' }, 503);
+  }
+  return toManual(c, path, why, code);
+}
+
+Deno.serve(async (req) => {
+  let res: Response;
+  try {
+    res = await handle(req);
+  } catch (e) {
+    // ไม่ส่งรายละเอียดภายใน (stack, ข้อความจากไลบรารี) ให้ผู้ใช้ · เก็บแค่ชนิด error ใน log ของฟังก์ชัน
+    console.error('slip: unhandled', e instanceof Error ? e.name : typeof e);
+    res = json({ error: 'ระบบตรวจสลิปขัดข้องชั่วคราว ลองใหม่ในอีกสักครู่' }, 500);
+  }
+  for (const [k, v] of Object.entries(corsFor(req.headers.get('Origin'), ORIGINS))) res.headers.set(k, v);
+  return res;
 });

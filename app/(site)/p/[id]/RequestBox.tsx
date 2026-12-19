@@ -139,7 +139,7 @@ export default function RequestBox(p: Props) {
               setBusy(true); setErr('');
               const { error } = await sb.rpc('cancel_request', { p_id: r.id, p_reason: cancelReason });
               setBusy(false);
-              if (error) setErr(errText(error)); else void refreshListings().finally(() => router.refresh());
+              if (error) setErr(errText(error, lang)); else void refreshListings().finally(() => router.refresh());
             }}>{t('ยกเลิกการจอง', 'Cancel booking')}</button>
           {err && <div className="err">{err}</div>}
         </div>
@@ -162,7 +162,7 @@ export default function RequestBox(p: Props) {
     setErr(''); setBusy(true);
     const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: null, p_budget: null });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setOpen(false);
     void refreshListings().finally(() => router.refresh()); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
   };

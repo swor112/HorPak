@@ -103,7 +103,7 @@ export default function SupportWidget() {
     if (!id) return;
     const { data, error } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', id).order('created_at');
     if (uidRef.current !== id) return; // เปลี่ยนบัญชีระหว่างรอ ทิ้งผลเก่า
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     const rows = (data ?? []) as Msg[];
     setBox({ owner: id, rows });
     // เปิดกล่องอยู่ = ถือว่าเห็นข้อความทีมงานแล้ว
@@ -150,7 +150,7 @@ export default function SupportWidget() {
     setBusy(true); setErr('');
     const { error } = await sb.from('support_messages').insert({ user_id: uid, body });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setText('');
     await load();
     input.current?.focus();

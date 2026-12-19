@@ -1,3 +1,4 @@
+import { UserError } from './db';
 /** ขนาดไฟล์ PDF สูงสุดของเอกสารยืนยันตัวตน (ตรงกับ file_size_limit ของ bucket id-verification) */
 export const VERIFY_MAX_BYTES = 2 * 1024 * 1024;
 /**
@@ -90,7 +91,7 @@ export async function cleanRoomPhotos(files: File[], lang: 'th' | 'en' = 'th'): 
       const msg = e instanceof NotImageError
         ? (lang === 'en' ? 'is not an image. Choose a JPG, PNG or WebP photo.' : 'ไม่ใช่ไฟล์รูปภาพ เลือกรูป JPG, PNG หรือ WebP')
         : (lang === 'en' ? 'could not be resized. Try another photo.' : 'ย่อรูปไม่ได้ ลองเลือกรูปอื่น');
-      throw new Error(`"${f.name}" ${msg}`);
+      throw new UserError(`"${f.name}" ${msg}`);
     }
   }
   return out;

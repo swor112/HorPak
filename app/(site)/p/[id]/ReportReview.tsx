@@ -31,7 +31,7 @@ export default function ReportReview({ reviewId, postId, loggedIn }: { reviewId:
     setBusy(true); setErr('');
     const { error } = await createClient().rpc('report_review', { p_review_id: reviewId, p_reason: reason, p_detail: detail });
     setBusy(false);
-    if (error) setErr(errText(error)); else setDone(true);
+    if (error) setErr(errText(error, lang)); else setDone(true);
   };
 
   const did = `rvdetail${reviewId}`;

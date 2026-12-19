@@ -38,7 +38,7 @@ function StarPick({ value, onChange, disabled }: { value: number; onChange: (n: 
 export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
-  const { t } = useT();
+  const { lang, t } = useT();
   const [edit, setEdit] = useState(!mine);
   const [stars, setStars] = useState(mine?.stars ?? 0);
   const [body, setBody] = useState(mine?.body ?? '');
@@ -75,7 +75,7 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
     setBusy(true); setErr('');
     const { error } = await sb.rpc('submit_review', { p_post_id: postId, p_stars: stars, p_body: body });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setEdit(false); setDone(true);
     void refreshListings().finally(() => router.refresh());
   };

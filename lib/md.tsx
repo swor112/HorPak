@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
+import { safeNext } from './safe-next';
 
 /**
  * แปลงข้อความแบบ Markdown อย่างง่ายเป็น React (ไม่ใช้ HTML ดิบ จึงแทรกสคริปต์ไม่ได้)
  * รองรับ: ### หัวข้อย่อย · - รายการ · | ตาราง | · **ตัวหนา** · [ข้อความ](ลิงก์) · ย่อหน้า
- * ลิงก์รับเฉพาะ https:// http:// และ path ในเว็บ (/...)
+ * ลิงก์รับเฉพาะ https:// และ path ในเว็บ (/...)
  */
 
-const safeHref = (u: string) => (/^https?:\/\//i.test(u) || /^\/(?!\/)/.test(u) ? u : null);
+// path ในเว็บผ่าน safeNext (กัน //host, /\host) · ลิงก์ภายนอกรับเฉพาะ https (ไม่รับ javascript: data: http:)
+const safeHref = (u: string) => {
+  if (u.startsWith('/')) return safeNext(u, '') || null;
+  return /^https:\/\/[^\s/\\]/i.test(u) ? u : null;
+};
 
 /** ตัวหนาและลิงก์ในบรรทัด */
 export function inline(text: string, key = ''): ReactNode[] {
