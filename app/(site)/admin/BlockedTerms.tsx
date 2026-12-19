@@ -25,7 +25,7 @@ export default function BlockedTerms({ items }: { items: BlockedTerm[] }) {
   const msg = (e: { code?: string; message?: string }) =>
     e.code === '23514' ? t('ใช้ได้เฉพาะ a-z ตัวเลข อักษรไทย และเว้นวรรค (ยาว 3–60 ตัว)', 'Only a-z, digits, Thai letters and spaces are allowed (3–60 characters)')
       : e.code === '23505' ? t('มีคำนี้ในรายการแล้ว', 'This term is already on the list')
-      : errText(e);
+      : errText(e, lang);
   const done = (e: { code?: string; message?: string } | null) => {
     setBusy(null);
     if (e) { setErr(msg(e)); return false; }

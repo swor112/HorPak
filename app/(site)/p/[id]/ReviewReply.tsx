@@ -28,7 +28,7 @@ export default function ReviewReply({ reviewId, reply, replyAt, isOwner }: Props
     setBusy(true); setErr('');
     const { error } = await sb.rpc('reply_review', { p_review_id: reviewId, p_body: body });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setEdit(false);
     void refreshListings().finally(() => router.refresh());
   };

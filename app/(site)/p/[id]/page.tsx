@@ -10,7 +10,7 @@ import PhotoGallery from '@/components/site/PhotoGallery';
 import ReviewForm from './ReviewForm';
 import ReviewReply from './ReviewReply';
 import ReportReview from './ReportReview';
-import { amenityLabel } from '@/lib/amenities';
+import { amenityLabel, isGoogleMapsUrl } from '@/lib/amenities';
 import { getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
@@ -91,7 +91,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.stars === n).length }));
   // ลูกค้า = เคยจองห้องในโพสต์นี้และชำระค่าจองแล้ว (ฐานข้อมูลตรวจซ้ำตอนส่งรีวิว)
   const customer = mine.some((r) => !!r.discount_code);
-  const mapUrl = p.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
+  // ฐานข้อมูลบังคับเป็น Google Maps แล้ว ตรวจซ้ำก่อนใส่ href กันค่าที่หลุดมา (เช่น javascript:)
+  const mapUrl = p.map_url && isGoogleMapsUrl(p.map_url) ? p.map_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
 
   return (
     <div className="wrap" style={{ paddingTop: 16 }}>

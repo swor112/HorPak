@@ -33,7 +33,7 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     setBusy(true); setErr('');
     const { error } = await sb.rpc('set_room_status', { p_room_id: roomId, p_status: st, p_refund: refund });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setTarget(null); setTold(false);
     void refreshListings().finally(() => router.refresh());
   };

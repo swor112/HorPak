@@ -176,7 +176,7 @@ describe('BookingPay: กดข้ามการชำระ', () => {
     await mount();
     await act(async () => { skipBtn()!.click(); });
     await flush();
-    expect(document.querySelector('.err')?.textContent).toBe('Failed to fetch');
+    expect(document.querySelector('.err')?.textContent).toBe('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
     expect(refresh).not.toHaveBeenCalled();
   });
 

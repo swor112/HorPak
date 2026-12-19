@@ -79,7 +79,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     if (photos.length + newPhotos.length <= 1) return setErr(tx('ต้องมีรูปอย่างน้อย 1 รูป', 'At least 1 photo is required'));
     if (!window.confirm(tx('ลบรูปนี้?', 'Delete this photo?'))) return;
     const { error } = await sb.from('post_photos').delete().eq('post_id', postId).eq('path', path);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     await sb.storage.from('room-photos').remove([path]);
     setPhotos(photos.filter((p) => p.path !== path));
   };
@@ -93,7 +93,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     setBusy(true);
     // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนบันทึกอะไร
     let clean: File[];
-    try { clean = await cleanRoomPhotos(newPhotos, lang); } catch (e) { setBusy(false); return setErr(errText(e)); }
+    try { clean = await cleanRoomPhotos(newPhotos, lang); } catch (e) { setBusy(false); return setErr(errText(e, lang)); }
     try {
       const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', postId);
       if (error) throw error;
@@ -138,7 +138,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       await refreshListings(); router.push(isAdmin ? '/admin?tab=posts' : '/seller?saved=1');
       router.refresh();
     } catch (e2) {
-      setErr(errText(e2));
+      setErr(errText(e2, lang));
       setBusy(false);
     }
   };

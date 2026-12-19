@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
-import { baht, fmtTime, type BlockedTerm, type Settings } from '@/lib/db';
+import { baht, errText, fmtTime, type BlockedTerm, type Settings } from '@/lib/db';
 import { getT } from '@/lib/i18n-server';
 import { REVIEW_REPORT_EN } from '@/lib/i18n';
 import { KINDS } from '@/lib/config';
@@ -25,6 +25,37 @@ import Overview, { PERIODS, type Dash } from './Overview';
 import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
 export const dynamic = 'force-dynamic';
+
+/** rpc admin_dashboard ตอบ null หรือขาดบางส่วน (เช่นยังไม่ apply migration) → เติม 0 ให้ครบ หน้า Overview ไม่พัง */
+const ZERO_DASH: Dash = {
+  days: 0,
+  revenue: { period: 0, prev: 0, all_time: 0, booking_fee: 0, legacy: 0, auto: 0, count: 0 },
+  payments: { pending: 0, pending_amount: 0, rejected: 0 },
+  refunds: { period: 0, count: 0 },
+  reports_open: 0,
+  disputes_open: 0,
+  users: { total: 0, new: 0, new_prev: 0, verified: 0, banned: 0, admins: 0 },
+  verifications: { pending: 0, approved: 0, rejected: 0 },
+  posts: { active: 0, active_rent: 0, active_house: 0, active_resale: 0, system_hidden: 0, admin_hidden: 0, new: 0, closed: 0 },
+  rooms: { listed: 0, available: 0, rented: 0, locked: 0, avg_rent: null },
+  requests: { new: 0, new_prev: 0, stpay: 0, paid: 0, open: 0, expired_student: 0, expired_closed: 0, cancelled: 0 },
+  support: { unread_users: 0, messages: 0 },
+  reviews: { count: 0, avg: null, hidden: 0 },
+  top_zones: [],
+  daily: [],
+};
+const dashOrZero = (raw: unknown, days: number): Dash => {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<Dash>;
+  const obj = <K extends keyof Dash>(k: K) => ({ ...(ZERO_DASH[k] as object), ...(d[k] && typeof d[k] === 'object' ? (d[k] as object) : {}) }) as Dash[K];
+  return {
+    ...ZERO_DASH, ...d,
+    days: typeof d.days === 'number' ? d.days : days,
+    revenue: obj('revenue'), payments: obj('payments'), refunds: obj('refunds'), users: obj('users'), verifications: obj('verifications'),
+    posts: obj('posts'), rooms: obj('rooms'), requests: obj('requests'), support: obj('support'), reviews: obj('reviews'),
+    reports_open: Number(d.reports_open) || 0, disputes_open: Number(d.disputes_open) || 0,
+    top_zones: Array.isArray(d.top_zones) ? d.top_zones : [], daily: Array.isArray(d.daily) ? d.daily : [],
+  };
+};
 
 const KIND_TH: Record<string, string> = PAY_KIND;
 const ACTION_TH: Record<string, string> = {
@@ -93,7 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <span className="note" style={{ margin: 0 }}>ดูย้อนหลัง</span>
           {PERIODS.map((p) => <Link key={p} href={`/admin?tab=overview&days=${p}`} className={p === days ? 'on' : undefined}>{p} วัน</Link>)}
         </div>
-        {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {error.message}</div> : <Overview d={data as Dash} />}
+        {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {errText(error)}</div> : <Overview d={dashOrZero(data, days)} />}
       </>
     );
   }
@@ -432,7 +463,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
     const x = data as X | null;
     const VS: Record<string, string> = { pending: 'รอตรวจ', approved: 'ผ่าน', rejected: 'ไม่ผ่าน' };
-    body = error || !x ? <div className="alert red">เปิดข้อมูลไม่ได้: {error?.message ?? 'ไม่พบผู้ใช้'}</div> : (
+    body = error || !x ? <div className="alert red">เปิดข้อมูลไม่ได้: {error ? errText(error) : 'ไม่พบผู้ใช้'}</div> : (
       <>
         <p className="note" style={{ marginTop: 0 }}><Link href="/admin?tab=users">← กลับรายชื่อผู้ใช้</Link> · การเปิดหน้านี้ถูกบันทึกในประวัติแอดมิน</p>
         <div className="box"><h2>{x.account?.email ?? 'ไม่พบบัญชี'}</h2>
@@ -509,7 +540,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <input name="q" defaultValue={sp.q} placeholder="ค้นหาอีเมล ชื่อ หรือเบอร์" style={{ maxWidth: 300 }} />
           <button className="btn sec">ค้นหา</button>
         </form>
-        {error && <div className="err">{error.message}</div>}
+        {error && <div className="err">{errText(error)}</div>}
         {((users ?? []) as { id: string; email: string; role: string; verify_status: string; verified_name: string | null; banned_at: string | null; ban_reason: string | null; created_at: string; last_sign_in_at: string | null; posts: number; mfa: boolean }[]).map((u) => (
           <div className="adm-row" key={u.id}>
             <div>
@@ -574,7 +605,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const reportBox = (
       <div className="box"><h2>{t(`รายงานรีวิวที่รอตรวจ (${rvGroups.length} รีวิว)`, `Reported reviews pending (${rvGroups.length})`)}</h2>
         <p className="note" style={{ marginTop: -6 }}>{t('เรียงจากรีวิวที่โดนรายงานหลายคนก่อน · ผู้เขียนรีวิวไม่เห็นว่าใครรายงาน · ระบบไม่ซ่อนเอง แอดมินตัดสินทุกเรื่อง', 'Most-reported first · reviewers cannot see who reported · nothing is hidden automatically; admins decide every case')}</p>
-        {rrErr ? <div className="alert red">{t('โหลดรายงานรีวิวไม่สำเร็จ', 'Could not load review reports')}: {rrErr.message}</div>
+        {rrErr ? <div className="alert red">{t('โหลดรายงานรีวิวไม่สำเร็จ', 'Could not load review reports')}: {errText(rrErr, lang)}</div>
           : rvGroups.length === 0 && <p className="note">{t('ไม่มีรายงานค้าง', 'No open reports')}</p>}
         {rvGroups.map((g) => {
           const rv = g[0].reviews;
@@ -621,7 +652,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: bt, error } = await sb.from('blocked_terms').select('id,term,kind,active,created_at').order('active', { ascending: false }).order('term');
     body = (
       <div className="box"><h2>{t('คำต้องห้าม (กันสแปมการพนัน/เว็บภายนอก)', 'Blocked terms (gambling / outside-site spam)')}</h2>
-        {error ? <div className="alert red">{t('โหลดรายการไม่สำเร็จ', 'Could not load the list')}: {error.message}</div> : <BlockedTerms items={(bt ?? []) as BlockedTerm[]} />}
+        {error ? <div className="alert red">{t('โหลดรายการไม่สำเร็จ', 'Could not load the list')}: {errText(error, lang)}</div> : <BlockedTerms items={(bt ?? []) as BlockedTerm[]} />}
       </div>
     );
   }
