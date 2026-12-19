@@ -1,3 +1,5 @@
+import { tr, type Lang } from './i18n';
+
 /* รูปแบบข้อมูลจากฐานข้อมูล (เฉพาะที่หน้าเว็บใช้) + ตัวช่วยแสดงผล */
 
 export type Settings = {
@@ -86,5 +88,32 @@ export const bedRange = (rooms: Pick<Room, 'bedrooms'>[]) => {
 };
 export const pct = (rate: number) => +(rate * 100).toFixed(2);
 
-/** แปลง error จากฐานข้อมูลเป็นข้อความที่อ่านได้ */
-export const errText = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String((e as { message: string }).message) : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
+const HAS_THAI = /[\u0e00-\u0e7f]/;
+/** error ที่โค้ดเราตั้งข้อความให้ผู้ใช้อ่านเอง (ทั้งไทย/อังกฤษ) · errText แสดงข้อความนี้ตรงๆ */
+export class UserError extends Error { override name = 'UserError'; }
+/**
+ * แปลง error เป็นข้อความที่ผู้ใช้อ่านได้ · แสดงตรงๆ เฉพาะข้อความที่เราตั้งใจเขียนให้ผู้ใช้อ่าน
+ * (raise exception ภาษาไทยใน SQL = code P0001 · Error ภาษาไทยที่โค้ดเราโยนเอง/ edge function ตอบ)
+ * error ระบบ (Postgres มีชื่อตาราง/constraint, Auth, Storage, เครือข่าย) → ข้อความกลางบอกวิธีแก้ ไม่โชว์ของดิบ
+ */
+export const errText = (e: unknown, lang: Lang = 'th'): string => {
+  const t = tr(lang);
+  const fallback = t('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง ถ้ายังไม่ได้ ติดต่อทีมงานที่หน้า "ขอความช่วยเหลือ"', 'Something went wrong. Please try again, or contact us on the Help page.');
+  if (e instanceof UserError) return e.message;
+  if (!e || typeof e !== 'object' || !('message' in e)) return fallback;
+  const x = e as { message?: unknown; code?: unknown; status?: unknown; statusCode?: unknown };
+  const msg = typeof x.message === 'string' ? x.message : '';
+  const code = typeof x.code === 'string' ? x.code : x.code == null ? '' : String(x.code);
+  if (code === 'P0001' && HAS_THAI.test(msg)) return msg;
+  if (!code && HAS_THAI.test(msg)) return msg;
+  const status = String(x.statusCode ?? x.status ?? '');
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) return t('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'Could not connect. Check your internet and try again.');
+  if (code === 'PGRST301' || /jwt expired|session.*(expired|missing)|refresh token/i.test(msg)) return t('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'Your session has expired. Please log in again.');
+  if (code === '42501' || status === '403') return t('คุณไม่มีสิทธิ์ทำรายการนี้ ลองโหลดหน้าใหม่หรือเข้าสู่ระบบใหม่', 'You do not have permission to do this. Try reloading or logging in again.');
+  if (code === '23505' || status === '409') return t('มีข้อมูลนี้อยู่แล้ว โหลดหน้าใหม่เพื่อดูข้อมูลล่าสุด', 'This already exists. Reload the page to see the latest data.');
+  if (code === '22001') return t('ข้อความยาวเกินกำหนด ลองย่อให้สั้นลง', 'The text is too long. Please shorten it.');
+  if (code === '23514' || code === '22P02' || code === '23502') return t('ข้อมูลบางช่องไม่ถูกต้อง ตรวจแล้วลองใหม่', 'Some fields are invalid. Please check and try again.');
+  if (status === '413' || /maximum allowed size|payload too large/i.test(msg)) return t('ไฟล์ใหญ่เกินกำหนด เลือกไฟล์ที่เล็กลง', 'The file is too large. Choose a smaller file.');
+  if (status === '429' || /rate limit|too many requests/i.test(msg)) return t('ทำรายการถี่เกินไป รอสักครู่แล้วลองใหม่', 'Too many attempts. Please wait a moment and try again.');
+  return fallback;
+};

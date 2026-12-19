@@ -50,7 +50,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
     setBusy(true); setErr('');
     const { error } = await sb.rpc('open_dispute', { p_payment_id: pay, p_kind: kind, p_detail: detail });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setOpen(false); setDetail(''); setPay('');
     await load();
   };

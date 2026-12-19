@@ -57,7 +57,7 @@ export default function AccountPage() {
       account_type: f.type, nickname: f.name.trim(), phone: tel, line_id: f.line.trim(), dorm_name: f.dorm.trim() || null,
     }).eq('id', me.id);
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setOk(true);
     router.refresh();
   };

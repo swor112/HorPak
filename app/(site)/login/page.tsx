@@ -49,7 +49,7 @@ function GoogleBtn({ label, onClick, busy }: { label: string; onClick: () => voi
 /** เข้าสู่ระบบด้วยบัญชี Google อย่างเดียว · ผู้ใช้ใหม่เลือกประเภทบัญชีและกรอกข้อมูลต่อที่หน้า /welcome */
 function LoginForm() {
   const sp = useSearchParams();
-  const { t: tx } = useT();
+  const { lang, t: tx } = useT();
   // รับเฉพาะ path ภายในเว็บ (ขึ้นต้นด้วย / ตัวเดียว) กันลิงก์หลอกพาไปเว็บปลอมหลังล็อกอิน
   const next = safeNext(sp.get('next'));
   // มาจากปุ่มลงประกาศ: ส่งประเภทบัญชีต่อไปให้หน้า /welcome เลือกไว้ให้
@@ -65,7 +65,7 @@ function LoginForm() {
       provider: 'google',
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(after)}`, queryParams: { prompt: 'select_account' } },
     });
-    if (error) { setBusy(false); setErr(error.message.includes('not enabled') ? tx('ระบบเข้าสู่ระบบด้วย Google ยังไม่เปิด ทีมงานกำลังตั้งค่า', 'Google sign-in is not enabled yet. Our team is setting it up.') : errText(error)); }
+    if (error) { setBusy(false); setErr(error.message.includes('not enabled') ? tx('ระบบเข้าสู่ระบบด้วย Google ยังไม่เปิด ทีมงานกำลังตั้งค่า', 'Google sign-in is not enabled yet. Our team is setting it up.') : errText(error, lang)); }
   };
 
   return (

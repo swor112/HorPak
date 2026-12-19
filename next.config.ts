@@ -14,12 +14,14 @@ function supabaseOrigins() {
 const sb = supabaseOrigins();
 
 /**
- * CSP ช่วงทดลอง (Report-Only): เบราว์เซอร์แค่รายงานใน console ไม่บล็อกอะไร
- * - script 'unsafe-inline': สคริปต์ inline ของ Next ไม่มี nonce · nonce ต้องทำใน proxy.ts ทุก request
- *   และ proxy ไม่ได้รันทุก path (ยกเว้น demo/rooms/hero.jpg) จึงยังไม่ทำในรอบนี้
+ * CSP แบบบังคับใช้ (enforce): เบราว์เซอร์บล็อกของที่ไม่อยู่ในรายการ
+ * - script 'unsafe-inline': สคริปต์ inline ของ Next ไม่มี nonce · nonce ต้องสร้างใน proxy.ts ทุก request
+ *   และ proxy ไม่ได้รันทุก path (ยกเว้น demo/rooms/hero.jpg) จึงยังไม่ทำในรอบนี้ (ดูข้อเสนอในรายงาน 2026-12-19)
  * - style 'unsafe-inline': CSS ธีมใน <style> ของ app/layout.tsx และ style={} ใน component
- * - dev ต้องมี 'unsafe-eval' (React ใช้ eval แสดง error) และ ws: สำหรับ HMR
- * - ไม่ใส่ upgrade-insecure-requests เพราะใช้ไม่ได้ในโหมด Report-Only
+ * - dev ต้องมี 'unsafe-eval' (React ใช้ eval แสดง error) และ ws: สำหรับ HMR · production ไม่มีทั้งสองอย่าง
+ * - ไม่ใส่ upgrade-insecure-requests: ทุกไฟล์มาจากโดเมนเดียวกันหรือ https อยู่แล้ว (HSTS คุมบน Vercel)
+ *   และจะทำให้ `next start` บน http://localhost โหลดไฟล์ไม่ขึ้น
+ * - เพิ่มโดเมนภายนอกใหม่ (รูป ฟอนต์ API) ต้องเพิ่มที่นี่ ไม่งั้นโดนบล็อก
  */
 const csp = [
   "default-src 'self'",
@@ -43,7 +45,7 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-  { key: 'Content-Security-Policy-Report-Only', value: csp },
+  { key: 'Content-Security-Policy', value: csp },
 ];
 
 const nextConfig: NextConfig = {

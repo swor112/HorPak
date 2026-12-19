@@ -130,7 +130,7 @@ function VerifyForm() {
       setMe({ ...me, verify_status: 'pending' });
       window.scrollTo(0, 0);
     } catch (e) {
-      setErr(errText(e));
+      setErr(errText(e, lang));
     } finally {
       setBusy(false);
     }

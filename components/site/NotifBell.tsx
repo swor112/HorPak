@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import Icon, { type IconName } from './Icon';
 import { useT } from './LangProvider';
 import type { T } from '@/lib/i18n';
+import { safeNext } from '@/lib/safe-next';
 
 type N = { id: number; kind: 'booking' | 'system' | 'admin' | 'news' | 'update'; title: string; body: string | null; link: string | null; created_at: string };
 
@@ -106,6 +107,8 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
             : items.length === 0 ? <div className="bell-e"><Icon name="bell" size={28} /><span>{t('ยังไม่มีแจ้งเตือน', 'No notifications yet')}</span></div>
             : <ul className="bell-l">
                 {items.map((n) => {
+                  // ลิงก์ต้องเป็น path ในเว็บเท่านั้น (ฐานข้อมูลตรวจแล้ว ตรวจซ้ำกัน /<tab>/host ที่เบราว์เซอร์ตัดเป็น //host)
+                  const href = n.link ? safeNext(n.link, '') : '';
                   const fresh = !lastSeen || +new Date(n.created_at) > +new Date(lastSeen);
                   const inner = <>
                     <span className={`bn-i k-${n.kind}`}><Icon name={KIND[n.kind].icon} size={18} /></span>
@@ -113,7 +116,7 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
                     {fresh && <span className="bn-dot" aria-label={t('ใหม่', 'New')} />}
                   </>;
                   return <li key={n.id} className={fresh ? 'new' : undefined}>
-                    {n.link ? <Link href={n.link} onClick={() => setOpen(false)}>{inner}</Link> : <div>{inner}</div>}
+                    {href ? <Link href={href} onClick={() => setOpen(false)}>{inner}</Link> : <div>{inner}</div>}
                   </li>;
                 })}
               </ul>}

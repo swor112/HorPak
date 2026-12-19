@@ -96,7 +96,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
       }
       void refreshListings().catch(() => {}).finally(() => router.refresh());
     } catch (e) {
-      setErr(errText(e));
+      setErr(errText(e, lang));
     } finally {
       setBusy(false);
     }
@@ -110,7 +110,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
       if (error) throw error;
       void refreshListings().catch(() => {}).finally(() => router.refresh());
     } catch (e) {
-      setErr(errText(e));
+      setErr(errText(e, lang));
     } finally {
       setBusy(false);
     }

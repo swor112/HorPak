@@ -27,7 +27,7 @@ export default function ReportPost({ postId, loggedIn }: { postId: number; logge
     setBusy(true); setErr('');
     const { error } = await createClient().rpc('report_post', { p_post_id: postId, p_reason: reason, p_detail: detail });
     setBusy(false);
-    if (error) setErr(errText(error)); else setDone(true);
+    if (error) setErr(errText(error, lang)); else setDone(true);
   };
 
   return (

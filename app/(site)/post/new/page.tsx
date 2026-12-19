@@ -99,7 +99,7 @@ function PostForm() {
     let postId: number | null = null;
     // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนสร้างโพสต์ ไฟล์ไม่ผ่านจะไม่มีโพสต์ค้าง
     let clean: File[];
-    try { clean = await cleanRoomPhotos(photos.slice(0, 8), lang); } catch (e) { setBusy(false); return setErr(errText(e)); }
+    try { clean = await cleanRoomPhotos(photos.slice(0, 8), lang); } catch (e) { setBusy(false); return setErr(errText(e, lang)); }
     try {
       const { data: post, error } = await sb.from('posts').insert({
         owner_id: uid, kind, poster_name: '', ...postFieldsToRow(f, rs),
@@ -124,7 +124,7 @@ function PostForm() {
     } catch (e) {
       // ลงไม่สำเร็จกลางทาง: ปิดโพสต์ที่สร้างค้างไว้ ไม่ให้โพสต์ครึ่งๆ กลางๆ ขึ้นเว็บ
       if (postId) await sb.rpc('close_post', { p_post_id: postId });
-      setErr(errText(e));
+      setErr(errText(e, lang));
       setBusy(false);
     }
   };

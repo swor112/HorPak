@@ -74,7 +74,7 @@ function Welcome() {
       dorm_name: type === 'owner' ? dorm.trim().slice(0, 120) : me.dorm_name,
     }).eq('id', me.id);
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     router.replace(dest(type, me.verify_status));
     router.refresh();
   };

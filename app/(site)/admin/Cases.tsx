@@ -138,7 +138,7 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
     if (error) {
       let msg = error.message;
       try { msg = (await (error as { context?: Response }).context?.json())?.error ?? msg; } catch { /* ใช้ข้อความเดิม */ }
-      return setErr(msg);
+      return setErr(errText({ message: msg }));
     }
     setDone(`ลบแล้ว: ไฟล์ ${data.files} ไฟล์, ประกาศ ${data.posts}, คำขอ ${data.requests} · รายการเงิน ${data.payments_kept_anonymous} รายการเก็บไว้ทำบัญชีโดยไม่ระบุตัวตน`);
     await refreshAll(); router.refresh();

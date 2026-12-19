@@ -36,6 +36,10 @@ jobs:
       # ตรวจช่องโหว่เฉพาะ dependency ที่ขึ้นเว็บจริง · ระดับ high ขึ้นไปให้ CI แดง
       - run: npm audit --omit=dev --audit-level=high
       # build ไม่ต้องใช้ env ของ Supabase (หน้าเป็น dynamic ทั้งหมด ไม่ยิงฐานข้อมูลตอน build)
+      # instrumentation.ts ข้ามการตรวจ env ตอน build จึงไม่ต้องตั้งค่า Supabase ใน CI
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+      # ห้ามมี source map ในไฟล์ที่ส่งให้เบราว์เซอร์ (เปิดซอร์สโค้ดให้คนนอกอ่าน) · เจอให้ CI แดง
+      - name: No public source maps
+        run: test -z "$(find .next/static -name '*.map' -print -quit)"

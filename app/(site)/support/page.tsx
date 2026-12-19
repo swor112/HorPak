@@ -49,7 +49,7 @@ function SupportInner() {
     setBusy(true); setErr('');
     const { error } = await sb.from('support_messages').insert({ user_id: uid, body: text.trim() });
     setBusy(false);
-    if (error) return setErr(errText(error));
+    if (error) return setErr(errText(error, lang));
     setText('');
     await load(uid);
   };
