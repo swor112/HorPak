@@ -1287,5 +1287,47 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[84] จอง → ชำระค่าจอง → ติดจอง ทำงานปกติ · เก็บ LINE ID ผู้จอง · ไม่ยิง net.http_post ✓' else E'\n[84] FAIL' || bad end;
 
+  -- [85] การจองที่ชำระแล้วถูกยกเลิก (เจ้าของกด "ว่าง" → คืนเงิน) → ทั้งสองฝ่ายดูเบอร์/LINE ไม่ได้ทันที · แอดมินยังดูได้
+  bad := '';
+  declare r85 bigint; q85 public.requests; c85 record; u85 uuid := gen_random_uuid();
+  begin
+    insert into auth.users (id, email, aud, role) values (u85, 't-s85@example.test', 'authenticated', 'authenticated');
+    execute format(as_user, o); execute 'set local role authenticated';
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, 'L85', 1, true, 3000, 3000) returning id into r85;
+    execute 'reset role';
+    execute format(as_user, u85); execute 'set local role authenticated';
+    q85 := public.create_request(r85, 'ทดสอบ85', '0866666685', 'line85');
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+    perform public.booking_record_slip(u85, q85.id, u85 || '/slip85.jpg', true, 'TX-85', q85.student_fee, '{}');
+    execute 'reset role';
+    -- ระหว่างติดจอง: ผู้จองเห็นเบอร์เจ้าของ
+    execute format(as_user, u85); execute 'set local role authenticated';
+    select * into c85 from public.get_request_contact(q85.id);
+    if c85.phone is distinct from '0811111111' then bad := bad || ' [ติดจองแล้วแต่ผู้จองไม่เห็นเบอร์]'; end if;
+    execute 'reset role';
+    -- เจ้าของยกเลิก (ตั้งห้องเป็นว่าง) → ระบบคืนเงิน
+    execute format(as_user, o); execute 'set local role authenticated';
+    perform public.set_room_status(r85, 'available');
+    execute 'reset role';
+    if (select status from public.requests where id = q85.id) <> 'expired' then bad := bad || ' [การจองไม่ถูกยกเลิก]'; end if;
+    execute format(as_user, u85); execute 'set local role authenticated';
+    begin perform public.get_request_contact(q85.id); bad := bad || ' [ผู้จองยังเห็นเบอร์หลังยกเลิก]';
+    exception when others then null; end;
+    execute 'reset role';
+    execute format(as_user, o); execute 'set local role authenticated';
+    begin perform public.get_request_contact(q85.id); bad := bad || ' [เจ้าของยังเห็นเบอร์หลังยกเลิก]';
+    exception when others then null; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    select * into c85 from public.get_request_contact(q85.id);
+    if c85.phone is distinct from '0866666685' then bad := bad || ' [แอดมินดูเบอร์ผู้จองที่ยกเลิกแล้วไม่ได้]'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[85] จองที่ชำระแล้วถูกยกเลิก → ผู้จองและเจ้าของดูเบอร์/LINE ไม่ได้ทันที · แอดมินยังดูได้ ✓' else E'\n[85] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
