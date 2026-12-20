@@ -61,7 +61,7 @@ export default async function MinePage() {
               </div>
               {r.status === 'stpay' && r.student_deadline && (
                 <BookingPay requestId={r.id} uid={user.id} deadline={r.student_deadline} resale={post.kind === 'resale'} house={hs}
-                  amount={r.student_fee ?? bookingFee(s, post, r.rooms)} pending={pendingReq.has(r.id)} />
+                  amount={r.student_fee ?? bookingFee(s, post, r.rooms)} pending={pendingReq.has(r.id)} holdH={hold} />
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : hs ? t('ดูบ้าน', 'View house') : t('ดูห้อง', 'View room')}</Link>
