@@ -50,3 +50,29 @@ describe('migration reserve_72h_booking_done', () => {
     expect(sql).toMatch(/status = 'done'/);
   });
 });
+
+import { refundClosed, refundDeadline } from '@/lib/moderation';
+
+describe('ขอคืนค่าจอง: ลูกค้ากดเอง ภายในเวลาติดจอง', () => {
+  const paid = '2026-12-20T00:00:00Z';
+  const h = (n: number) => Date.parse(paid) + n * 3_600_000;
+  it('ติดจอง/สำเร็จ: ขอได้ถึง 72 ชม. หลังชำระ', () => {
+    expect(refundDeadline('open', paid, 72)).toBe(h(72));
+    expect(refundClosed('open', paid, 72, h(71.9))).toBe(false);
+    expect(refundClosed('open', paid, 72, h(72.1))).toBe(true);
+    expect(refundClosed('done', paid, 72, h(100))).toBe(true);
+  });
+  it('ถูกยกเลิก / ห้องไม่ว่างตอนเงินเข้า: ไม่จำกัด 72 ชม.', () => {
+    expect(refundDeadline('expired', paid, 72)).toBeNull();
+    expect(refundClosed('expired', paid, 72, h(500))).toBe(false);
+    expect(refundClosed('stpay', paid, 72, h(500))).toBe(false);
+  });
+  it('ไม่มีเวลาชำระ → ไม่ปิด', () => expect(refundClosed('open', null, 72)).toBe(false));
+
+  const sql = readFileSync('supabase/migrations/20261220000007_refund_customer_initiated.sql', 'utf8');
+  it('ระบบไม่เปิดเรื่องคืนเงินให้เองแล้ว', () => expect(sql).not.toMatch(/insert into public\.disputes \(payment_id, opened_by, kind, detail\)\s*(select|values)/));
+  it('open_dispute เช็กเวลาติดจองเฉพาะการจองที่ได้ห้อง', () => {
+    expect(sql).toMatch(/req_status in \('open', 'done'\)/);
+    expect(sql).toMatch(/make_interval\(secs => hold \* 3600\)/);
+  });
+});

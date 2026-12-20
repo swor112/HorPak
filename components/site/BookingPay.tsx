@@ -23,7 +23,7 @@ export function BookingTerms({ amount, resale, house = false }: { amount: number
       <ul>
         <li>{house ? t('บ้านมีผู้เช่าแล้วหรือเกิดข้อผิดพลาด', 'House taken or something went wrong:') : t('ห้องเต็มหรือเกิดข้อผิดพลาด', 'Room taken or something went wrong:')} <b>{t('คืนเงินเต็มจำนวน', 'full refund')}</b></li>
         {house && <li>{t('บ้านเช่าคิดค่าจองจากเงินประกัน', 'For houses, the fee is based on the deposit')}</li>}
-        <li>{t('ไม่พอใจ ขอคืนเงินได้ที่หน้าขอความช่วยเหลือ', 'Not satisfied? Request a refund on the help page')}</li>
+        <li>{t('ขอคืนเงิน: กดปุ่ม "ขอคืนเงิน" เองที่หน้าการจองของฉัน ภายในเวลาติดจองหลังชำระ เลยกำหนดถือว่าตกลงเช่า', 'Refunds: tap "Request refund" on My bookings within the reservation window after paying; after that the booking counts as accepted')}</li>
         <li>{house ? t('ชำระแล้ว บ้านขึ้น "ติดจอง" และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที', 'Once paid, the house shows "Reserved" and you see the poster\'s phone/LINE right away') : t('ชำระแล้ว ห้องขึ้น "ติดจอง" และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที', 'Once paid, the room shows "Reserved" and you see the poster\'s phone/LINE right away')}</li>
       </ul>
     </div>
@@ -123,7 +123,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
       <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{resale ? t('3% ของมูลค่าสัญญา', '3% of the lease price') : house ? t('3% ของเงินประกัน', '3% of the deposit') : t('3% ของค่าห้องต่อเดือน', '3% of monthly rent')} · {t('ยอดล็อกไว้แล้ว', 'amount locked')}</p>
       {left > 0
         ? <div className="alert lock-a" style={{ textAlign: 'center' }}>{house ? t('ล็อกบ้านไว้ให้คุณ ชำระภายใน', 'House held for you. Pay within') : t('ล็อกห้องไว้ให้คุณ ชำระภายใน', 'Room held for you. Pay within')} <b>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
-        : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you get a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you get a full refund.')}</div>}
+        : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you can request a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you can request a full refund.')}</div>}
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>
         {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> ({t('หอชัวร์', 'HorSure')})</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
