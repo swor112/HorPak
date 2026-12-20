@@ -15,7 +15,7 @@ import AmenityAdmin from './AmenityAdmin';
 import ServiceAdmin, { type PartnerAccount } from './ServiceAdmin';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, isRefundReason } from '@/lib/moderation';
+import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, ROOM_ACTOR, hoursAfter, isRefundReason, roomLogReason, type RoomLog } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
@@ -81,14 +81,14 @@ const ACTION_TH: Record<string, string> = {
 const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
   { name: '', tabs: [['overview', 'ภาพรวม', 'home']] },
   { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
-  { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
+  { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles'], ['roomlog', 'ประวัติสถานะห้อง', 'calendar']] },
   { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell']] },
   { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['services', 'บริการเสริม', 'truck'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายและเงื่อนไข', 'news']] },
   { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
 
-type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string };
+type SP = { tab?: string; q?: string; u?: string; f?: string; days?: string; post?: string };
 
 /** หน้าแอดมิน: ใช้ได้เฉพาะ role = admin และต้องยืนยัน 2 ชั้นแล้ว (ฐานข้อมูลบังคับซ้ำทุกคำสั่ง) */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -694,6 +694,50 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="box"><h2>หน้าตาเว็บ</h2>
         <p className="note" style={{ marginTop: -6 }}>เปลี่ยนสี รูปหน้าแรก และข้อความหน้าแรกได้เอง กดบันทึกแล้วเว็บเปลี่ยนทันที ทุกการแก้ไขเก็บไว้ในแท็บ &quot;ประวัติ&quot;</p>
         <ThemeForm t={(t as SiteTheme | null) ?? { primary_color: DEFAULT_THEME.color, hero_title: null, hero_sub: null, hero_path: null }} />
+      </div>
+    );
+  }
+
+  if (tab === 'roomlog') {
+    const postId = Number(sp.post) || null;
+    let q = sb.from('room_status_log').select('*').order('changed_at', { ascending: false }).limit(200);
+    if (postId) q = q.eq('post_id', postId);
+    const { data: lg, error: lgErr } = await q;
+    const logs = (lg ?? []) as RoomLog[];
+    const postIds = [...new Set(logs.map((l) => l.post_id).filter((x): x is number => !!x))];
+    const reqIds = [...new Set(logs.map((l) => l.request_id).filter((x): x is number => !!x))];
+    const [{ data: ps }, { data: rq }] = await Promise.all([
+      postIds.length ? sb.from('posts').select('id,dorm_name,poster_name,kind').in('id', postIds) : Promise.resolve({ data: [] as { id: number; dorm_name: string; poster_name: string; kind: string }[] }),
+      reqIds.length ? sb.from('requests').select('id,nickname').in('id', reqIds) : Promise.resolve({ data: [] as { id: number; nickname: string }[] }),
+    ]);
+    const postOf = new Map((ps ?? []).map((x) => [x.id, x]));
+    const nick = new Map((rq ?? []).map((x) => [x.id, x.nickname]));
+    const ST: Record<string, string> = { available: 'ว่าง', reserved: 'ติดจอง', rented: 'เต็ม' };
+    body = (
+      <div className="box adm"><h2>ประวัติสถานะห้อง {postId ? `(ประกาศ #${postId})` : '(200 รายการล่าสุด)'}</h2>
+        <p className="note" style={{ marginTop: -6 }}>ทุกครั้งที่สถานะห้องเปลี่ยน ไม่ว่าเจ้าของโพสต์ แอดมิน หรือระบบเปลี่ยน · เทียบเวลาที่ลูกค้าจอง และเวลาที่ห้องขึ้นติดจอง{postId && <> · <Link href="/admin?tab=roomlog">ดูทั้งหมด</Link></>}</p>
+        {lgErr && <div className="err">โหลดไม่สำเร็จ: {lgErr.message}</div>}
+        {logs.length === 0 && !lgErr && <p className="note">ยังไม่มีประวัติ</p>}
+        {logs.length > 0 && <div style={{ overflowX: 'auto' }}><table className="rooms-t"><thead><tr>
+          <th>เปลี่ยนเมื่อ</th><th>ประกาศ / ห้อง</th><th>สถานะ</th><th>โดย</th><th>เหตุผล</th><th>ลูกค้าจองเมื่อ</th><th>ขึ้นติดจองเมื่อ</th><th>หลังติดจอง</th>
+        </tr></thead><tbody>
+          {logs.map((l) => {
+            const po = l.post_id ? postOf.get(l.post_id) : null;
+            const h = l.old_status === 'reserved' ? hoursAfter(l.reserved_at, l.changed_at) : null;
+            return (
+              <tr key={l.id}>
+                <td>{fmtTime(l.changed_at)}</td>
+                <td>{po ? <Link href={`/admin?tab=roomlog&post=${po.id}`}>{po.dorm_name}</Link> : '-'} · {po?.kind === 'house' ? 'หลัง' : 'ห้อง'} {l.room_no ?? '-'}</td>
+                <td>{ST[l.old_status] ?? l.old_status} → <b>{ST[l.new_status] ?? l.new_status}</b></td>
+                <td>{ROOM_ACTOR[l.actor]}{l.actor === 'owner' && po ? ` (${po.poster_name})` : ''}{l.changed_by && l.actor !== 'system' && <> · <Link href={`/admin?tab=users&u=${l.changed_by}`}>บัญชี</Link></>}</td>
+                <td className="note">{roomLogReason(l)}</td>
+                <td>{l.booked_at ? <>{fmtTime(l.booked_at)}{l.request_id && nick.get(l.request_id) ? <span className="note"> · คุณ{nick.get(l.request_id)}</span> : null}</> : '-'}</td>
+                <td>{l.reserved_at ? fmtTime(l.reserved_at) : '-'}</td>
+                <td>{h !== null ? `${h} ชม.` : '-'}</td>
+              </tr>
+            );
+          })}
+        </tbody></table></div>}
       </div>
     );
   }

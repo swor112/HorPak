@@ -76,3 +76,37 @@ describe('ขอคืนค่าจอง: ลูกค้ากดเอง �
     expect(sql).toMatch(/make_interval\(secs => hold \* 3600\)/);
   });
 });
+
+import { hoursAfter, roomLogReason } from '@/lib/moderation';
+import { statusLockedUntil } from '@/components/site/RoomStatusControl';
+
+describe('ล็อกสถานะห้องระหว่างติดจอง', () => {
+  const at = '2026-12-20T00:00:00Z';
+  const h = (n: number) => Date.parse(at) + n * 3_600_000;
+  it('ติดจองจากผู้จองที่ชำระแล้ว ยังไม่ครบ 72 ชม. → ล็อก', () => expect(statusLockedUntil('reserved', true, at, 72, h(10))).toBe(h(72)));
+  it('ครบ 72 ชม. แล้ว → เปลี่ยนได้', () => expect(statusLockedUntil('reserved', true, at, 72, h(72.01))).toBeNull());
+  it('ไม่มีผู้จอง / ห้องว่าง / ห้องเต็ม → ไม่ล็อก', () => {
+    expect(statusLockedUntil('reserved', false, at, 72, h(1))).toBeNull();
+    expect(statusLockedUntil('available', true, at, 72, h(1))).toBeNull();
+    expect(statusLockedUntil('rented', true, at, 72, h(1))).toBeNull();
+  });
+  const sql = readFileSync('supabase/migrations/20261220000008_room_status_lock_log.sql', 'utf8');
+  it('ฐานข้อมูลล็อกเหมือนกัน และแอดมินข้ามได้', () => expect(sql).toMatch(/ro\.status = 'reserved' and p_status <> 'reserved' and not public\.is_admin\(\)/));
+  it('บันทึกประวัติทุกการเปลี่ยนสถานะ · แอดมินเท่านั้นที่อ่านได้', () => {
+    expect(sql).toMatch(/after update of status on public\.rooms/);
+    expect(sql).toMatch(/for select using \(\(select public\.is_admin\(\)\)\)/);
+  });
+});
+
+describe('ประวัติสถานะห้อง: เหตุผล', () => {
+  it.each([
+    [{ actor: 'owner', note: 'เต็ม · ลูกค้าเข้าพัก', old_status: 'reserved', new_status: 'rented' }, 'เต็ม · ลูกค้าเข้าพัก'],
+    [{ actor: 'system', note: null, old_status: 'reserved', new_status: 'rented' }, 'ครบเวลาติดจอง (อัตโนมัติ)'],
+    [{ actor: 'system', note: null, old_status: 'available', new_status: 'reserved' }, 'ผู้จองชำระค่าจองแล้ว'],
+    [{ actor: 'admin', note: null, old_status: 'reserved', new_status: 'available' }, 'คืนค่าจองแล้ว'],
+  ] as const)('%#', (l, want) => expect(roomLogReason(l)).toBe(want));
+  it('hoursAfter', () => {
+    expect(hoursAfter('2026-12-20T00:00:00Z', '2026-12-23T00:30:00Z')).toBe(72.5);
+    expect(hoursAfter(null, '2026-12-23T00:00:00Z')).toBeNull();
+  });
+});

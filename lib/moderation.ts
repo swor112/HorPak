@@ -99,3 +99,21 @@ export const refundClosed = (reqStatus: string | null | undefined, paidAt: strin
   const d = refundDeadline(reqStatus, paidAt, holdH);
   return d !== null && now > d;
 };
+
+/** แถวประวัติสถานะห้อง (room_status_log) */
+export type RoomLog = {
+  id: number; room_id: number | null; post_id: number | null; room_no: string | null; old_status: string; new_status: string;
+  actor: 'owner' | 'admin' | 'system'; changed_by: string | null; note: string | null; request_id: number | null;
+  booked_at: string | null; reserved_at: string | null; changed_at: string;
+};
+export const ROOM_ACTOR: Record<RoomLog['actor'], string> = { owner: 'เจ้าของโพสต์', admin: 'แอดมิน', system: 'ระบบ' };
+/** อธิบายว่าเปลี่ยนเพราะอะไร (บันทึกจาก set_room_status หรือเดาจากเส้นทางของระบบ) */
+export function roomLogReason(l: Pick<RoomLog, 'actor' | 'note' | 'old_status' | 'new_status'>): string {
+  if (l.note) return l.note;
+  if (l.new_status === 'reserved') return 'ผู้จองชำระค่าจองแล้ว';
+  if (l.actor === 'system' && l.old_status === 'reserved' && l.new_status === 'rented') return 'ครบเวลาติดจอง (อัตโนมัติ)';
+  if (l.old_status === 'reserved' && l.new_status === 'available') return 'คืนค่าจองแล้ว';
+  return '-';
+}
+/** เปลี่ยนสถานะหลังห้องขึ้นติดจองกี่ชั่วโมง (ทศนิยม 1 ตำแหน่ง) */
+export const hoursAfter = (from: string | null, to: string) => (from ? Math.round(((Date.parse(to) - Date.parse(from)) / 3_600_000) * 10) / 10 : null);

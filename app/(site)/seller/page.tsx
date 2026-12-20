@@ -93,7 +93,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
               {p.rooms.map((r) => (
                 <tr key={r.id}><td>{p.kind === 'house' ? t('หลัง', 'House') : t('ห้อง', 'Room')} {r.room_no}</td><td>{ac(r.is_air)} {p.kind === 'house' ? t(`${r.floor} ชั้น`, `${r.floor} storey${r.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {r.floor}</>}</td><td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td>
                   <td>{openBy.has(r.id) ? <span className="note">{t('จองโดย', 'Booked by')} {khun(openBy.get(r.id)!.nickname)}</span> : lockedSet.has(r.id) ? <span className="pill lockp">{t('มีคนกำลังชำระค่าจอง', 'Someone is paying the fee')}</span> : null}</td>
-                  <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h} house={p.kind === 'house'}
+                  <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h} house={p.kind === 'house'} reservedAt={r.reserved_at}
                     booking={openBy.has(r.id) ? { id: openBy.get(r.id)!.id, nickname: openBy.get(r.id)!.nickname, fee: openBy.get(r.id)!.student_fee } : null} /></td></tr>
               ))}
             </tbody></table>
@@ -124,7 +124,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                   <ContactReveal requestId={q.id} />
                   <div><div className="note" style={{ margin: '0 0 4px' }}>{hs ? t(`สถานะหลัง ${x.r.room_no} (บ้านมีผู้เช่าขณะมีผู้จอง → กด "เต็ม")`, `House ${x.r.room_no} status (taken while booked → tap "Taken")`) : t(`สถานะห้อง ${x.r.room_no} (ห้องเต็มขณะมีผู้จอง → กด "เต็ม")`, `Room ${x.r.room_no} status (filled while booked → tap "Taken")`)}</div>
-                    <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h} house={hs}
+                    <RoomStatusControl roomId={x.r.id} roomNo={x.r.room_no} status={x.r.status} holdH={s.reserve_hold_h} house={hs} reservedAt={x.r.reserved_at}
                       booking={{ id: q.id, nickname: q.nickname, fee: q.student_fee }} /></div>
                 </div>
               </>}

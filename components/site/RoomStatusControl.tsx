@@ -5,17 +5,24 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { baht, errText, type RoomStatus } from '@/lib/db';
-import { ROOM_L, pick as pickL } from '@/lib/i18n';
+import { ROOM_L, fmtTimeL, pick as pickL } from '@/lib/i18n';
 import { useT } from './LangProvider';
 
 type Booking = { id: number; nickname: string; fee: number | null };
-type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Booking | null; holdH: number; house?: boolean };
+type Props = { roomId: number; roomNo: string; status: RoomStatus; booking: Booking | null; holdH: number; house?: boolean; reservedAt?: string | null };
+
+/** ติดจองจากผู้จองที่ชำระแล้ว: เปลี่ยนสถานะได้หลังเวลานี้ (ตรงกับ set_room_status) · null = เปลี่ยนได้เลย */
+export function statusLockedUntil(status: RoomStatus, hasBooking: boolean, reservedAt: string | null | undefined, holdH: number, now = Date.now()): number | null {
+  if (status !== 'reserved' || !hasBooking || !reservedAt) return null;
+  const until = Date.parse(reservedAt) + holdH * 3_600_000;
+  return until > now ? until : null;
+}
 
 /**
  * เจ้าของโพสต์ตั้งสถานะห้องเอง: ว่าง / ติดจอง / เต็ม
  * ถ้ามีผู้จองที่ชำระค่าจองแล้ว แล้วจะเปลี่ยนเป็นเต็มหรือว่าง → แสดงข้อมูลติดต่อผู้จองให้แจ้งลูกค้าก่อน
  */
-export default function RoomStatusControl({ roomId, roomNo, status, booking, holdH, house = false }: Props) {
+export default function RoomStatusControl({ roomId, roomNo, status, booking, holdH, house = false, reservedAt = null }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
@@ -24,6 +31,7 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
   const [told, setTold] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const lockedUntil = statusLockedUntil(status, !!booking, reservedAt, holdH);
   // บ้านเช่านับเป็น "หลัง"
   const uth = house ? 'หลัง' : 'ห้อง';
   const uen = house ? 'house' : 'room';
@@ -66,9 +74,10 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     <div>
       <div className="rstat" role="group" aria-label={t(`สถานะ${uth} ${roomNo}`, `${Uen} ${roomNo} status`)}>
         {(['available', 'reserved', 'rented'] as RoomStatus[]).map((st) => (
-          <button key={st} type="button" disabled={busy} className={`${st}${st === status ? ' on' : ''}`} aria-pressed={st === status} onClick={() => pick(st)}>{pickL(lang, ROOM_L[st])}</button>
+          <button key={st} type="button" disabled={busy || (lockedUntil !== null && st !== status)} className={`${st}${st === status ? ' on' : ''}`} aria-pressed={st === status} onClick={() => pick(st)}>{pickL(lang, ROOM_L[st])}</button>
         ))}
       </div>
+      {lockedUntil !== null && <div className="note" style={{ marginTop: 4 }}>{t(`ติดจองอยู่ เปลี่ยนสถานะได้หลังครบ ${holdH} ชม. คือ ${fmtTimeL(lang, new Date(lockedUntil).toISOString())} · ถ้า${uth}ไม่ว่างจริง แจ้งลูกค้าให้กดขอคืนเงิน`, `Reserved. You can change the status after ${holdH} h, at ${fmtTimeL(lang, new Date(lockedUntil).toISOString())}. If the ${uen} is not actually free, ask the customer to request a refund.`)}</div>}
       {err && <div className="err">{err}</div>}
 
       <div className={`modal${target ? ' on' : ''}`} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setTarget(null); }}>

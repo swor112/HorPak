@@ -98,8 +98,8 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
               <option value="">{t('เลือกเหตุผล', 'Choose a reason')}</option>
               {(Object.keys(REFUND_REASONS) as RefundReason[]).map((k) => <option key={k} value={k}>{en ? REFUND_REASON_EN[k] : REFUND_REASONS[k]}</option>)}
             </select>
-            <p className="note" style={{ marginTop: 4 }}>{t(`ค่าจองขอคืนได้ภายใน ${hold} ชม. หลังชำระ เลยกำหนดถือว่าตกลงเช่า · ถ้าเจ้าของยกเลิกการจองหรือห้องไม่ว่างตอนเงินเข้า ขอคืนได้ภายใน 60 วัน`,
-              `Booking fees can be refunded within ${hold} h of paying; after that the booking counts as accepted. If the owner cancelled or the room was gone when your payment arrived, you have 60 days.`)}</p>
+            <p className="note" style={{ marginTop: 4 }}>{t(`ค่าจองขอคืนได้ภายใน ${hold} ชม. หลังชำระ เลยกำหนดถือว่าตกลงเช่า · ยกเว้นห้องเต็มหรือไม่ว่างแล้ว หรือเจ้าของยกเลิกการจอง ขอคืนได้ภายใน 60 วัน`,
+              `Booking fees can be refunded within ${hold} h of paying; after that the booking counts as accepted. Except if the room was taken or unavailable, or the owner cancelled: then you have 60 days.`)}</p>
           </>}
           <label htmlFor="ddetail" style={{ marginTop: 10 }}>
             {otherReason ? <>{t('ระบุเหตุผล', 'Your reason')} <em>*</em></> : refund ? t('รายละเอียดเพิ่มเติม (ไม่บังคับ)', 'More details (optional)') : t('เกิดอะไรขึ้น', 'What happened')}
