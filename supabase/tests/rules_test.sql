@@ -223,7 +223,7 @@ begin
   exception when others then msg := msg || E'\n[31d] ใส่ LINE ในคำตอบรีวิวไม่ได้ ✓'; end;
   perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'ขอบคุณที่ใช้บริการครับ');
   execute 'reset role';
-  select count(*) into n from public.notifications where user_id = s1 and title = 'เจ้าของประกาศตอบรีวิวของคุณ';
+  select count(*) into n from public.notifications where user_id = s1 and title = 'ผู้ลงประกาศตอบรีวิวของคุณ';
   msg := msg || format(E'\n[31e] เจ้าของตอบรีวิวได้: "%s" · คนเขียนรีวิวได้แจ้งเตือน %s รายการ (ต้องเป็น 1)',
     (select owner_reply from public.reviews where author_id = s1 and post_id = pid), n);
   execute format(as_user, o); execute 'set local role authenticated';
@@ -350,7 +350,7 @@ begin
     w := gen_random_uuid(); ws := ws || w;
     insert into auth.users (id, email, aud, role) values (w, format('t-w%s@example.test', i), 'authenticated', 'authenticated');
     insert into public.requests (room_id, student_id, nickname, status) values (r1, w, 'qa', 'expired') returning id into n;
-    insert into public.reviews (post_id, request_id, author_id, stars, body) values (pid, n, w, 4, 'ห้องสะอาดดี') returning id into n;
+    insert into public.reviews (subject_id, post_id, request_id, author_id, stars, body) values (o, pid, n, w, 4, 'ห้องสะอาดดี') returning id into n;
     v := v || n::bigint;
   end loop;
 
@@ -1825,6 +1825,42 @@ begin
   exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
   end;
   msg := msg || case when bad = '' then E'\n[103] นับบัญชีที่ใช้งาน: ผู้ใช้ส่งสัญญาณได้ อ่านตารางและตัวเลขรวมไม่ได้ · แอดมินเห็นตัวเลข ✓' else E'\n[103] FAIL' || bad end;
+
+  -- [104] รีวิวติดตัวผู้ลงประกาศ: รีวิวเดียวต่อคน · ประกาศถูกลบรีวิวยังอยู่ · คะแนนรวมและโปรไฟล์สาธารณะ · โปรไฟล์ผู้หาห้องไม่เปิด
+  bad := '';
+  begin
+    if (select subject_id from public.reviews where author_id = s1 and post_id = pid) is distinct from o then bad := bad || ' [รีวิวไม่ได้ผูกกับเจ้าของประกาศ]'; end if;
+    execute format(as_user, s1); execute 'set local role authenticated';
+    if not public.can_review_user(o) then bad := bad || ' [ลูกค้าเช็กสิทธิ์รีวิวไม่ผ่าน]'; end if;
+    perform public.submit_user_review(o, 3, 'รีวิวผ่านหน้าโปรไฟล์') ;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text;
+    -- แก้ซ้ำภายใน 1 นาทีถูกปฏิเสธได้ (กันสแปม) ถือว่าปกติ
+    if e not like 'เพิ่งแก้ไปเมื่อกี้%' then bad := bad || ' [ล้ม: ' || e || ']'; end if; execute 'reset role';
+  end;
+  begin
+    if (select count(*) from public.reviews where author_id = s1 and subject_id = o) <> 1 then bad := bad || ' [รีวิวคนเดิมซ้ำได้]'; end if;
+    execute format(as_user, s2); execute 'set local role authenticated';
+    if public.can_review_user(o) then bad := bad || ' [คนที่ไม่เคยจ่ายค่าจองรีวิวได้]'; end if;
+    begin perform public.submit_user_review(o, 5, 'ดี'); bad := bad || ' [คนที่ไม่เคยจองส่งรีวิวได้]'; exception when others then null; end;
+    execute 'reset role';
+    execute format(as_user, o); execute 'set local role authenticated';
+    begin perform public.submit_user_review(o, 5, 'ดีมาก'); bad := bad || ' [รีวิวตัวเองได้]'; exception when others then null; end;
+    execute 'reset role';
+    execute 'set local role anon';
+    if (select count from public.user_ratings where user_id = o) < 1 then bad := bad || ' [คะแนนรวมไม่ขึ้น]'; end if;
+    if (public.public_profile(o) ->> 'id') is distinct from o::text then bad := bad || ' [โปรไฟล์ผู้ลงประกาศไม่เปิด]'; end if;
+    if public.public_profile(s2) is not null then bad := bad || ' [โปรไฟล์ผู้หาห้องเปิดต่อสาธารณะ]'; end if;
+    if public.public_profile(o) ? 'phone' or public.public_profile(o) ? 'line_id' then bad := bad || ' [โปรไฟล์หลุดเบอร์/LINE]'; end if;
+    execute 'reset role';
+    -- ลบประกาศขายต่อ (ไม่มีรีวิว) ไม่กระทบ · ลบประกาศหลัก → รีวิวยังอยู่ post_id เป็น null
+    delete from public.posts where id = pid;
+    set constraints all immediate;
+    if not exists (select 1 from public.reviews where author_id = s1 and subject_id = o and post_id is null and post_label is not null) then
+      bad := bad || ' [ลบประกาศแล้วรีวิวหาย]'; end if;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[104] รีวิวติดตัวผู้ลงประกาศ: 1 รีวิวต่อคน · ลบประกาศรีวิวยังอยู่ · คะแนนรวม/โปรไฟล์ถูกต้อง · โปรไฟล์ผู้หาห้องไม่เปิด ✓' else E'\n[104] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

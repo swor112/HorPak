@@ -28,7 +28,8 @@ let notifs: unknown[] = [];
 
 vi.mock('@/lib/public-cache', () => ({
   getPublicPost: () => Promise.resolve(post),
-  getPublicReviews: () => Promise.resolve(reviews),
+  getUserReviews: () => Promise.resolve(reviews),
+  REVIEW_COLS: '*',
   getLockedRoomIds: () => Promise.resolve([] as number[]),
   getSettings: () => Promise.resolve({ booking_rate: 0.03, booking_pay_min: 30, reserve_hold_h: 48, open_hour: 0, close_hour: 24, max_active_requests: 2, rerequest_cooldown_h: 0 } as Settings),
   getAmenityRows: () => Promise.resolve([]),
@@ -62,7 +63,7 @@ vi.mock('next/link', async () => {
 
 import PostCard from '@/components/site/PostCard';
 import NotifBell from '@/components/site/NotifBell';
-import ReviewReply from '@/app/(site)/p/[id]/ReviewReply';
+import ReviewReply from '@/components/site/review/ReviewReply';
 import PostPage from '@/app/(site)/p/[id]/page';
 import SiteError from '@/app/(site)/error';
 import { LangProvider } from '@/components/site/LangProvider';
@@ -77,10 +78,10 @@ const P = (o: Partial<Post> = {}): Post => ({
   id: 1, owner_id: 'o1', kind: 'rent', area: 'mu', zone: XSS, dorm_name: XSS, poster_name: IMG, map_url: 'javascript:alert(1)',
   distance_text: XSS, water_rate: 18, elec_rate: 8, perk: XSS, contract_end: null, has_document: false, resale_paid: false,
   status: 'active', created_at: '2026-12-01T05:00:00Z', description: `${XSS}\n${IMG}`, amenities: [], amenities_no: [],
-  gender: 'mixed', admin_hidden: false, admin_reason: null, rooms: [R()], post_photos: [], reviews: [], ...o,
+  gender: 'mixed', admin_hidden: false, admin_reason: null, rooms: [R()], post_photos: [], ...o,
 });
 const RV = (o: Partial<PublicReview> = {}): PublicReview => ({
-  id: 7, author_label: XSS, stars: 5, body: `${XSS} ${IMG}`, hidden: false, created_at: '2026-12-02T05:00:00Z',
+  id: 7, author_label: XSS, stars: 5, body: `${XSS} ${IMG}`, hidden: false, post_label: XSS, created_at: '2026-12-02T05:00:00Z',
   updated_at: null, owner_reply: `${XSS} [x](javascript:alert(1))`, owner_reply_at: '2026-12-03T05:00:00Z', ...o,
 });
 

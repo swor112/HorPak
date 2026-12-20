@@ -7,14 +7,12 @@ import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
 import PhotoGallery from '@/components/site/PhotoGallery';
-import ReviewForm from './ReviewForm';
-import ReviewReply from './ReviewReply';
-import ReportReview from './ReportReview';
+import UserReviews from '@/components/site/review/UserReviews';
 import { amenityLabel, isGoogleMapsUrl } from '@/lib/amenities';
 import { getLang, getT } from '@/lib/i18n-server';
-import { GENDER_L, KIND_L, amenEn, fmtTimeL, pick, place } from '@/lib/i18n';
+import { GENDER_L, KIND_L, amenEn, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
-import { getLockedRoomIds, getPublicPost, getPublicReviews, getSettings, type PublicReview } from '@/lib/public-cache';
+import { REVIEW_COLS, getLockedRoomIds, getPublicPost, getSettings, getUserReviews, type PublicReview } from '@/lib/public-cache';
 import { postMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
@@ -62,18 +60,16 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   // เรียงตามลำดับที่แอดมินตั้ง · มี (เขียว) ก่อน แล้วค่อยไม่มี (แดง)
   const amenRank = new Map(amenAll.map((a, i) => [a.key, i]));
   const byRank = (ks: string[] = []) => [...ks].sort((a, b) => (amenRank.get(a) ?? 1e9) - (amenRank.get(b) ?? 1e9));
-  type Rv = PublicReview;
-  const RV = 'id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at';
-  const [rvData, { data: myRv }] = await Promise.all([
-    live ? sb.from('reviews').select(RV).eq('post_id', pid).eq('hidden', false).order('created_at', { ascending: false }).limit(100).then((r) => (r.data ?? []) as Rv[])
-      : getPublicReviews(pid).catch(() => [] as Rv[]),
-    user ? sb.from('reviews').select(RV).eq('post_id', pid).eq('author_id', user.id).maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
-  const reviews = rvData;
-  const myReview = (myRv as Rv | null) ?? null;
   if (!data) notFound();
   const p = data;
+  // รีวิวติดตัวผู้ลงประกาศ (รวมทุกประกาศของเขา) · ลูกค้า = เคยจองและชำระค่าจองกับประกาศใดก็ได้ของคนนี้
+  const viewerIsOwner = user?.id === p.owner_id;
+  const [reviews, { data: myRv }, { data: canRv }] = await Promise.all([
+    getUserReviews(p.owner_id).catch(() => [] as PublicReview[]),
+    user && !viewerIsOwner ? sb.from('reviews').select(REVIEW_COLS).eq('subject_id', p.owner_id).eq('author_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    user && !viewerIsOwner ? sb.rpc('can_review_user', { p_subject: p.owner_id }) : Promise.resolve({ data: false }),
+  ]);
+  const myReview = (myRv as PublicReview | null) ?? null;
   // บ้านเช่านับเป็น "หลัง" และช่องชั้นคือจำนวนชั้นของบ้าน
   const hs = p.kind === 'house';
   const unitL = hs ? t('หลัง', 'House') : t('ห้อง', 'Room');
@@ -111,9 +107,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const againAt = againAtMs > Date.now() ? new Date(againAtMs).toISOString() : null;
   const others = available.filter((r) => r.id !== picked?.id && !lockedSet.has(r.id));
   const stars = reviews.length ? (reviews.reduce((a, r) => a + r.stars, 0) / reviews.length).toFixed(1) : null;
-  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.stars === n).length }));
-  // ลูกค้า = เคยจองห้องในโพสต์นี้และชำระค่าจองแล้ว (ฐานข้อมูลตรวจซ้ำตอนส่งรีวิว)
-  const customer = mine.some((r) => !!r.discount_code);
+  const customer = canRv === true;
   // ฐานข้อมูลบังคับเป็น Google Maps แล้ว ตรวจซ้ำก่อนใส่ href กันค่าที่หลุดมา (เช่น javascript:)
   const mapUrl = p.map_url && isGoogleMapsUrl(p.map_url) ? p.map_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.dorm_name} ${p.zone} มหาสารคาม`)}`;
 
@@ -134,7 +128,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{pick(lang, KIND_L[p.kind])} · {p.kind === 'house' ? t(`ว่าง ${available.length} หลัง`, `${available.length} houses free`) : p.kind === 'rent' ? t(`${available.length} ห้องว่าง`, `${available.length} rooms free`) : t(`ห้อง ${rooms[0]?.room_no}`, `Room ${rooms[0]?.room_no}`)}</div>
           <div className="loc" style={{ marginBottom: 8 }}>{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
           <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>{t('เปิดแผนที่', 'Open map')}</a>
-          <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <b style={{ color: 'var(--ink)' }}>{p.poster_name}</b></div>
+          <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <Link href={`/u/${p.owner_id}`}><b>{p.poster_name?.trim() || t('ดูโปรไฟล์', 'View profile')}</b></Link>
+            {stars ? <> · <span className="stars">★</span> <b style={{ color: 'var(--ink)' }}>{stars}</b> <Link href={`/u/${p.owner_id}#reviews`}>({reviews.length} {t('รีวิว', 'reviews')})</Link></> : <> · {t('ยังไม่มีรีวิว', 'no reviews yet')}</>}</div>
           <div className="badges" style={{ padding: 0 }}>
             {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
             <span className="vb">{t('ยืนยันตัวตนผู้ลงประกาศแล้ว', 'Poster ID-verified')}</span>
@@ -175,32 +170,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           {p.kind === 'resale' && <p className="note">{t('การขายต่อสัญญาต้องได้รับความยินยอมจากหอพัก ผู้รับช่วงควรสอบถามหอพักก่อนชำระค่าสัญญา (ค่าจองคืนได้เต็มจำนวนถ้าไม่ได้ข้อสรุป)', 'A lease transfer needs the dorm\'s consent. Check with the dorm before paying for the lease (the booking fee is fully refundable if it falls through).')}</p>}
         </div>
 
-        <div className="box" id="reviews"><h2>{t('รีวิวจากลูกค้า', 'Customer reviews')}</h2>
-          {stars ? (
-            <div className="revsum">
-              <div className="big"><b>{stars}</b><span className="stars">{'★'.repeat(Math.round(Number(stars)))}<span className="dim">{'★'.repeat(5 - Math.round(Number(stars)))}</span></span><span className="note" style={{ margin: 0 }}>{reviews.length} {t('รีวิว', 'reviews')}</span></div>
-              <div className="bars5">{dist.map((d) => (
-                <div key={d.n}><span>{d.n} ★</span><i><em style={{ width: `${(d.c / reviews.length) * 100}%` }} /></i><span>{d.c}</span></div>
-              ))}</div>
-            </div>
-          ) : <p className="note" style={{ marginTop: -6 }}>{t('ยังไม่มีรีวิว ลูกค้าที่จองผ่านเว็บจะรีวิวได้', 'No reviews yet. Customers who book through the site can leave one.')}</p>}
-          <ReviewForm postId={p.id} loggedIn={!!user} isOwner={isOwner} customer={customer}
-            mine={myReview ? { stars: myReview.stars, body: myReview.body, hidden: myReview.hidden } : null} />
-          {myReview && <div id={`rv${myReview.id}`}><ReviewReply reviewId={myReview.id} reply={myReview.owner_reply} replyAt={myReview.owner_reply_at} isOwner={false} /></div>}
-          {isOwner && reviews.some((r) => !r.owner_reply) && <p className="note">{t(`ยังไม่ได้ตอบ ${reviews.filter((r) => !r.owner_reply).length} รีวิว · การตอบรีวิวช่วยให้ผู้หาห้องมั่นใจมากขึ้น`, `${reviews.filter((r) => !r.owner_reply).length} reviews without a reply · replying builds trust with renters`)}</p>}
-          <div className="revlist">
-            {reviews.filter((r) => r.id !== myReview?.id).map((r) => (
-              <div className="rev" key={r.id} id={`rv${r.id}`}>
-                <div className="rh"><span className="stars">{'★'.repeat(r.stars)}<span className="dim">{'★'.repeat(5 - r.stars)}</span></span>
-                  <span className="vb">{r.author_label}</span><span className="note" style={{ margin: 0 }}>{fmtTimeL(lang, r.created_at)}{r.updated_at && t(' · แก้ไขแล้ว', ' · edited')}</span></div>
-                <p>{r.body}</p>
-                <ReviewReply reviewId={r.id} reply={r.owner_reply} replyAt={r.owner_reply_at} isOwner={isOwner} />
-                {/* รีวิวของตัวเองถูกกรองออกจากรายการนี้แล้ว · แอดมินซ่อนได้เองในหน้าแอดมิน */}
-                {!isAdmin && <ReportReview reviewId={r.id} postId={p.id} loggedIn={!!user} />}
-              </div>
-            ))}
-          </div>
-        </div>
+        <UserReviews lang={lang} subjectId={p.owner_id} name={p.poster_name} reviews={reviews} mine={myReview} loggedIn={!!user}
+          isSubject={isOwner} isAdmin={isAdmin} customer={customer} next={`/p/${p.id}`} limit={3} />
       </div>
 
       <aside className="side"><div className="box">

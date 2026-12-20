@@ -75,17 +75,37 @@ export const getAmenityRows = unstable_cache(
 );
 
 export type PublicReview = {
-  id: number; author_label: string; stars: number; body: string; hidden: boolean;
+  id: number; author_label: string; stars: number; body: string; hidden: boolean; post_label: string | null;
   created_at: string; updated_at: string | null; owner_reply: string | null; owner_reply_at: string | null;
 };
+export const REVIEW_COLS = 'id,author_label,stars,body,hidden,post_label,created_at,updated_at,owner_reply,owner_reply_at';
 
-/** รีวิวที่แสดงต่อสาธารณะของโพสต์ · 30 วินาที */
-export const getPublicReviews = unstable_cache(
-  async (postId: number) =>
-    (must(await anon().from('reviews').select('id,author_label,stars,body,hidden,created_at,updated_at,owner_reply,owner_reply_at')
-      .eq('post_id', postId).eq('hidden', false).order('created_at', { ascending: false }).limit(100)) as PublicReview[] | null) ?? [],
-  ['public-reviews'],
+/** รีวิวที่แสดงต่อสาธารณะของผู้ลงประกาศคนหนึ่ง (รีวิวติดตัวบุคคล ไม่หายเมื่อโพสต์ปิด) · 30 วินาที */
+export const getUserReviews = unstable_cache(
+  async (userId: string) =>
+    (must(await anon().from('reviews').select(REVIEW_COLS)
+      .eq('subject_id', userId).eq('hidden', false).order('created_at', { ascending: false }).limit(200)) as PublicReview[] | null) ?? [],
+  ['public-user-reviews'],
   { revalidate: 30, tags: ['public', 'reviews'] },
+);
+
+export type Rating = { avg: number; count: number };
+/** คะแนนรวมของผู้ลงประกาศทุกคน (ใช้ทำดาวบนการ์ดประกาศ) · 30 วินาที · คืนเป็น object (Map แคชไม่ได้) */
+export const getUserRatings = unstable_cache(
+  async () => {
+    const rows = (must(await anon().from('user_ratings').select('user_id,avg,count')) as { user_id: string; avg: number; count: number }[] | null) ?? [];
+    return Object.fromEntries(rows.map((r) => [r.user_id, { avg: Number(r.avg), count: Number(r.count) }])) as Record<string, Rating>;
+  },
+  ['public-user-ratings'],
+  { revalidate: 30, tags: ['public', 'reviews'] },
+);
+
+export type PublicProfile = { id: string; name: string; verified: boolean; since: string; active_posts: number };
+/** ข้อมูลสาธารณะของผู้ลงประกาศ (หน้า /u/[id]) · null = ไม่ใช่ผู้ลงประกาศ · 60 วินาที */
+export const getPublicProfile = unstable_cache(
+  async (userId: string) => (must(await anon().rpc('public_profile', { p_user: userId })) as PublicProfile | null) ?? null,
+  ['public-profile'],
+  { revalidate: 60, tags: ['public', 'posts', 'reviews'] },
 );
 
 /** หน้าแบบข้อความที่แอดมินแก้ได้ (เช่น นโยบายความเป็นส่วนตัว) · 5 นาที */

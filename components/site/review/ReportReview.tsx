@@ -12,7 +12,8 @@ import { useT } from '@/components/site/LangProvider';
  * ปุ่มรายงานรีวิว (แบบเดียวกับ ReportPost): เรื่องเข้าคิวแอดมินแท็บรีวิว ไม่ซ่อนอัตโนมัติ
  * ผู้เขียนรีวิวไม่เห็นว่าใครรายงาน · ฐานข้อมูลตรวจซ้ำ (รีวิวตัวเอง/รายงานซ้ำ/วันละ 10 ครั้ง)
  */
-export default function ReportReview({ reviewId, postId, loggedIn }: { reviewId: number; postId: number; loggedIn: boolean }) {
+/** next = หน้าที่กลับมาหลังเข้าสู่ระบบ (หน้าโปรไฟล์ /u/... หรือหน้าประกาศ /p/...) */
+export default function ReportReview({ reviewId, next, loggedIn }: { reviewId: number; next: string; loggedIn: boolean }) {
   const { lang, t } = useT();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReviewReportReason | ''>('');
@@ -22,7 +23,7 @@ export default function ReportReview({ reviewId, postId, loggedIn }: { reviewId:
   const [done, setDone] = useState(false);
 
   if (done) return <p className="note">{t('ส่งรายงานแล้ว ขอบคุณที่ช่วยแจ้ง ทีมงานจะตรวจภายใน 24 ชม.', 'Report sent. Thanks! Our team will review it within 24 hours.')}</p>;
-  if (!loggedIn) return <p className="note rv-rep"><Link href={`/login?next=/p/${postId}`}>{t('เข้าสู่ระบบ', 'Log in')}</Link> {t('แล้วรายงานรีวิวนี้ได้', 'to report this review')}</p>;
+  if (!loggedIn) return <p className="note rv-rep"><Link href={`/login?next=${encodeURIComponent(next)}`}>{t('เข้าสู่ระบบ', 'Log in')}</Link> {t('แล้วรายงานรีวิวนี้ได้', 'to report this review')}</p>;
   if (!open) return <p className="note rv-rep"><button type="button" className="linkbtn" onClick={() => setOpen(true)}>{t('รายงานรีวิวนี้', 'Report this review')}</button></p>;
 
   const send = async () => {

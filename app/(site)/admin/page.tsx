@@ -610,10 +610,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'reviews') {
     // รายงานรีวิวที่รอตรวจ จัดกลุ่มตามรีวิว (ลิงก์จากกระดิ่งแอดมินชี้มาแท็บนี้)
     const { data: rrs, error: rrErr } = await sb.from('review_reports')
-      .select('id,review_id,reason,detail,created_at,reviews(id,post_id,stars,body,hidden,owner_reply,posts(dorm_name))')
+      .select('id,review_id,reason,detail,created_at,reviews(id,post_id,subject_id,post_label,stars,body,hidden,owner_reply)')
       .eq('status', 'open').order('created_at');
     type RR = { id: number; review_id: number; reason: keyof typeof REVIEW_REPORT_REASONS; detail: string | null; created_at: string;
-      reviews: { id: number; post_id: number; stars: number; body: string; hidden: boolean; owner_reply: string | null; posts: { dorm_name: string } | null } | null };
+      reviews: { id: number; post_id: number | null; subject_id: string; post_label: string | null; stars: number; body: string; hidden: boolean; owner_reply: string | null } | null };
     const byRv = new Map<number, RR[]>();
     for (const r of (rrs ?? []) as unknown as RR[]) byRv.set(r.review_id, [...(byRv.get(r.review_id) ?? []), r]);
     const rvGroups = [...byRv.values()].sort((a, b) => b.length - a.length);
@@ -628,7 +628,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           return (
             <div className="adm-row" key={g[0].review_id}>
               <div style={{ flex: 1, minWidth: 260 }}>
-                {rv ? <><span className="stars">{'★'.repeat(rv.stars)}</span> · <Link href={`/p/${rv.post_id}#rv${rv.id}`}><b>{rv.posts?.dorm_name ?? t(`ประกาศที่ ${rv.post_id}`, `Listing ${rv.post_id}`)}</b></Link></>
+                {rv ? <><span className="stars">{'★'.repeat(rv.stars)}</span> · <Link href={`/u/${rv.subject_id}#rv${rv.id}`}><b>{rv.post_label ?? t(`รีวิวที่ ${rv.id}`, `Review ${rv.id}`)}</b></Link></>
                   : <b>{t('รีวิวถูกลบแล้ว', 'Review deleted')}</b>}{' '}
                 <span className="pill red">{t(`${g.length} รายงาน`, `${g.length} report${g.length > 1 ? 's' : ''}`)}</span>{rv?.hidden && <span className="pill">{t('ซ่อนอยู่แล้ว', 'Already hidden')}</span>}
                 {rv && <><br /><span style={{ whiteSpace: 'pre-wrap' }}>{rv.body}</span></>}
@@ -643,7 +643,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         })}
       </div>
     );
-    const { data: reviews } = await sb.from('reviews').select('id,post_id,stars,body,hidden,created_at,owner_reply,owner_reply_at,posts(dorm_name)').order('created_at', { ascending: false }).limit(100);
+    const { data: reviews } = await sb.from('reviews').select('id,subject_id,post_label,stars,body,hidden,created_at,owner_reply,owner_reply_at').order('created_at', { ascending: false }).limit(100);
     body = (
       <>{reportBox}
       <div className="box"><h2>{t('รีวิว', 'Reviews')}</h2>
@@ -651,7 +651,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {(reviews ?? []).map((r) => (
           <div className="adm-row" key={r.id}>
             <div>
-              <span className="stars">{'★'.repeat(r.stars)}</span> · <Link href={`/p/${r.post_id}`}>{(r.posts as unknown as { dorm_name: string } | null)?.dorm_name}</Link>
+              <span className="stars">{'★'.repeat(r.stars)}</span> · <Link href={`/u/${r.subject_id}#rv${r.id}`}>{r.post_label ?? `รีวิวที่ ${r.id}`}</Link>
               {r.hidden && <span className="pill red">ซ่อนอยู่</span>}<br />
               <span>{r.body}</span><br /><span className="note">{fmtTime(r.created_at)}</span>
               {r.owner_reply && <div className="rv-reply"><b>ตอบกลับจากผู้ลงประกาศ</b> <span className="note">{r.owner_reply_at && fmtTime(r.owner_reply_at)}</span><p>{r.owner_reply}</p></div>}
