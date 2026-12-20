@@ -147,3 +147,10 @@ describe('migration 10: ขยายเป็น 3 ปี และนโยบ�
     expect(PRIVACY_DEFAULT).toContain('บันทึกการเปิดดูของแอดมิน | 3 ปี (ระบบลบอัตโนมัติ) |');
   });
 });
+
+describe('migration 11: ลบข้อมูลพาร์ทเนอร์พร้อมบัญชี', () => {
+  it('owner_id ลบต่อเนื่องเมื่อลบบัญชี (ตรงกับนโยบายข้อ 13)', () => {
+    const sql = readFileSync('supabase/migrations/20261220000011_partner_delete_with_account.sql', 'utf8');
+    expect(sql).toMatch(/foreign key \(owner_id\) references public\.profiles \(id\) on delete cascade/);
+  });
+});
