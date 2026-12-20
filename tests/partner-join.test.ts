@@ -133,3 +133,17 @@ describe('openPartnerServices', () => {
     expect(openPartnerServices({ partner_signup_open: true, partner_zones_closed: all })).toEqual([]);
   });
 });
+
+describe('migration 10: ขยายเป็น 3 ปี และนโยบายตรงกัน', () => {
+  const sql = readFileSync('supabase/migrations/20261220000010_log_retention_3y.sql', 'utf8');
+  it('ล้างเฉพาะที่เก่ากว่า 3 ปี และยังล้างของเดิม', () => {
+    for (const t of ['profile_changes where at', 'file_access_log where at', 'room_status_log where changed_at'])
+      expect(sql).toContain(`delete from public.${t} < now() - interval '3 years'`);
+    expect(sql).not.toContain("'1 year'");
+    expect(sql).toContain("delete from public.security_events where at < now() - interval '180 days'");
+  });
+  it('นโยบายความเป็นส่วนตัวระบุ 3 ปี', async () => {
+    const { PRIVACY_DEFAULT } = await import('@/lib/privacy-default');
+    expect(PRIVACY_DEFAULT).toContain('บันทึกการเปิดดูของแอดมิน | 3 ปี (ระบบลบอัตโนมัติ) |');
+  });
+});
