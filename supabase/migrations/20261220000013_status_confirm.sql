@@ -129,13 +129,13 @@ begin
            where status = 'active' and not admin_hidden and confirm_warned_at is null
              and status_confirmed_at > cut and status_confirmed_at <= cut + interval '1 day' loop
     perform public.notify(x.owner_id, 'system', 'พรุ่งนี้ประกาศจะถูกปิด: กดยืนยันสถานะห้อง',
-      format('"%s" ยังไม่ได้ยืนยันสถานะห้อง ถ้าไม่กดยืนยันภายใน 24 ชม. ประกาศจะถูกปิดเป็นส่วนตัว คนทั่วไปจะมองไม่เห็น', left(x.dorm_name, 80)), '/mine');
+      format('"%s" ยังไม่ได้ยืนยันสถานะห้อง ถ้าไม่กดยืนยันภายใน 24 ชม. ประกาศจะถูกปิดเป็นส่วนตัว คนทั่วไปจะมองไม่เห็น', left(x.dorm_name, 80)), '/seller');
     update public.posts set confirm_warned_at = now() where id = x.id;
   end loop;
   for x in select id, owner_id, dorm_name from public.posts
            where status = 'active' and not admin_hidden and confirm_hidden_notified_at is null and status_confirmed_at <= cut loop
     perform public.notify(x.owner_id, 'system', 'ประกาศถูกปิดเป็นส่วนตัว: กดยืนยันเพื่อเปิดอีกครั้ง',
-      format('"%s" ไม่ได้ยืนยันสถานะห้องตามกำหนด ตอนนี้คนทั่วไปมองไม่เห็นประกาศนี้ กดปุ่มแดง "ยืนยันสถานะห้อง" ประกาศจะกลับมาแสดงทันที', left(x.dorm_name, 80)), '/mine');
+      format('"%s" ไม่ได้ยืนยันสถานะห้องตามกำหนด ตอนนี้คนทั่วไปมองไม่เห็นประกาศนี้ กดปุ่มแดง "ยืนยันสถานะห้อง" ประกาศจะกลับมาแสดงทันที', left(x.dorm_name, 80)), '/seller');
     update public.posts set confirm_hidden_notified_at = now() where id = x.id;
   end loop;
 end $$;
