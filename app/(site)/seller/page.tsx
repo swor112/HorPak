@@ -5,6 +5,8 @@ import { POST_SELECT, baht, pct, roomPrice, type Post, type RequestRow, type Set
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
 import RoomStatusControl from '@/components/site/RoomStatusControl';
+import ConfirmStatusBox from '@/components/site/ConfirmStatusBox';
+import { CONFIRM_DAYS_DEFAULT, confirmState } from '@/lib/confirm';
 import { getT } from '@/lib/i18n-server';
 import { fixed, fmtTimeL } from '@/lib/i18n';
 
@@ -39,6 +41,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
   const roomOf = (id: number) => { for (const p of posts) { const r = p.rooms.find((x) => x.id === id); if (r) return { p, r }; } return null; };
   const adminHidden = posts.filter((p) => p.admin_hidden);
   const paid = reqs.filter((r) => r.status === 'open');
+  const days = s.status_confirm_days ?? CONFIRM_DAYS_DEFAULT;
+  // ทุกประกาศที่เปิดอยู่ (ทั้งสองแท็บ) · ปุ่มแดงยืนยันทั้งหมดในครั้งเดียว
+  const live = all.filter((p) => p.status === 'active' && !p.admin_hidden);
   const warn = (k: 'rent' | 'resale') => reqs.some((r) => r.status === 'open' && (roomOf(r.room_id)?.p.kind === 'resale') === (k === 'resale'));
 
   return (
@@ -60,6 +65,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
+      <ConfirmStatusBox posts={live} days={days} lang={lang} />
+
       {adminHidden.length > 0 && (
         <div className="alert red"><b>{t(`${adminHidden.length} ประกาศถูกแอดมินซ่อน`, `${adminHidden.length} listing(s) hidden by admin`)}</b> · {t('ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว', 'see the reason below · fixed it?')} <Link href="/support">{t('แจ้งแอดมินให้ตรวจอีกครั้ง', 'Ask admin to re-check')}</Link></div>
       )}
@@ -70,8 +77,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
       </div>
       <div className="box"><h2>{t('ลงประกาศฟรี ไม่มีค่าบริการ', 'Posting is free, no fees')}</h2>
         <p style={{ margin: 0 }}>{lang === 'en'
-          ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'lease price' : "monthly rent (houses: deposit)"}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs.`
-          : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'มูลค่าสัญญา' : 'ค่าห้องต่อเดือน (บ้านเช่า: เงินประกัน)'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน`}</p>
+          ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'lease price' : 'deposit'}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs.`
+          : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'มูลค่าสัญญา' : 'เงินประกัน'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน`}</p>
         <p className="note">{lang === 'en'
           ? `After ${s.reserve_hold_h} h reserved with no refund request, the room switches to "Taken" automatically · you can change room status any time (Available / Reserved / Taken) · bookers are told the fee comes off the ${tab === 'resale' ? 'lease price' : 'rent'}; check their booking code when you get paid · if the room fills while someone has booked, you tell the customer and the fee is refunded in full`
           : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน`}</p>
@@ -82,7 +89,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {p.kind === 'house' ? t('หลัง', p.rooms.length === 1 ? 'house' : 'houses') : t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {p.kind === 'house' ? t('หลัง', p.rooms.length === 1 ? 'house' : 'houses') : t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : confirmState(p.status_confirmed_at, days).expired ? <a href="#confirm" className="pill red">{t('ปิดเป็นส่วนตัว (ไม่ได้ยืนยันสถานะห้อง) · กดปุ่มแดงด้านบน', 'Private (status not confirmed) · tap the red button above')}</a> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
 </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link>

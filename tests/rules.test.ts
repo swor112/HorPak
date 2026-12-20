@@ -28,13 +28,16 @@ describe('deadline: 3 ชม. นับเฉพาะ 08:00–20:00', () => {
 });
 
 describe('ค่าจองห้อง 3%', () => {
-  it('ห้องเช่า 3% ของค่าห้องต่อเดือน: 3,000 → 90, 2,300 → 69, 3,250 → 98', () => {
-    expect(bookingFee({ kind: 'rent', month: 3000 })).toBe(90);
-    expect(bookingFee({ kind: 'rent', month: 2300 })).toBe(69);
-    expect(bookingFee({ kind: 'rent', month: 3250 })).toBe(98);
+  it('หอพัก 3% ของเงินประกัน: 3,000 → 90, 2,300 → 69, 3,250 → 98', () => {
+    expect(bookingFee({ kind: 'rent', month: 2500, deposit: 3000 })).toBe(90);
+    expect(bookingFee({ kind: 'rent', month: 2500, deposit: 2300 })).toBe(69);
+    expect(bookingFee({ kind: 'rent', month: 2500, deposit: 3250 })).toBe(98);
   });
   it('ขายต่อสัญญา 3% ของมูลค่าสัญญา ไม่ใช่ค่าห้องรายเดือน: 9,000 → 270', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: 9000 })).toBe(270);
+  });
+  it('ขายต่อสัญญา 2,500 ที่ได้เงินประกันต่อ 3,000 → 75 (คิดจาก 2,500)', () => {
+    expect(bookingFee({ kind: 'resale', month: 2900, ask: 2500, deposit: 3000 })).toBe(75);
   });
   it('ขายต่อสัญญาที่ไม่มีมูลค่าสัญญา ใช้ค่าห้องแทน', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: null })).toBe(87);
@@ -43,14 +46,16 @@ describe('ค่าจองห้อง 3%', () => {
     expect(bookingFee({ kind: 'house', month: 8000, deposit: 16000 })).toBe(480);
     expect(bookingFee({ kind: 'house', month: 5500, deposit: 0 })).toBe(1);
   });
-  it('หอให้เช่าไม่รวมเงินประกัน แม้ส่ง deposit มา', () => {
-    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 6000 })).toBe(90);
+  it('หอให้เช่าไม่เอาค่าห้องมาคิด: ค่าห้อง 3,000 ประกัน 6,000 → 180 · ไม่มีประกัน → ขั้นต่ำ 1', () => {
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 6000 })).toBe(180);
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 0 })).toBe(1);
+    expect(bookingFee({ kind: 'rent', month: 3000 })).toBe(1);
   });
   it('ขายต่อสัญญาไม่รวมเงินประกัน', () => {
     expect(bookingFee({ kind: 'resale', month: 2900, ask: 9000, deposit: 5000 })).toBe(270);
   });
   it('ขั้นต่ำ 1 บาท และใช้อัตราที่แอดมินตั้งได้', () => {
-    expect(bookingFee({ kind: 'rent', month: 10 })).toBe(1);
-    expect(bookingFee({ kind: 'rent', month: 3000 }, 0.05)).toBe(150);
+    expect(bookingFee({ kind: 'rent', month: 3000, deposit: 10 })).toBe(1);
+    expect(bookingFee({ kind: 'rent', month: 2500, deposit: 3000 }, 0.05)).toBe(150);
   });
 });

@@ -10,6 +10,8 @@ export type Settings = {
   /** ติดจองกี่ชั่วโมงแล้วเปลี่ยนเป็นเต็มเอง (ถ้าไม่มีเรื่องขอคืนเงิน) */
   reserve_hold_h: number;
   open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
+  /** เจ้าของต้องกดยืนยันสถานะห้องทุกกี่วัน ไม่กด = ประกาศถูกปิดเป็นส่วนตัว (ค่าเริ่มต้น 7) */
+  status_confirm_days?: number;
   /** แอดมินเปิดรับสมัครพาร์ทเนอร์บริการเสริมอยู่หรือไม่ */
   partner_signup_open?: boolean;
   /** บริการ / โซนที่ปิดรับสมัครพาร์ทเนอร์ (ว่าง = เปิดทั้งหมด) */
@@ -38,6 +40,8 @@ export type Post = {
   has_document: boolean; resale_paid: boolean; status: 'active' | 'hidden' | 'closed'; created_at: string;
   description: string | null; amenities: string[]; amenities_no: string[]; gender: 'mixed' | 'female' | 'male';
   admin_hidden: boolean; admin_reason: string | null;
+  /** กดยืนยันสถานะห้องครั้งล่าสุด (ไม่กดภายใน status_confirm_days วัน = ปิดเป็นส่วนตัว) */
+  status_confirmed_at?: string | null;
   rooms: Room[]; post_photos: { path: string; sort: number }[];
 };
 
@@ -67,7 +71,7 @@ export type ReviewReport = {
 export type BlockedTerm = { id: number; term: string; kind: 'gambling' | 'spam' | 'other'; active: boolean; created_at: string };
 
 export const POST_SELECT =
-  'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,amenities_no,gender,admin_hidden,admin_reason,' +
+  'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,amenities_no,gender,admin_hidden,admin_reason,status_confirmed_at,' +
   'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms,reserved_at),post_photos(path,sort)';
 
 export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');
@@ -80,11 +84,11 @@ export const photoUrl = (path: string) =>
 /** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
 export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
 /**
- * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = ค่าห้อง/เดือน · บ้านเช่า = เงินประกัน · ขายต่อ = มูลค่าสัญญา
+ * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = เงินประกัน · บ้านเช่า = เงินประกัน · ขายต่อ = มูลค่าสัญญา
  * ต้องตรงกับ create_request ในฐานข้อมูล
  */
 export const bookingBase = (p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
-  p.kind === 'resale' ? r.ask_price ?? r.month_price : p.kind === 'house' ? r.deposit || 0 : r.month_price;
+  p.kind === 'resale' ? r.ask_price ?? r.month_price : r.deposit || 0;
 /** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของฐานค่าจอง ขั้นต่ำ 1 บาท */
 export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
   Math.max(Math.round(bookingBase(p, r) * s.booking_rate), 1);

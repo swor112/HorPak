@@ -22,7 +22,7 @@ begin
   insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
     values (o, 'rent', 'mu', 'ขามเรียง', 'บ้านสวนแสงจันทร์', 'x', 18, 7) returning id into pid;
   insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, '204', 2, true, 3000, 3000) returning id into r1;
-  insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, '110', 1, false, 2300, 2000) returning id into r2;
+  insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (pid, '110', 1, false, 2300, 2300) returning id into r2; -- ค่าจองหอคิดจากเงินประกัน (2,300 × 3% = 69)
   insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
     values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ', 'x', 18, 7, current_date + 120, true) returning id into rpid;
   insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (rpid, '301', 3, true, 2900, 0, 9000) returning id into r3;
@@ -993,13 +993,13 @@ begin
     insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, bedrooms) values (hp2, 'B1', 1, true, 4500, 3000, 3) returning id into hr;
     insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate)
       values (o, 'rent', 'mu', 'ขามเรียง', 'หอ 72', 'x', 18, 7) returning id into rp2;
-    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '72', 1, true, 3200, 3200) returning id into rr;
+    insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit) values (rp2, '72', 1, true, 2800, 3200) returning id into rr;
     insert into public.posts (owner_id, kind, area, zone, dorm_name, poster_name, water_rate, elec_rate, contract_end, dorm_consent)
       values (o, 'resale', 'mu', 'ขามเรียง', 'หอขายต่อ 72', 'x', 18, 7, current_date + 100, true) returning id into sp;
     insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (sp, '73', 1, true, 2900, 2000, 9000) returning id into sr;
     execute 'reset role';
 
-    -- [72] ฐานค่าจอง: บ้านเช่า = เงินประกัน · หอ = ค่าห้อง · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
+    -- [72] ฐานค่าจอง: บ้านเช่า = เงินประกัน · หอ = เงินประกัน (ไม่ใช่ค่าห้อง) · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = hr;
     if base is distinct from 3000 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 3000]', base); end if;
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = rr;
@@ -1024,7 +1024,7 @@ begin
     begin update public.rooms set bedrooms = 4 where id = hr;
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [แก้ห้องนอนระหว่างมีผู้จองไม่ได้: ' || e || ']'; end;
     execute 'reset role';
-    msg := msg || case when bad = '' then format(E'\n[72] ค่าจองบ้านเช่า %s บาท = %s%% ของ (4,500 + ประกัน 3,000) · หอ %s บาท (ค่าห้องอย่างเดียว) · ขายต่อคิดจากมูลค่าสัญญา 9,000 · แก้ประกันระหว่างมีผู้จองไม่ได้ แก้ห้องนอนได้ ✓',
+    msg := msg || case when bad = '' then format(E'\n[72] ค่าจองบ้านเช่า %s บาท = %s%% ของเงินประกัน 3,000 · หอ %s บาท (เงินประกัน 3,200 ไม่ใช่ค่าห้อง 2,800) · ขายต่อคิดจากมูลค่าสัญญา 9,000 · แก้ประกันระหว่างมีผู้จองไม่ได้ แก้ห้องนอนได้ ✓',
         tq.student_fee, round(rate * 100, 2), uq.student_fee) else E'\n[72] FAIL' || bad end;
 
     -- [73] จำนวนห้องนอน 1–20 หรือว่าง

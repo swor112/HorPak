@@ -324,11 +324,12 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
 
 /* ---------------- ตั้งค่าระบบ: แสดงค่าเก่า → ใหม่ ก่อนบันทึก ---------------- */
 const FIELDS: { key: keyof Settings; label: string; unit: string; min: number; max: number; step: number; pct?: boolean }[] = [
-  { key: 'booking_rate', label: 'ค่าจองห้อง', unit: '% ของค่าห้อง/เดือน หรือมูลค่าสัญญา', min: 0.1, max: 20, step: 0.1, pct: true },
+  { key: 'booking_rate', label: 'ค่าจองห้อง', unit: '% ของเงินประกัน หรือมูลค่าสัญญา (ขายต่อ)', min: 0.1, max: 20, step: 0.1, pct: true },
   { key: 'booking_pay_min', label: 'เวลาให้ผู้จองชำระ (ล็อกห้อง)', unit: 'นาที', min: 5, max: 1440, step: 5 },
   { key: 'reserve_hold_h', label: 'ติดจองแล้วเงียบ เปลี่ยนเป็นเต็มหลัง', unit: 'ชั่วโมง', min: 1, max: 720, step: 1 },
   { key: 'max_active_requests', label: 'จองค้างชำระพร้อมกันได้', unit: 'ห้อง', min: 1, max: 10, step: 1 },
   { key: 'rerequest_cooldown_h', label: 'จองห้องเดิมซ้ำได้อีกหลัง', unit: 'ชั่วโมง (0 = ไม่จำกัด)', min: 0, max: 168, step: 0.5 },
+  { key: 'status_confirm_days', label: 'เจ้าของต้องกดยืนยันสถานะห้องทุก', unit: 'วัน (ไม่กด = ประกาศปิดเป็นส่วนตัว)', min: 1, max: 60, step: 1 },
 ];
 const show = (f: (typeof FIELDS)[number], v: number) => (f.pct ? +(v * 100).toFixed(2) : +v);
 
