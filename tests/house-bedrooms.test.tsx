@@ -71,10 +71,10 @@ beforeEach(() => {
 
 /* ====================================================================== */
 describe('ค่าจอง: lib/db.ts bookingBase / bookingFee (ใช้จริงในหน้า /p/[id])', () => {
-  it('หอให้เช่า = 3% ของค่าห้องต่อเดือนอย่างเดียว ไม่รวมประกัน: 3,000 (+ประกัน 6,000) → 90', () => {
+  it('หอให้เช่า = 3% ของเงินประกันอย่างเดียว ไม่รวมค่าห้อง: ประกัน 6,000 (ค่าห้อง 3,000) → 180', () => {
     const r = R({ month_price: 3000, deposit: 6000 });
-    expect(bookingBase({ kind: 'rent' }, r)).toBe(3000);
-    expect(bookingFee(S(), { kind: 'rent' }, r)).toBe(90);
+    expect(bookingBase({ kind: 'rent' }, r)).toBe(6000);
+    expect(bookingFee(S(), { kind: 'rent' }, r)).toBe(180);
   });
   it('บ้านเช่า = 3% ของเงินประกันอย่างเดียว ไม่รวมค่าเช่า: ประกัน 16,000 → 480', () => {
     const r = R({ month_price: 8000, deposit: 16000 });
@@ -89,8 +89,8 @@ describe('ค่าจอง: lib/db.ts bookingBase / bookingFee (ใช้จ�
     expect(bookingFee(S(), { kind: 'resale' }, R({ month_price: 2900, deposit: 5000, ask_price: null }))).toBe(87);
   });
   it('ปัดครึ่งขึ้น: ฐาน 150 → 4.5 → 5 · ฐาน 149 → 4.47 → 4 · ฐานบ้าน ประกัน 150 → 5', () => {
-    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 150 }))).toBe(5);
-    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 149 }))).toBe(4);
+    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 3000, deposit: 150 }))).toBe(5);
+    expect(bookingFee(S(), { kind: 'rent' }, R({ month_price: 3000, deposit: 149 }))).toBe(4);
     expect(bookingFee(S(), { kind: 'house' }, R({ month_price: 50, deposit: 150 }))).toBe(5);
   });
   it('ขั้นต่ำ 1 บาท: บ้าน 10 + ประกัน 0 → 1 · ฐาน 0 → 1', () => {
@@ -141,10 +141,11 @@ describe('RoomRows: ช่องจำนวนห้องนอน', () => {
     expect(roomsMissing([room({ bedrooms: '0' })], false, 'th', true)).toHaveLength(1);
     expect(roomsMissing([room({ bedrooms: 'abc' })], false, 'th', true)).toHaveLength(1);
   });
-  it('บ้านเช่าต้องมีเงินประกัน > 0 (ค่าจองคิดจากเงินประกัน) · หอไม่บังคับ', () => {
+  it('บ้านเช่าและหอต้องมีเงินประกัน > 0 (ค่าจองคิดจากเงินประกัน) · ขายต่อไม่บังคับที่ฟอร์ม', () => {
     expect(roomsMissing([room({ bedrooms: '3', deposit: '0' })], false, 'th', true)).toEqual(['หลังที่ 1 (เงินประกันต้องมากกว่า 0 เพราะค่าจองคิดจากเงินประกัน)']);
     expect(roomsMissing([room({ bedrooms: '3', deposit: '0' })], false, 'en', true)).toEqual(['house 1 (deposit must be above 0: the booking fee is based on it)']);
-    expect(roomsMissing([room({ deposit: '0' })], false, 'th')).toEqual([]);
+    expect(roomsMissing([room({ deposit: '0' })], false, 'th')).toEqual(['ห้องที่ 1 (ค่าประกันต้องมากกว่า 0 เพราะค่าจองคิดจากค่าประกัน)']);
+    expect(roomsMissing([room({ deposit: '0', ask_price: '9000' })], true, 'th')).toEqual([]);
   });
   it('หอ/ขายต่อไม่บังคับห้องนอน', () => {
     expect(roomsMissing([room()], false, 'th')).toEqual([]);
