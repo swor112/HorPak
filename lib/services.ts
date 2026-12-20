@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/site/Icon';
+import { AREAS } from './config';
 
 /**
  * บริการเสริม (รองจากหอพัก/บ้านเช่า) · พาร์ทเนอร์ที่แอดมินเพิ่มเอง
@@ -11,6 +12,13 @@ export const SERVICES = {
 } as const satisfies Record<string, { th: string; en: string; icon: IconName; sub: readonly [string, string] }>;
 export type ServiceKey = keyof typeof SERVICES;
 export const SERVICE_KEYS = Object.keys(SERVICES) as ServiceKey[];
+/** บริการที่เปิดรับสมัครพาร์ทเนอร์อยู่ · ว่าง = ปิดรับ (แอดมินปิดรับ ปิดทุกบริการ หรือปิดทุกโซน) */
+export function openPartnerServices(s: { partner_signup_open?: boolean; partner_services_closed?: string[]; partner_zones_closed?: string[] } | null | undefined): ServiceKey[] {
+  if (!s?.partner_signup_open) return [];
+  const closedZones = s.partner_zones_closed ?? [];
+  const anyZone = Object.values(AREAS).some((a) => (a.z as readonly string[]).some((z) => !closedZones.includes(z)));
+  return anyZone ? SERVICE_KEYS.filter((k) => !(s.partner_services_closed ?? []).includes(k)) : [];
+}
 export const isServiceKey = (k: unknown): k is ServiceKey => typeof k === 'string' && Object.hasOwn(SERVICES, k);
 
 export interface ServicePartner {

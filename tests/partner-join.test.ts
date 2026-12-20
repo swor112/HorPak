@@ -110,3 +110,26 @@ describe('ประวัติสถานะห้อง: เหตุผล',
     expect(hoursAfter(null, '2026-12-23T00:00:00Z')).toBeNull();
   });
 });
+
+describe('migration 09: เก็บประวัติ 1 ปีตามนโยบายความเป็นส่วนตัว', () => {
+  const sql = readFileSync('supabase/migrations/20261220000009_log_retention_1y.sql', 'utf8');
+  it('ล้าง profile_changes, file_access_log, room_status_log ที่เก่ากว่า 1 ปี และยังล้างของเดิม', () => {
+    for (const t of ['profile_changes where at', 'file_access_log where at', 'room_status_log where changed_at'])
+      expect(sql).toContain(`delete from public.${t} < now() - interval '1 year'`);
+    expect(sql).toContain("delete from public.security_events where at < now() - interval '180 days'");
+    expect(sql).toContain('delete from public.rate_limits where expires_at < now()');
+  });
+});
+
+describe('openPartnerServices', () => {
+  it('ปิดรับ → ว่าง · เปิดรับ → เฉพาะบริการที่ไม่ได้ปิด · ปิดทุกโซน → ว่าง', async () => {
+    const { openPartnerServices, SERVICE_KEYS } = await import('@/lib/services');
+    const { AREAS } = await import('@/lib/config');
+    expect(openPartnerServices({ partner_signup_open: false })).toEqual([]);
+    expect(openPartnerServices(null)).toEqual([]);
+    expect(openPartnerServices({ partner_signup_open: true })).toEqual(SERVICE_KEYS);
+    expect(openPartnerServices({ partner_signup_open: true, partner_services_closed: ['move'] })).not.toContain('move');
+    const all = Object.values(AREAS).flatMap((a) => [...(a.z as readonly string[])]);
+    expect(openPartnerServices({ partner_signup_open: true, partner_zones_closed: all })).toEqual([]);
+  });
+});

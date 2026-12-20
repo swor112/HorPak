@@ -55,12 +55,16 @@ export default function JoinForm({ services, closedZones = [], phone, line }: { 
   return (
     <div className="box">
       <h2>{t('ใบสมัคร', 'Application')}</h2>
+      <p className="note">{t('เลือกหมวดบริการที่จะสมัคร', 'Choose the service category')} <em>*</em></p>
+      <div className="who" role="radiogroup" aria-label={t('หมวดบริการ', 'Service category')}>
+        {free.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={f.service === k} className={f.service === k ? 'on' : undefined} onClick={() => set('service', k)}>
+            <b>{svc(k)}</b><span>{lang === 'en' ? SERVICES[k].sub[1] : SERVICES[k].sub[0]}</span>
+          </button>
+        ))}
+      </div>
+      {!f.service ? null : <>
       <div className="grid2">
-        <div><label htmlFor="jS">{t('บริการ', 'Service')} <em>*</em></label>
-          <select id="jS" value={f.service} onChange={(e) => set('service', e.target.value as ServiceKey | '')}>
-            <option value="">{t('เลือกบริการ', 'Choose a service')}</option>
-            {free.map((k) => <option key={k} value={k}>{svc(k)}</option>)}
-          </select></div>
         <div><label htmlFor="jN">{t('ชื่อร้าน/ชื่อที่ใช้รับงาน', 'Business name')} <em>*</em></label>
           <input id="jN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('เช่น ขนย้ายพี่โอ๊ต', 'e.g. Oat Moving')} /></div>
         <div><label htmlFor="jT">{t('เบอร์โทร', 'Phone')}</label>
@@ -90,6 +94,7 @@ export default function JoinForm({ services, closedZones = [], phone, line }: { 
       </label>
       {err && <div className="err">{err}</div>}
       <button className="btn" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={submit}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งใบสมัคร', 'Send application')}</button>
+      </>}
     </div>
   );
 }
