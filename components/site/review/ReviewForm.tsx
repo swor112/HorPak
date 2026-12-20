@@ -10,7 +10,8 @@ import { useT } from '@/components/site/LangProvider';
 import { ContactWarn } from '@/components/site/PostFields';
 
 type Mine = { stars: number; body: string; hidden: boolean } | null;
-type Props = { postId: number; loggedIn: boolean; isOwner: boolean; customer: boolean; mine: Mine };
+/** subjectId = ผู้ลงประกาศที่ถูกรีวิว · next = หน้าที่กลับมาหลังเข้าสู่ระบบ · isOwner = กำลังดูโปรไฟล์/ประกาศของตัวเอง */
+type Props = { subjectId: string; next: string; loggedIn: boolean; isOwner: boolean; customer: boolean; mine: Mine };
 
 const WORD = ['', 'แย่มาก', 'ไม่ค่อยดี', 'พอใช้', 'ดี', 'ดีมาก'];
 const WORD_EN = ['', 'Very bad', 'Poor', 'Okay', 'Good', 'Excellent'];
@@ -32,10 +33,10 @@ function StarPick({ value, onChange, disabled }: { value: number; onChange: (n: 
 }
 
 /**
- * เขียนรีวิว: เฉพาะลูกค้าที่เคยจองและชำระค่าจองในโพสต์นี้ (ฐานข้อมูลตรวจซ้ำ)
+ * เขียนรีวิวผู้ลงประกาศ: เฉพาะลูกค้าที่เคยจองและชำระค่าจองกับประกาศของคนนี้ (ฐานข้อมูลตรวจซ้ำ)
  * คนอื่นเห็นดาวแบบกดไม่ได้ พร้อมบอกเหตุผล
  */
-export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }: Props) {
+export default function ReviewForm({ subjectId, next, loggedIn, isOwner, customer, mine }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
@@ -51,8 +52,8 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
     <div className="revform locked">
       <StarPick value={0} onChange={() => {}} disabled />
       <p className="note" style={{ margin: '6px 0 0' }}>
-        {loggedIn ? t('รีวิวได้เฉพาะลูกค้าที่เคยจองและชำระค่าจองห้องในประกาศนี้ผ่านเว็บ', 'Only customers who booked and paid for a room in this listing through the site can review.')
-          : <>{t('รีวิวได้เฉพาะลูกค้าที่เคยจองผ่านเว็บ', 'Only customers who booked through the site can review.')} <Link href={`/login?next=/p/${postId}`}>{t('เข้าสู่ระบบ', 'Log in')}</Link></>}
+        {loggedIn ? t('รีวิวได้เฉพาะลูกค้าที่เคยจองและชำระค่าจองกับผู้ลงประกาศคนนี้ผ่านเว็บ', 'Only customers who booked and paid with this poster through the site can review.')
+          : <>{t('รีวิวได้เฉพาะลูกค้าที่เคยจองผ่านเว็บ', 'Only customers who booked through the site can review.')} <Link href={`/login?next=${encodeURIComponent(next)}`}>{t('เข้าสู่ระบบ', 'Log in')}</Link></>}
       </p>
     </div>
   );
@@ -73,7 +74,7 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
     if (!stars) return setErr(t('แตะดาวเพื่อให้คะแนนก่อน', 'Tap a star to rate first'));
     if (!body.trim()) return setErr(t('เขียนรีวิวสั้นๆ ก่อนส่ง', 'Write a short review first'));
     setBusy(true); setErr('');
-    const { error } = await sb.rpc('submit_review', { p_post_id: postId, p_stars: stars, p_body: body });
+    const { error } = await sb.rpc('submit_user_review', { p_subject: subjectId, p_stars: stars, p_body: body });
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setEdit(false); setDone(true);
@@ -82,11 +83,11 @@ export default function ReviewForm({ postId, loggedIn, isOwner, customer, mine }
 
   return (
     <div className="revform" id="review">
-      <b>{mine ? t('แก้ไขรีวิวของคุณ', 'Edit your review') : t('เขียนรีวิว', 'Write a review')}</b> <span className="pill ok">{t('คุณเคยจองที่นี่', 'You booked here')}</span>
+      <b>{mine ? t('แก้ไขรีวิวของคุณ', 'Edit your review') : t('เขียนรีวิว', 'Write a review')}</b> <span className="pill ok">{t('คุณเคยจองกับผู้ลงประกาศคนนี้', 'You booked with this poster')}</span>
       <StarPick value={stars} onChange={(n) => { setStars(n); setErr(''); }} />
       <label htmlFor="rvb" className="sr-only">{t('ข้อความรีวิว', 'Review text')}</label>
       <textarea id="rvb" rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)}
-        placeholder={t('เล่าประสบการณ์ เช่น ห้องตรงกับรูปไหม เจ้าของหอเป็นยังไง ความสะอาด ความปลอดภัย', 'Share your experience: does the room match the photos, how is the owner, cleanliness, safety')} />
+        placeholder={t('เล่าประสบการณ์กับผู้ลงประกาศคนนี้ เช่น ตอบไว ห้องตรงกับรูปไหม ดูแลดีไหม คืนเงินประกันตรงไหม', 'Share your experience with this poster: quick replies, room matches the photos, good care, deposit returned fairly')} />
       <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{body.length}/1000 · {t('ห้ามใส่เบอร์โทรหรือ LINE', 'No phone numbers or LINE IDs')}</div>
       <ContactWarn text={body} review />
       {err && <div className="err">{err}</div>}

@@ -9,11 +9,12 @@ import { useT } from '@/components/site/LangProvider';
 import { ContactWarn } from '@/components/site/PostFields';
 import { fmtTimeL } from '@/lib/i18n';
 
+/** isOwner = ผู้ใช้คนนี้คือคนที่ถูกรีวิว (ตอบได้) */
 type Props = { reviewId: number; reply: string | null; replyAt: string | null; isOwner: boolean };
 
 /**
  * คำตอบจากผู้ลงประกาศใต้รีวิว · ทุกคนเห็นคำตอบ
- * เจ้าของโพสต์เห็นปุ่มตอบกลับ / แก้ไข / ลบ (ฐานข้อมูลตรวจสิทธิ์ซ้ำใน reply_review)
+ * คนที่ถูกรีวิวเห็นปุ่มตอบกลับ / แก้ไข / ลบ (ฐานข้อมูลตรวจสิทธิ์ซ้ำใน reply_review)
  */
 export default function ReviewReply({ reviewId, reply, replyAt, isOwner }: Props) {
   const router = useRouter();

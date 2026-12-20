@@ -44,7 +44,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
   return (
     <div className="wrap form">
       <h1>{t('ประกาศของฉัน', 'My listings')}</h1>
-      {profile.verified_name && <p className="note" style={{ margin: '0 0 12px' }}>{profile.verified_name}</p>}
+      {profile.verified_name && <p className="note" style={{ margin: '0 0 12px' }}>{profile.verified_name} · <Link href={`/u/${user.id}`}>{t('ดูหน้าโปรไฟล์และรีวิวของฉัน', 'See my profile and reviews')}</Link></p>}
       {posted && <div className="alert ok">{t('ลงประกาศเรียบร้อย แสดงบนเว็บแล้ว', 'Posted! Your listing is live.')}</div>}
       {saved && <div className="alert ok">{t('บันทึกการแก้ไขแล้ว', 'Changes saved')}</div>}
       <div className="dtabs">

@@ -9,6 +9,7 @@ let lang: 'th' | 'en' = 'th';
 
 vi.mock('@/lib/public-cache', () => ({
   getActivePosts: () => Promise.resolve(posts),
+  getUserRatings: () => Promise.resolve({}),
   getLockedRoomIds: () => Promise.resolve([] as number[]),
   getAmenityRows: () => Promise.resolve([]),
   getThemeCached: () => Promise.resolve(null),
@@ -42,7 +43,7 @@ const P = (id: number, kind: Post['kind'], name: string, rooms: Room[], o: Parti
   id, owner_id: 'o1', kind, area: 'mu', zone: 'ท่าขอนยาง', dorm_name: name, poster_name: 'ป้าแดง', map_url: null,
   distance_text: null, water_rate: 18, elec_rate: 8, perk: null, contract_end: null, has_document: false, resale_paid: false,
   status: 'active', created_at: new Date(2026, 11, 1, 12, 0, 0, 0 + id).toISOString(), description: null, amenities: [], amenities_no: [],
-  gender: 'mixed', admin_hidden: false, admin_reason: null, rooms: rooms.map((r) => ({ ...r, post_id: id })), post_photos: [], reviews: [], ...o,
+  gender: 'mixed', admin_hidden: false, admin_reason: null, rooms: rooms.map((r) => ({ ...r, post_id: id })), post_photos: [], ...o,
 });
 const S = (rate = 0.03) => ({ booking_rate: rate }) as Settings;
 
