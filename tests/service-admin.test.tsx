@@ -2,9 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { ServicePartner } from '@/lib/services';
 
-/* ---------- ของปลอม: ไม่ยิงเครือข่าย ไม่พึ่ง Next router / server action ---------- */
+/* ---------- ของปลอม: ไม่ยิงเครือข่าย ไม่พึ่ง Next router ---------- */
 let rpcs: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcError: { message: string } | null = null;
 const refreshAll = vi.fn(async () => {});
@@ -18,7 +17,7 @@ vi.mock('@/lib/supabase/client', () => ({
 vi.mock('@/lib/refresh-cache', () => ({ refreshAll: () => refreshAll() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: routerRefresh }) }));
 
-import ServiceAdmin from '@/app/(site)/admin/ServiceAdmin';
+import ServiceAdmin, { ownerOk, partnerState, type PartnerAccount, type SignupConfig } from '@/app/(site)/admin/ServiceAdmin';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -28,16 +27,15 @@ let host: HTMLDivElement | null = null;
 const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 };
-const mount = async (items: ServicePartner[] = []) => {
+const CLOSED: SignupConfig = { open: false, services: [], zones: [] };
+const mount = async (items: PartnerAccount[] = [], signup: SignupConfig = CLOSED) => {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(<ServiceAdmin items={items} />); });
+  await act(async () => { root!.render(<ServiceAdmin items={items} signup={signup} />); });
 };
-const $ = <T extends Element = HTMLElement>(s: string) => host!.querySelector<T>(s);
-const btn = (text: string) => [...host!.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
-/** checkbox ที่อยู่ใน label ซึ่งมีข้อความนี้ */
-const chk = (text: string) => [...host!.querySelectorAll('label')].find((l) => l.textContent?.includes(text))?.querySelector<HTMLInputElement>('input[type=checkbox]') ?? null;
+const btn = (text: string) => [...(host!.querySelector('.modal.on') ?? host!).querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text))!;
+const chk = (text: string) => [...host!.querySelectorAll('label')].find((l) => l.textContent?.trim() === text)?.querySelector<HTMLInputElement>('input[type=checkbox]') ?? null;
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); await flush(); };
 const type = async (el: HTMLInputElement, v: string) => {
   await act(async () => {
@@ -45,11 +43,15 @@ const type = async (el: HTMLInputElement, v: string) => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 };
-const errBox = () => $('.err')?.textContent ?? '';
+const errBox = () => host!.querySelector('.err')?.textContent ?? '';
+const modalOpen = () => !!host!.querySelector('.modal.on');
 
-const row = (o: Partial<ServicePartner> = {}): ServicePartner => ({
+const row = (o: Partial<PartnerAccount> = {}): PartnerAccount => ({
   id: 7, service: 'clean', name: 'แม่บ้านพี่นุ่น', detail: 'ทำความสะอาด', price_text: '300 บาท', zones: ['ท่าขอนยาง', 'หน้าป้าย'],
-  phone: '0812345678', line_id: '@nun', sort: 5, active: false, consent_at: null, ...o,
+  phone: '0812345678', line_id: '@nun', sort: 100, active: false, consent_at: '2026-12-01T03:00:00Z', applied_at: '2026-12-01T03:00:00Z',
+  review_status: 'pending', reject_reason: null, reviewed_at: null,
+  owner_id: 'u-1', verified_name: 'นุ่น ใจดี', verify_status: 'approved', banned: false, owner_phone: '0812345678', owner_line: '@nun', verified_at: '2026-11-30T03:00:00Z',
+  ...o,
 });
 
 beforeEach(() => { rpcs = []; rpcError = null; refreshAll.mockClear(); routerRefresh.mockClear(); });
@@ -58,132 +60,134 @@ afterEach(() => {
   host?.remove(); root = null; host = null;
 });
 
-describe('ServiceAdmin: เพิ่มพาร์ทเนอร์', () => {
-  it('ติ๊กยินยอม + เลือก 2 โซน → เรียก admin_save_service_partner ด้วย p_consent true, โซนที่เลือก, p_active true', async () => {
+describe('ServiceAdmin: ไม่มีฟอร์มเพิ่มพาร์ทเนอร์เองแล้ว', () => {
+  it('ไม่มีปุ่ม "เพิ่มพาร์ทเนอร์" และบอกให้พาร์ทเนอร์สมัครเองที่ /services/join', async () => {
     await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ขนย้ายพี่เอก');
-    await click(chk('ราชภัฏ')!);
+    expect([...host!.querySelectorAll('button')].some((b) => b.textContent?.includes('เพิ่มพาร์ทเนอร์'))).toBe(false);
+    expect(host!.textContent).toContain('/services/join');
+  });
+});
+
+describe('ServiceAdmin: ตั้งค่ารับสมัคร', () => {
+  it('เปิดรับสมัคร + ปิดบริการซักผ้า + ปิดโซนขามเรียง → บันทึกครั้งเดียว', async () => {
+    await mount();
+    expect(btn('บันทึกการตั้งค่า').disabled).toBe(true); // ยังไม่เปลี่ยนอะไร
+    await click(btn('เปิดรับสมัคร'));
+    await click(chk('รับซักผ้า')!);
     await click(chk('ขามเรียง')!);
-    await click(chk('ยินยอม')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0].fn).toBe('admin_save_service_partner');
-    expect(rpcs[0].args).toMatchObject({
-      p_id: null, p_service: 'move', p_name: 'ขนย้ายพี่เอก', p_zones: ['ราชภัฏ', 'ขามเรียง'], p_active: true, p_consent: true, p_sort: 100,
-    });
+    await click(btn('บันทึกการตั้งค่า'));
+    expect(rpcs).toEqual([{ fn: 'admin_set_partner_signup', args: { p_open: true, p_services_closed: ['laundry'], p_zones_closed: ['ขามเรียง'] } }]);
     expect(refreshAll).toHaveBeenCalledTimes(1);
-    // ล้างฟอร์มหลังบันทึกสำเร็จ
-    expect($<HTMLInputElement>('#svN')!.value).toBe('');
-    expect(chk('ยินยอม')!.checked).toBe(false);
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it('"เลือกทั้งเขต" ส่งครบทุกโซนของเขตนั้น', async () => {
-    await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ซักอบพับ');
-    await click(btn('เลือกทั้งเขต')); // ปุ่มแรก = เขตอำเภอเมือง
-    await click(chk('ยินยอม')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
-    expect(rpcs[0].args.p_zones).toEqual(['ราชภัฏ', 'เทคนิค', 'อาชีว']);
+  it('"ปิดทั้งเขต" ปิดทุกโซนของเขตนั้น', async () => {
+    await mount([], { open: true, services: [], zones: [] });
+    await click(btn('ปิดทั้งเขต')); // เขตแรก = อำเภอเมือง
+    await click(btn('บันทึกการตั้งค่า'));
+    expect(rpcs[0].args.p_zones_closed).toEqual(['ราชภัฏ', 'เทคนิค', 'อาชีว']);
   });
 
-  it('ไม่เลือกโซน → ไม่เรียก rpc และขึ้นข้อความให้เลือกโซน', async () => {
-    await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ขนย้ายพี่เอก');
-    await click(chk('ยินยอม')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
+  it('เปิดรับแต่ปิดทุกบริการ → ไม่บันทึก และเตือน', async () => {
+    await mount([], { open: true, services: ['move', 'clean'], zones: [] });
+    await click(chk('รับซักผ้า')!);
+    await click(btn('บันทึกการตั้งค่า'));
     expect(rpcs).toHaveLength(0);
-    expect(errBox()).toContain('เลือกโซน');
+    expect(errBox()).toContain('อย่างน้อย 1 บริการ');
   });
 
-  it('เปิดแสดงแต่ไม่ติ๊กยินยอม → ไม่เรียก rpc และขึ้นข้อความเรื่องความยินยอม', async () => {
-    await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ขนย้ายพี่เอก');
-    await click(chk('ราชภัฏ')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
-    expect(rpcs).toHaveLength(0);
-    expect(errBox()).toContain('ความยินยอม');
-  });
-
-  it('ไม่ยินยอม แต่ปิด "เปิดแสดง" → บันทึกแบบซ่อนได้ (p_active false, p_consent false)', async () => {
-    await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ขนย้ายพี่เอก');
-    await click(chk('ราชภัฏ')!);
-    await click(chk('เปิดแสดง')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0].args).toMatchObject({ p_active: false, p_consent: false, p_zones: ['ราชภัฏ'] });
-  });
-
-  it('rpc error → แสดงข้อความ ไม่ล้างแคช ไม่ล้างฟอร์ม', async () => {
-    rpcError = { message: 'เบอร์โทรไม่ถูกต้อง' };
-    await mount();
-    await type($<HTMLInputElement>('#svN')!, 'ขนย้ายพี่เอก');
-    await click(chk('ราชภัฏ')!);
-    await click(chk('ยินยอม')!);
-    await click(btn('เพิ่มพาร์ทเนอร์'));
-    expect(errBox()).toContain('เบอร์โทรไม่ถูกต้อง');
+  it('ปิดรับสมัคร → ส่ง p_open false · error แล้วไม่รีเฟรช', async () => {
+    rpcError = { message: 'เฉพาะแอดมิน' };
+    await mount([], { open: true, services: [], zones: [] });
+    await click(btn('ปิดรับสมัคร'));
+    await click(btn('บันทึกการตั้งค่า'));
+    expect(rpcs[0].args).toMatchObject({ p_open: false });
+    expect(errBox()).toContain('เฉพาะแอดมิน');
     expect(refreshAll).not.toHaveBeenCalled();
-    expect($<HTMLInputElement>('#svN')!.value).toBe('ขนย้ายพี่เอก');
   });
 });
 
-describe('ServiceAdmin: ปุ่มสลับแสดง/ซ่อนในตาราง', () => {
-  it('แถวที่ซ่อนและยังไม่ยินยอม → กด "ซ่อน" แล้วไม่เรียก rpc และบอกให้ไปติ๊กยินยอม', async () => {
-    await mount([row({ active: false, consent_at: null })]);
-    await click(btn('ซ่อน'));
+describe('ServiceAdmin: ตรวจสอบข้อมูลการสมัคร', () => {
+  it('มีใบสมัครรอตรวจ → เปิดหน้ามาที่หมวด "รอตรวจ" และนับจำนวน', async () => {
+    await mount([row(), row({ id: 8, name: 'ขนย้ายพี่เอก', service: 'move', review_status: 'approved', active: true })]);
+    expect(host!.textContent).toContain('รอตรวจ 1');
+    expect(host!.querySelectorAll('tbody tr')).toHaveLength(1);
+    await click(btn('ทั้งหมด'));
+    expect(host!.querySelectorAll('tbody tr')).toHaveLength(2);
+  });
+
+  it('กด "ตรวจสอบข้อมูล" → เห็นข้อมูลใบสมัครและบัญชี แล้วอนุมัติได้', async () => {
+    await mount([row()]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    expect(modalOpen()).toBe(true);
+    const m = host!.querySelector('.modal')!.textContent!;
+    expect(m).toContain('นุ่น ใจดี');
+    expect(m).toContain('ท่าขอนยาง, หน้าป้าย');
+    expect(m).toContain('@nun');
+    await click(btn('อนุมัติ'));
+    expect(rpcs).toEqual([{ fn: 'admin_review_service_partner', args: { p_id: 7, p_action: 'approve', p_reason: null } }]);
+    expect(modalOpen()).toBe(false);
+  });
+
+  it('เจ้าของยังไม่ยืนยันตัวตน → ปุ่มอนุมัติกดไม่ได้ และมีลิงก์ไปดูการยืนยันตัวตน', async () => {
+    await mount([row({ verify_status: 'pending' })]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    expect(btn('อนุมัติ').disabled).toBe(true);
+    expect(host!.querySelector('a[href="/admin?tab=verify"]')).not.toBeNull();
+  });
+
+  it('ไม่อนุมัติต้องมีเหตุผล · ใส่แล้วส่งเหตุผลไปด้วย', async () => {
+    await mount([row()]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    await click(btn('ไม่อนุมัติ'));
     expect(rpcs).toHaveLength(0);
-    expect(errBox()).toContain('ยังไม่มีความยินยอม');
+    expect(errBox()).toContain('เหตุผล');
+    await type(host!.querySelector<HTMLInputElement>('#svR')!, ' เบอร์โทรติดต่อไม่ได้ ');
+    await click(btn('ไม่อนุมัติ'));
+    expect(rpcs[0]).toEqual({ fn: 'admin_review_service_partner', args: { p_id: 7, p_action: 'reject', p_reason: 'เบอร์โทรติดต่อไม่ได้' } });
   });
 
-  it('แถวที่ยินยอมแล้ว → เปิดแสดงด้วย p_consent true และส่งข้อมูลเดิมครบ', async () => {
-    await mount([row({ active: false, consent_at: '2026-12-01T03:00:00Z' })]);
-    await click(btn('ซ่อน'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0]).toEqual({
-      fn: 'admin_save_service_partner',
-      args: {
-        p_id: 7, p_service: 'clean', p_name: 'แม่บ้านพี่นุ่น', p_detail: 'ทำความสะอาด', p_price: '300 บาท', p_zones: ['ท่าขอนยาง', 'หน้าป้าย'],
-        p_phone: '0812345678', p_line: '@nun', p_sort: 5, p_active: true, p_consent: true,
-      },
-    });
+  it('เบอร์ที่แสดงไม่ตรงกับเบอร์ในบัญชี → เตือน', async () => {
+    await mount([row({ phone: '0899999999' })]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    expect(host!.textContent).toContain('ไม่ตรงกับเบอร์ที่แสดง');
   });
 
-  it('แถวที่แสดงอยู่ (ไม่มี consent_at) → ซ่อนได้ ส่ง p_active false และ p_consent false ตามค่าเดิม', async () => {
-    await mount([row({ active: true, consent_at: null })]);
-    await click(btn('แสดงอยู่'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0].args).toMatchObject({ p_id: 7, p_active: false, p_consent: false });
+  it('อนุมัติแล้วและแสดงอยู่ → ซ่อนได้', async () => {
+    await mount([row({ review_status: 'approved', active: true })]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    await click(btn('ซ่อนจากหน้าเว็บ'));
+    expect(rpcs[0].args).toMatchObject({ p_action: 'hide' });
   });
 
-  it('แถวที่แสดงอยู่และยินยอมแล้ว → ซ่อนโดยคง p_consent true', async () => {
-    await mount([row({ active: true, consent_at: '2026-12-01T03:00:00Z' })]);
-    await click(btn('แสดงอยู่'));
-    expect(rpcs[0].args).toMatchObject({ p_id: 7, p_active: false, p_consent: true });
+  it('อนุมัติแล้วแต่ซ่อนอยู่ และบัญชีถูกระงับ → แสดงไม่ได้', async () => {
+    await mount([row({ review_status: 'approved', active: false, banned: true })]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    expect(btn('แสดงที่หน้าเว็บ').disabled).toBe(true);
+  });
+
+  it('ลบ → ถามยืนยัน แล้วเรียก admin_delete_service_partner', async () => {
+    const conf = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await mount([row()]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    await click(btn('ลบรายการนี้'));
+    expect(conf).toHaveBeenCalled();
+    expect(rpcs).toEqual([{ fn: 'admin_delete_service_partner', args: { p_id: 7 } }]);
+    conf.mockRestore();
   });
 });
 
-describe('ServiceAdmin: แก้พาร์ทเนอร์', () => {
-  it('แถวที่ยินยอมแล้ว → ไม่มีช่องติ๊ก แสดงเวลายินยอม และบันทึกด้วย p_consent true', async () => {
-    await mount([row({ active: false, consent_at: '2026-12-01T03:00:00Z' })]);
-    await click(btn('แก้'));
-    expect(chk('ยินยอม')).toBeNull();
-    expect(host!.textContent).toContain('ยินยอมให้แสดงชื่อ เบอร์ และ LINE บนเว็บแล้วเมื่อ');
-    await click(chk('เปิดแสดง')!);
-    await click(btn('บันทึก'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0].args).toMatchObject({ p_id: 7, p_active: true, p_consent: true, p_zones: ['ท่าขอนยาง', 'หน้าป้าย'] });
+describe('ServiceAdmin: helper', () => {
+  it('ownerOk ต้องมีบัญชี ยืนยันผ่าน และไม่ถูกระงับ', () => {
+    expect(ownerOk(row())).toBe(true);
+    expect(ownerOk(row({ owner_id: null }))).toBe(false);
+    expect(ownerOk(row({ verify_status: 'pending' }))).toBe(false);
+    expect(ownerOk(row({ banned: true }))).toBe(false);
   });
-
-  it('แถวที่ยังไม่ยินยอม → มีช่องติ๊ก ติ๊กแล้วเปิดแสดงได้', async () => {
-    await mount([row({ active: false, consent_at: null })]);
-    await click(btn('แก้'));
-    expect(chk('ยินยอม')!.checked).toBe(false);
-    await click(chk('เปิดแสดง')!);
-    await click(btn('บันทึก'));
-    expect(rpcs).toHaveLength(0); // ยังไม่ติ๊กยินยอม
-    await click(chk('ยินยอม')!);
-    await click(btn('บันทึก'));
-    expect(rpcs).toHaveLength(1);
-    expect(rpcs[0].args).toMatchObject({ p_id: 7, p_active: true, p_consent: true });
+  it('partnerState', () => {
+    expect(partnerState(row()).label).toBe('รอตรวจใบสมัคร');
+    expect(partnerState(row({ review_status: 'rejected' })).label).toBe('ไม่อนุมัติ');
+    expect(partnerState(row({ review_status: 'approved', active: true })).label).toBe('แสดงอยู่');
+    expect(partnerState(row({ review_status: 'approved', active: false })).label).toBe('ซ่อนอยู่');
   });
 });

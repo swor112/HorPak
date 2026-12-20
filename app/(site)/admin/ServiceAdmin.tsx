@@ -6,103 +6,198 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
-import { SERVICES, SERVICE_KEYS, type ServiceKey, type ServicePartner } from '@/lib/services';
+import { SERVICES, SERVICE_KEYS, type ServiceKey } from '@/lib/services';
 
-type Form = { service: ServiceKey; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; sort: string; active: boolean; consent: boolean };
-const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: true, consent: false });
-const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', zones: p.zones ?? [],
-  phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active, consent: !!p.consent_at });
+/** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
+export type PartnerAccount = {
+  id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; zones: string[];
+  phone: string | null; line_id: string | null; sort: number; active: boolean; consent_at: string | null; applied_at: string | null;
+  review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; reviewed_at: string | null;
+  owner_id: string | null; verified_name: string | null; verify_status: string | null; banned: boolean | null;
+  owner_phone: string | null; owner_line: string | null; verified_at: string | null;
+};
+export type SignupConfig = { open: boolean; services: string[]; zones: string[] };
 
-/** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
-export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
+/** เปิดแสดงได้ไหม: ต้องสมัครผ่านเว็บ ยืนยันตัวตนผ่าน และไม่ถูกระงับ (ฐานข้อมูลบังคับซ้ำ) */
+export const ownerOk = (p: Pick<PartnerAccount, 'owner_id' | 'verify_status' | 'banned'>) => !!p.owner_id && p.verify_status === 'approved' && !p.banned;
+export const ownerLabel = (p: Pick<PartnerAccount, 'owner_id' | 'verify_status' | 'banned' | 'verified_name'>) =>
+  !p.owner_id ? 'ไม่มีบัญชี (แอดมินเพิ่มเองแบบเก่า)' : p.banned ? 'บัญชีถูกระงับ' : p.verify_status === 'approved' ? `ยืนยันตัวตนแล้ว · ${p.verified_name ?? ''}`
+    : p.verify_status === 'pending' ? 'รอตรวจยืนยันตัวตน' : 'ยังไม่ยืนยันตัวตน';
+/** สถานะที่แอดมินเห็นในตาราง */
+export const partnerState = (p: PartnerAccount): { label: string; cls: string } =>
+  p.review_status === 'pending' ? { label: 'รอตรวจใบสมัคร', cls: 'resv' }
+    : p.review_status === 'rejected' ? { label: 'ไม่อนุมัติ', cls: 'red' }
+      : p.active ? { label: 'แสดงอยู่', cls: 'ok' } : { label: 'ซ่อนอยู่', cls: '' };
+
+type Filter = 'all' | 'pending' | 'shown' | 'hidden' | 'rejected';
+const FILTERS: [Filter, string][] = [['all', 'ทั้งหมด'], ['pending', 'รอตรวจ'], ['shown', 'แสดงอยู่'], ['hidden', 'ซ่อนอยู่'], ['rejected', 'ไม่อนุมัติ']];
+const inFilter = (p: PartnerAccount, f: Filter) =>
+  f === 'all' || (f === 'pending' && p.review_status === 'pending') || (f === 'rejected' && p.review_status === 'rejected')
+  || (f === 'shown' && p.review_status === 'approved' && p.active) || (f === 'hidden' && p.review_status === 'approved' && !p.active);
+const sm = { padding: '6px 12px', minHeight: 36 } as const;
+
+/**
+ * แอดมิน > บริการเสริม · พาร์ทเนอร์กรอกใบสมัครเองที่ /services/join แอดมินไม่ต้องเพิ่มข้อมูลเอง
+ *  1) ตั้งค่ารับสมัคร: เปิด/ปิดรวม · เลือกบริการและโซนที่เปิดรับ
+ *  2) ใบสมัคร/พาร์ทเนอร์: ตรวจสอบข้อมูล → อนุมัติ (ขึ้นหน้าเว็บ) / ไม่อนุมัติ (มีเหตุผล) · ซ่อน/แสดง · ลบ
+ * เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
+ */
+export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[]; signup: SignupConfig }) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
-  const [edit, setEdit] = useState<number | null>(null);
-  const [f, setF] = useState<Form>(blank());
+  const [cfg, setCfg] = useState<SignupConfig>(signup);
+  const [filter, setFilter] = useState<Filter>(items.some((p) => p.review_status === 'pending') ? 'pending' : 'all');
+  const [view, setView] = useState<number | null>(null);
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF({ ...f, [k]: v });
+  const [saved, setSaved] = useState(false);
+  const allZones = Object.values(AREAS).flatMap((a) => a.z as readonly string[]);
+  const dirty = cfg.open !== signup.open || [...cfg.services].sort().join() !== [...signup.services].sort().join() || [...cfg.zones].sort().join() !== [...signup.zones].sort().join();
+  const openSvc = SERVICE_KEYS.filter((k) => !cfg.services.includes(k));
+  const openZones = allZones.filter((z) => !cfg.zones.includes(z));
+  const pending = items.filter((p) => p.review_status === 'pending').length;
+  const shown = items.filter((p) => inFilter(p, filter));
+  const cur = view === null ? null : items.find((p) => p.id === view) ?? null;
 
-  const save = async (id: number | null, v: Form) => {
-    setBusy(true); setErr('');
-    const { error } = await sb.rpc('admin_save_service_partner', {
-      p_id: id, p_service: v.service, p_name: v.name, p_detail: v.detail, p_price: v.price, p_zones: v.zones,
-      p_phone: v.phone, p_line: v.line, p_sort: Number(v.sort) || 100, p_active: v.active,
-      // PDPA: เปิดแสดงได้ต่อเมื่อพาร์ทเนอร์ยินยอมแล้ว (ฐานข้อมูลบันทึกเวลายินยอมครั้งแรกเอง)
-      p_consent: v.consent,
-    });
+  const done = async () => { await refreshAll(); router.refresh(); };
+  const saveCfg = async () => {
+    if (cfg.open && (!openSvc.length || !openZones.length)) return setErr('เปิดรับสมัครต้องเปิดอย่างน้อย 1 บริการ และ 1 โซน');
+    setBusy(true); setErr(''); setSaved(false);
+    const { error } = await sb.rpc('admin_set_partner_signup', { p_open: cfg.open, p_services_closed: cfg.services, p_zones_closed: cfg.zones });
     setBusy(false);
-    if (error) { setErr(errText(error)); return false; }
-    await refreshAll(); router.refresh();
-    return true;
+    if (error) return setErr(errText(error));
+    setSaved(true);
+    await done();
   };
-  const consentAt = edit ? items.find((x) => x.id === edit)?.consent_at ?? null : null;
-  const submit = async () => {
-    if (!f.zones.length) return setErr('เลือกโซนที่ให้บริการอย่างน้อย 1 โซน');
-    if (f.active && !f.consent) return setErr('ต้องได้รับความยินยอมจากพาร์ทเนอร์ก่อนเปิดแสดงบนเว็บ ติ๊กช่องยินยอม หรือบันทึกแบบซ่อนไว้ก่อน'); if (await save(edit, f)) { setEdit(null); setF(blank()); } };
-  const del = async (p: ServicePartner) => {
-    if (!window.confirm(`ลบ "${p.name}"?`)) return;
+  const act = async (p: PartnerAccount, action: 'approve' | 'reject' | 'hide' | 'show') => {
+    if (action === 'approve' && !ownerOk(p)) return setErr(`"${p.name}" อนุมัติไม่ได้: เจ้าของบัญชีต้องยืนยันตัวตนผ่านก่อน (${ownerLabel(p)})`);
+    if (action === 'show' && !ownerOk(p)) return setErr(`"${p.name}" เปิดแสดงไม่ได้: ${ownerLabel(p)}`);
+    if (action === 'reject' && !reason.trim()) return setErr('ใส่เหตุผลที่ไม่อนุมัติ พาร์ทเนอร์จะเห็นเหตุผลนี้');
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc('admin_review_service_partner', { p_id: p.id, p_action: action, p_reason: action === 'reject' ? reason.trim() : null });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    setReason(''); setView(null);
+    await done();
+  };
+  const del = async (p: PartnerAccount) => {
+    if (!window.confirm(`ลบ "${p.name}" ออกถาวร? (พาร์ทเนอร์สมัครใหม่ได้)`)) return;
     setBusy(true); setErr('');
     const { error } = await sb.rpc('admin_delete_service_partner', { p_id: p.id });
     setBusy(false);
     if (error) return setErr(errText(error));
-    await refreshAll(); router.refresh();
+    setView(null);
+    await done();
   };
+  const flip = (k: 'services' | 'zones', v: string) => { setSaved(false); setCfg({ ...cfg, [k]: cfg[k].includes(v) ? cfg[k].filter((x) => x !== v) : [...cfg[k], v] }); };
 
   return (
     <div>
-      <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์ที่เปิดแสดงจะขึ้นที่หน้า /services ทันที · ลูกค้าติดต่อตรงด้วยเบอร์/LINE · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
+      <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์กรอกใบสมัครเองที่หน้า /services/join (ต้องยืนยันตัวตนก่อน) · แอดมินตรวจแล้วกดอนุมัติ ถึงจะขึ้นหน้า /services · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
+
+      <div className="box svc-cfg">
+        <h3 style={{ marginTop: 0 }}>ตั้งค่ารับสมัคร</h3>
+        <div className="seg" role="group" aria-label="รับสมัครพาร์ทเนอร์">
+          <button type="button" className={cfg.open ? 'on' : ''} aria-pressed={cfg.open} onClick={() => { setSaved(false); setCfg({ ...cfg, open: true }); }}>เปิดรับสมัคร</button>
+          <button type="button" className={!cfg.open ? 'on' : ''} aria-pressed={!cfg.open} onClick={() => { setSaved(false); setCfg({ ...cfg, open: false }); }}>ปิดรับสมัคร</button>
+        </div>
+        <fieldset disabled={!cfg.open} style={{ border: 0, padding: 0, margin: '10px 0 0', opacity: cfg.open ? 1 : 0.55 }}>
+          <label>บริการที่เปิดรับ</label>
+          <div className="amen-pick">{SERVICE_KEYS.map((k) => (
+            <label key={k} className={`chk amen ${!cfg.services.includes(k) ? 'on' : ''}`}>
+              <input type="checkbox" checked={!cfg.services.includes(k)} onChange={() => flip('services', k)} /> {SERVICES[k].th}
+            </label>))}</div>
+          <label style={{ marginTop: 10 }}>โซนที่เปิดรับ</label>
+          {Object.entries(AREAS).map(([k, a]) => {
+            const zs = a.z as readonly string[];
+            const allOn = zs.every((z) => !cfg.zones.includes(z));
+            return (
+              <div key={k} style={{ marginBottom: 6 }}>
+                <div className="note" style={{ margin: '4px 0' }}>{a.n}{' '}
+                  <button type="button" className="linkbtn" onClick={() => { setSaved(false); setCfg({ ...cfg, zones: allOn ? [...new Set([...cfg.zones, ...zs])] : cfg.zones.filter((z) => !zs.includes(z)) }); }}>{allOn ? 'ปิดทั้งเขต' : 'เปิดทั้งเขต'}</button></div>
+                <div className="amen-pick">{zs.map((z) => (
+                  <label key={z} className={`chk amen ${!cfg.zones.includes(z) ? 'on' : ''}`}>
+                    <input type="checkbox" checked={!cfg.zones.includes(z)} onChange={() => flip('zones', z)} /> {z}
+                  </label>))}</div>
+              </div>
+            );
+          })}
+        </fieldset>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <button type="button" className="btn" disabled={busy || !dirty} onClick={saveCfg}>บันทึกการตั้งค่า</button>
+          <span className="note">{signup.open ? `ตอนนี้เปิดรับ ${SERVICE_KEYS.filter((k) => !signup.services.includes(k)).length}/${SERVICE_KEYS.length} บริการ · ${allZones.filter((z) => !signup.zones.includes(z)).length}/${allZones.length} โซน` : 'ตอนนี้ปิดรับสมัคร หน้า /services/join ขึ้นว่าปิดรับสมัคร'}{dirty ? ' · ยังไม่บันทึก' : ''}</span>
+          {saved && !dirty && <span className="pill ok">บันทึกแล้ว</span>}
+        </div>
+      </div>
+
+      <h3>ใบสมัครและพาร์ทเนอร์ {pending > 0 && <span className="pill resv">รอตรวจ {pending}</span>}</h3>
+      <div className="seg" role="group" aria-label="กรองรายการ" style={{ marginBottom: 8 }}>
+        {FILTERS.map(([k, n]) => (
+          <button key={k} type="button" className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+            {n} ({items.filter((p) => inFilter(p, k)).length})</button>))}
+      </div>
       {err && <div className="err">{err}</div>}
-      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>โซน</th><th>ติดต่อ</th><th>ลำดับ</th><th>แสดง</th><th></th></tr></thead>
+      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>สมัครเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
         <tbody>
-          {items.length === 0 && <tr><td colSpan={7} className="note">ยังไม่มีพาร์ทเนอร์</td></tr>}
-          {items.map((p) => (
-            <tr key={p.id}>
-              <td>{SERVICES[p.service].th}</td><td><b>{p.name}</b></td>
-              <td className="note">{(p.zones ?? []).join(', ')}</td>
-              <td className="note">{[p.phone, p.line_id && `LINE ${p.line_id}`].filter(Boolean).join(' · ')}</td>
-              <td>{p.sort}</td>
-              <td><button type="button" className={`pill ${p.active ? 'ok' : 'red'}`} style={{ border: 0, cursor: 'pointer' }} disabled={busy}
-                onClick={() => (!p.active && !p.consent_at ? setErr(`"${p.name}" ยังไม่มีความยินยอมจากพาร์ทเนอร์ กด "แก้" แล้วติ๊กช่องยินยอมก่อนเปิดแสดง`) : save(p.id, { ...toForm(p), active: !p.active }))}>{p.active ? 'แสดงอยู่' : 'ซ่อน'}</button></td>
-              <td style={{ display: 'flex', gap: 6 }}>
-                <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => { setEdit(p.id); setF(toForm(p)); }}>แก้</button>
-                <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => del(p)}>ลบ</button>
-              </td>
-            </tr>
-          ))}
+          {shown.length === 0 && <tr><td colSpan={7} className="note">{items.length ? 'ไม่มีรายการในหมวดนี้' : 'ยังไม่มีใบสมัคร · เปิดรับสมัครแล้วส่งลิงก์ /services/join ให้พาร์ทเนอร์'}</td></tr>}
+          {shown.map((p) => {
+            const st = partnerState(p);
+            return (
+              <tr key={p.id}>
+                <td>{SERVICES[p.service].th}</td><td><b>{p.name}</b></td>
+                <td className="note"><span className={`pill ${ownerOk(p) ? 'ok' : 'red'}`}>{ownerLabel(p)}</span></td>
+                <td className="note">{(p.zones ?? []).join(', ')}</td>
+                <td className="note">{p.applied_at ? fmtTime(p.applied_at) : '-'}</td>
+                <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
+                <td><button type="button" className="btn sec" style={sm} disabled={busy} onClick={() => { setView(p.id); setReason(''); setErr(''); }}>ตรวจสอบข้อมูล</button></td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
-      <div className="box" style={{ marginTop: 12 }}><h3>{edit ? 'แก้พาร์ทเนอร์' : 'เพิ่มพาร์ทเนอร์'}</h3>
-        <div className="grid2">
-          <div><label htmlFor="svS">บริการ</label>
-            <select id="svS" value={f.service} onChange={(e) => set('service', e.target.value as ServiceKey)}>{SERVICE_KEYS.map((k) => <option key={k} value={k}>{SERVICES[k].th}</option>)}</select></div>
-          <div><label htmlFor="svN">ชื่อร้าน/ชื่อพาร์ทเนอร์ *</label><input id="svN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="เช่น ขนย้ายพี่เอก" /></div>
-          <div><label htmlFor="svP">ราคา (ข้อความ)</label><input id="svP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder="เช่น เริ่ม 500 บาท/เที่ยว" /></div>
-          <div><label htmlFor="svT">เบอร์โทร</label><input id="svT" maxLength={20} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="08x-xxx-xxxx" /></div>
-          <div><label htmlFor="svL">LINE ID</label><input id="svL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder="@ร้าน หรือ ไอดีส่วนตัว" /></div>
-          <div><label htmlFor="svO">ลำดับ (น้อยขึ้นก่อน)</label><input id="svO" type="number" value={f.sort} onChange={(e) => set('sort', e.target.value)} /></div>
-        </div>
-        <label style={{ marginTop: 10 }}>โซนที่ให้บริการ * <span className="note">(เลือกได้หลายโซน · ชุดเดียวกับโซนหอพัก)</span></label>
-        {Object.entries(AREAS).map(([k, a]) => (
-          <div key={k} style={{ marginBottom: 6 }}><div className="note" style={{ margin: '4px 0' }}>{a.n}
-            {' '}<button type="button" className="linkbtn" onClick={() => { const all = a.z.every((z) => f.zones.includes(z)); set('zones', all ? f.zones.filter((z) => !(a.z as readonly string[]).includes(z)) : [...new Set([...f.zones, ...a.z])]); }}>เลือกทั้งเขต</button></div>
-            <div className="amen-pick">{a.z.map((z) => (
-              <label key={z} className={`chk amen ${f.zones.includes(z) ? 'on' : ''}`}>
-                <input type="checkbox" checked={f.zones.includes(z)} onChange={(e) => set('zones', e.target.checked ? [...f.zones, z] : f.zones.filter((x) => x !== z))} /> {z}
-              </label>))}</div>
+      <div className={`modal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget) setView(null); }}>
+        {cur && <div className="mbox" style={{ width: 'min(520px,100%)' }}>
+          <h3 style={{ marginTop: 0 }}>{cur.name} <span className={`pill ${partnerState(cur).cls}`}>{partnerState(cur).label}</span></h3>
+          <div className="lock open svc-review">
+            <div className="row"><span>บริการ</span><span>{SERVICES[cur.service].th}</span></div>
+            <div className="row"><span>โซน</span><span>{(cur.zones ?? []).join(', ')}</span></div>
+            <div className="row"><span>ราคา</span><span>{cur.price_text ?? '-'}</span></div>
+            <div className="row"><span>เบอร์ที่แสดง</span><span>{cur.phone ?? '-'}</span></div>
+            <div className="row"><span>LINE ที่แสดง</span><span>{cur.line_id ?? '-'}</span></div>
+            <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{cur.detail ?? '-'}</span></div>
+            <div className="row"><span>ยินยอมแสดงข้อมูล</span><span>{cur.consent_at ? fmtTime(cur.consent_at) : 'ยังไม่ยินยอม'}</span></div>
+            <div className="row"><span>สมัครเมื่อ</span><span>{cur.applied_at ? fmtTime(cur.applied_at) : '-'}</span></div>
           </div>
-        ))}
-        {consentAt
-          ? <p className="note" style={{ marginTop: 10 }}>พาร์ทเนอร์ยินยอมให้แสดงชื่อ เบอร์ และ LINE บนเว็บแล้วเมื่อ {fmtTime(consentAt)}</p>
-          : <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} /> พาร์ทเนอร์ยินยอมให้แสดงชื่อ เบอร์ และ LINE บนเว็บแล้ว</label>}
-        <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} /> เปิดแสดงที่หน้า /services</label>
-        <label htmlFor="svD" style={{ marginTop: 10 }}>รายละเอียด</label>
-        <textarea id="svD" maxLength={500} rows={3} value={f.detail} onChange={(e) => set('detail', e.target.value)} placeholder="เช่น มีรถกระบะ 2 คัน ช่วยยกของ ห่อของให้" />
-        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button className="btn" disabled={busy} onClick={submit}>{edit ? 'บันทึก' : 'เพิ่มพาร์ทเนอร์'}</button>
-          {edit && <button className="btn sec" disabled={busy} onClick={() => { setEdit(null); setF(blank()); }}>ยกเลิก</button>}
-        </div>
+          <h4 style={{ margin: '12px 0 4px' }}>บัญชีผู้สมัคร</h4>
+          <div className="lock open svc-review">
+            <div className="row"><span>ยืนยันตัวตน</span><span className={`pill ${ownerOk(cur) ? 'ok' : 'red'}`}>{ownerLabel(cur)}</span></div>
+            <div className="row"><span>ชื่อตามบัตร</span><span>{cur.verified_name ?? '-'}</span></div>
+            <div className="row"><span>ยืนยันเมื่อ</span><span>{cur.verified_at ? fmtTime(cur.verified_at) : '-'}</span></div>
+            <div className="row"><span>เบอร์ในบัญชี</span><span>{cur.owner_phone ?? '-'}{cur.owner_phone && cur.phone && cur.owner_phone.replace(/\D/g, '') !== cur.phone.replace(/\D/g, '') ? <span className="pill resv" style={{ marginLeft: 6 }}>ไม่ตรงกับเบอร์ที่แสดง</span> : null}</span></div>
+            <div className="row"><span>LINE ในบัญชี</span><span>{cur.owner_line ?? '-'}</span></div>
+          </div>
+          {cur.owner_id && cur.verify_status !== 'approved' && <p className="note">ดูรูปบัตรและรูปคู่บัตรได้ที่แท็บ <a href="/admin?tab=verify">ยืนยันตัวตน</a></p>}
+          {cur.review_status === 'rejected' && cur.reject_reason && <div className="alert red">เหตุผลที่ไม่อนุมัติ: {cur.reject_reason}</div>}
+          {cur.review_status !== 'rejected' && <>
+            <label htmlFor="svR" style={{ marginTop: 10 }}>เหตุผลถ้าไม่อนุมัติ <span className="note">(พาร์ทเนอร์จะเห็น)</span></label>
+            <input id="svR" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="เช่น เบอร์โทรติดต่อไม่ได้ / ข้อมูลไม่ตรงกับบัตร" />
+          </>}
+          {err && <div className="err">{err}</div>}
+          <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+            {cur.review_status === 'pending' && <>
+              <button className="btn" disabled={busy || !ownerOk(cur)} onClick={() => act(cur, 'approve')}>อนุมัติ · ขึ้นหน้าบริการเสริม</button>
+              <button className="btn sec" disabled={busy} onClick={() => act(cur, 'reject')}>ไม่อนุมัติ</button>
+            </>}
+            {cur.review_status === 'approved' && (cur.active
+              ? <button className="btn sec" disabled={busy} onClick={() => act(cur, 'hide')}>ซ่อนจากหน้าเว็บ</button>
+              : <button className="btn" disabled={busy || !ownerOk(cur)} onClick={() => act(cur, 'show')}>แสดงที่หน้าเว็บ</button>)}
+            {cur.review_status === 'approved' && <button className="btn sec" disabled={busy} onClick={() => act(cur, 'reject')}>ยกเลิกการอนุมัติ (ใส่เหตุผล)</button>}
+            <button className="btn sec" disabled={busy} onClick={() => del(cur)}>ลบรายการนี้</button>
+            <button className="btn sec" onClick={() => setView(null)}>ปิด</button>
+          </div>
+        </div>}
       </div>
     </div>
   );

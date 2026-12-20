@@ -85,3 +85,17 @@ export const RETENTION = {
   rejectedDays: 90,
   slip: '180 วันหลังตรวจ',
 } as const;
+
+/**
+ * กำหนดเวลาขอคืนค่าจอง (ตรงกับ open_dispute ในฐานข้อมูล)
+ * การจองที่ได้ห้อง (open = ติดจอง, done = สำเร็จ) ขอคืนได้ภายใน holdH ชม. หลังชำระ เลยกำหนด = ตกลงเช่า
+ * การจองที่ถูกยกเลิก / ห้องไม่ว่างตอนเงินเข้า: ลูกค้าไม่ได้ห้อง ขอคืนได้ตามกรอบ 60 วัน → คืนค่า null
+ */
+export function refundDeadline(reqStatus: string | null | undefined, paidAt: string | null | undefined, holdH: number): number | null {
+  if (!paidAt || (reqStatus !== 'open' && reqStatus !== 'done')) return null;
+  return Date.parse(paidAt) + holdH * 3_600_000;
+}
+export const refundClosed = (reqStatus: string | null | undefined, paidAt: string | null | undefined, holdH: number, now = Date.now()) => {
+  const d = refundDeadline(reqStatus, paidAt, holdH);
+  return d !== null && now > d;
+};

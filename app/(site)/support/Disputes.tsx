@@ -23,15 +23,18 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   const [kind, setKind] = useState<DisputeKind>('refund');
   const [reason, setReason] = useState<RefundReason | ''>('');
   const [detail, setDetail] = useState('');
+  const [hold, setHold] = useState(72);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const load = async () => {
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
-    const [{ data: p }, { data: d }] = await Promise.all([
+    const [{ data: p }, { data: d }, { data: st }] = await Promise.all([
       sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').eq('is_test', false).gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
       sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,refund_reason,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
+      sb.from('app_settings').select('reserve_hold_h').single(),
     ]);
+    if (st?.reserve_hold_h) setHold(Number(st.reserve_hold_h));
     setPays((p ?? []) as Pay[]);
     setDisps((d ?? []) as Disp[]);
   };
@@ -95,6 +98,8 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
               <option value="">{t('เลือกเหตุผล', 'Choose a reason')}</option>
               {(Object.keys(REFUND_REASONS) as RefundReason[]).map((k) => <option key={k} value={k}>{en ? REFUND_REASON_EN[k] : REFUND_REASONS[k]}</option>)}
             </select>
+            <p className="note" style={{ marginTop: 4 }}>{t(`ค่าจองขอคืนได้ภายใน ${hold} ชม. หลังชำระ เลยกำหนดถือว่าตกลงเช่า · ถ้าเจ้าของยกเลิกการจองหรือห้องไม่ว่างตอนเงินเข้า ขอคืนได้ภายใน 60 วัน`,
+              `Booking fees can be refunded within ${hold} h of paying; after that the booking counts as accepted. If the owner cancelled or the room was gone when your payment arrived, you have 60 days.`)}</p>
           </>}
           <label htmlFor="ddetail" style={{ marginTop: 10 }}>
             {otherReason ? <>{t('ระบุเหตุผล', 'Your reason')} <em>*</em></> : refund ? t('รายละเอียดเพิ่มเติม (ไม่บังคับ)', 'More details (optional)') : t('เกิดอะไรขึ้น', 'What happened')}

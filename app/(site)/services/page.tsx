@@ -3,7 +3,7 @@ import Icon from '@/components/site/Icon';
 import { getT } from '@/lib/i18n-server';
 import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
-import { getServicePartners } from '@/lib/public-cache';
+import { getServicePartners, getSettings } from '@/lib/public-cache';
 import { SERVICES, SERVICE_KEYS, isServiceKey, lineUrl, telUrl, type ServicePartner } from '@/lib/services';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,8 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
   const [{ type, zone: zq }, { lang, t }] = await Promise.all([searchParams, getT()]);
   const sel = isServiceKey(type) ? type : null;
   let error = false;
-  const all = await getServicePartners().catch(() => { error = true; return [] as ServicePartner[]; });
+  const [all, s] = await Promise.all([getServicePartners().catch(() => { error = true; return [] as ServicePartner[]; }), getSettings().catch(() => null)]);
+  const joinOpen = !!s?.partner_signup_open;
   const zones: string[] = Object.values(AREAS).flatMap((a) => [...a.z]);
   const zone = zq && zones.includes(zq) ? zq : null;
   const shown = all.filter((p) => (!sel || p.service === sel) && (!zone || (p.zones ?? []).includes(zone)));
@@ -60,7 +61,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
         <div className="box svc-empty">
           <p>{sel ? t(`ยังไม่มีพาร์ทเนอร์${name(sel)}`, `No ${name(sel).toLowerCase()} partners yet`) : t('ยังไม่มีพาร์ทเนอร์', 'No partners yet')}{zone ? t(` ที่รับงานโซน${zone}`, ` serving ${place(lang, zone)}`) : ''}</p>
           {zone && <p><Link href={href(sel, null)}>{t('ดูทุกโซน', 'See all zones')}</Link></p>}
-          <p className="note">{t('อยากเป็นพาร์ทเนอร์กับหอชัวร์?', 'Want to partner with HorSure?')} <Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link></p>
+          <p className="note">{t('อยากเป็นพาร์ทเนอร์กับหอชัวร์?', 'Want to partner with HorSure?')} {joinOpen ? <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link> : <Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link>}</p>
         </div>
       )}
 
@@ -69,7 +70,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           <div key={p.id} className="svc-card">
             <div className="svc-top">
               <span className="si"><Icon name={SERVICES[p.service].icon} size={20} /></span>
-              <div><h3>{p.name}</h3><span className="pill">{name(p.service)}</span></div>
+              <div><h3>{p.name}</h3><span className="pill">{name(p.service)}</span><span className="svc-ok"><Icon name="shield" size={14} />{t('ยืนยันตัวตนแล้ว', 'ID verified')}</span></div>
             </div>
             {p.detail && <p className="svc-d">{p.detail}</p>}
             <div className="facts">
@@ -83,7 +84,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           </div>
         ))}
       </div>
-      <p className="note svc-foot">{t('หอชัวร์ไม่เก็บค่านายหน้าหรือเปอร์เซ็นต์จากบริการเหล่านี้ ราคา งาน และความเสียหาย ตกลงกับพาร์ทเนอร์โดยตรง มีปัญหากับพาร์ทเนอร์ แจ้งทีมงานได้', 'HorSure takes no commission from these services. Agree on price, scope and any damage with the partner directly. Report a problem with a partner to our team.')} <Link href="/terms">{t('อ่านเงื่อนไข', 'Read the terms')}</Link> · <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link></p>
+      <p className="note svc-foot">{t('หอชัวร์ไม่เก็บค่านายหน้าหรือเปอร์เซ็นต์จากบริการเหล่านี้ ราคา งาน และความเสียหาย ตกลงกับพาร์ทเนอร์โดยตรง มีปัญหากับพาร์ทเนอร์ แจ้งทีมงานได้', 'HorSure takes no commission from these services. Agree on price, scope and any damage with the partner directly. Report a problem with a partner to our team.')} <Link href="/terms">{t('อ่านเงื่อนไข', 'Read the terms')}</Link> · <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>{joinOpen && shown.length > 0 && <> · <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link></>}</p>
     </div>
   );
 }

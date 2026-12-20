@@ -12,8 +12,7 @@ import AutoRefresh from './AutoRefresh';
 import SecureFile from './SecureFile';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
-import ServiceAdmin from './ServiceAdmin';
-import type { ServicePartner } from '@/lib/services';
+import ServiceAdmin, { type PartnerAccount } from './ServiceAdmin';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, isRefundReason } from '@/lib/moderation';
@@ -196,10 +195,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'services') {
-    const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,consent_at').order('service').order('sort').order('id');
+    const [{ data: sv, error: svErr }, { data: st }] = await Promise.all([
+      sb.rpc('admin_service_partner_accounts'),
+      sb.from('app_settings').select('partner_signup_open,partner_services_closed,partner_zones_closed').single(),
+    ]);
     body = (
       <div className="box"><h2>บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า)</h2>
-        <ServiceAdmin items={(sv ?? []) as ServicePartner[]} />
+        {svErr && <div className="err">โหลดรายการพาร์ทเนอร์ไม่สำเร็จ: {svErr.message}</div>}
+        <ServiceAdmin items={(sv ?? []) as PartnerAccount[]}
+          signup={{ open: !!st?.partner_signup_open, services: (st?.partner_services_closed ?? []) as string[], zones: (st?.partner_zones_closed ?? []) as string[] }} />
       </div>
     );
   }
@@ -249,7 +253,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <p className="note" style={{ marginTop: -6 }}>ทุกครั้งที่กดดูรูปบัตรหรือเอกสาร ระบบจะบันทึกว่าใครเปิดเมื่อไหร่ (ดูได้ในแท็บข้อมูลส่วนบุคคล)</p>
         {verifs.map(({ v }) => (
           <div className="ord" key={v.id} style={{ display: 'block' }}>
-            <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : 'เจ้าของหอพัก/บ้านเช่า'}<br />
+            <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : v.kind === 'partner' ? 'พาร์ทเนอร์บริการเสริม' : 'เจ้าของหอพัก/บ้านเช่า'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
             <div className="imgs">
               {v.card_path && <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ตรวจตัวตน #${v.id}`} />}
@@ -505,7 +509,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {x.verifications.length === 0 && <p className="note">ไม่เคยส่งยืนยันตัวตน</p>}
           {x.verifications.map((v) => (
             <div className="adm-row" key={v.id}><div style={{ flex: 1 }}>
-              <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : 'เจ้าของหอ/บ้านเช่า'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
+              <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ขายต่อสัญญา' : v.kind === 'partner' ? 'พาร์ทเนอร์บริการเสริม' : 'เจ้าของหอ/บ้านเช่า'} <span className={`pill ${v.status === 'approved' ? 'ok' : v.status === 'rejected' ? 'red' : ''}`}>{VS[v.status]}</span><br />
               <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่ง {fmtTime(v.submitted_at)}{v.reviewed_at ? ` · ตรวจ ${fmtTime(v.reviewed_at)}` : ''}{v.reason ? ` · ${v.reason}` : ''}</span>
               <div className="imgs">
                 <SecureFile bucket="id-verification" path={v.card_path} label="รูปหน้าบัตร" purpose={`ดูข้อมูลผู้ใช้ (ยืนยันตัวตน #${v.id})`} />

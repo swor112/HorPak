@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
-import BookingPay, { BookingTerms } from '@/components/site/BookingPay';
+import BookingPay, { BookingTerms, RefundWindowNotice } from '@/components/site/BookingPay';
 import { useT } from '@/components/site/LangProvider';
 import { fixed, type T } from '@/lib/i18n';
 
@@ -46,7 +46,7 @@ export default function RequestBox(p: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [f, setF] = useState({ nick: '', phone: '', line: '', ok: false });
+  const [f, setF] = useState({ nick: '', phone: '', line: '', ok: false, ack: false });
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
   const waitMs = useCountdown(p.againAt);
@@ -112,7 +112,7 @@ export default function RequestBox(p: Props) {
         <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>{t('รหัสการจอง', 'Booking code')}</div><code>{contact?.discount_code ?? r.discount_code}</code>
           <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของ${p.house ? 'บ้าน' : 'หอ'} ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the ${p.house ? 'house' : 'dorm'} owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
         {contact && <div className="alert" style={{ marginTop: 8 }}>{t(`ตอนโอน${priceWord} ชื่อบัญชีปลายทางต้องเป็น`, `When you pay the ${priceWord}, the receiving account name must be`)} <b>{contact.name}</b> {t('ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว', 'If it differs, do not transfer and')}<Link href="/support">{t('แจ้งทีมงาน', 'tell our team')}</Link></div>}
-        <p className="note">{hx('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund', 'บ้านมีผู้เช่าแล้ว เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'House taken, a mistake, or not satisfied? You can get a full refund')} {hx(`ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`, `ภายใน ${p.holdH} ชม. ถ้าไม่ขอคืน ระบบถือว่าตกลงเช่าและขึ้นสถานะเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the house taken.`)}</p>
+        <p className="note">{hx('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund', 'บ้านมีผู้เช่าแล้ว เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'House taken, a mistake, or not satisfied? You can get a full refund')} {hx(`ภายใน ${p.holdH} ชม. หลังชำระ เลยกำหนดขอคืนไม่ได้ ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`, `ภายใน ${p.holdH} ชม. หลังชำระ เลยกำหนดขอคืนไม่ได้ ระบบถือว่าตกลงเช่าและขึ้นสถานะเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the house taken.`)}</p>
         <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
       </div>
       {othersList}
@@ -120,14 +120,15 @@ export default function RequestBox(p: Props) {
   );
   if (r?.status === 'expired' && r.discount_code) return (
     <>
-      <div className="alert"><b>{hx('การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว', 'This booking was cancelled because the room is no longer available', 'การจองนี้ถูกยกเลิก เพราะบ้านไม่ว่างแล้ว', 'This booking was cancelled because the house is no longer available')}</b><br />{t(`ทีมงานจะคืนค่าจอง ${baht(r.student_fee)} บาทเต็มจำนวน ติดตามได้ที่`, `Our team will refund the full ฿${baht(r.student_fee)}. Track it on`)} <Link href="/support">{t('ขอความช่วยเหลือ', 'Help')}</Link></div>
+      <div className="alert"><b>{hx('การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว', 'This booking was cancelled because the room is no longer available', 'การจองนี้ถูกยกเลิก เพราะบ้านไม่ว่างแล้ว', 'This booking was cancelled because the house is no longer available')}</b><br />{t(`กดขอคืนค่าจอง ${baht(r.student_fee)} บาทเต็มจำนวนได้เลย (เลือกเหตุผล "ห้องเต็ม/ไม่ว่างแล้ว")`, `Request your full ฿${baht(r.student_fee)} refund (choose the reason "room taken").`)}</div>
+      <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center', marginTop: 8 }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน', 'Request refund')}</Link>
       {othersList}
     </>
   );
 
   if (r?.status === 'stpay') return (
     <div>
-      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} />
+      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} holdH={p.holdH} />
       {!p.pendingSlip && (
         <div style={{ marginTop: 10 }}>
           <label htmlFor="cr">{t('ไม่จองแล้ว? เลือกเหตุผลเพื่อยกเลิก (ยังไม่ได้โอน)', 'Changed your mind? Pick a reason to cancel (before paying)')}</label>
@@ -159,6 +160,7 @@ export default function RequestBox(p: Props) {
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
   const book = async () => {
     if (!f.nick.trim() || !f.phone.trim() || !f.line.trim() || !f.ok) return setErr(t('กรอกชื่อเล่น เบอร์โทร LINE ID แล้วติ๊กช่องยินยอมก่อน', 'Fill in nickname, phone and LINE ID, then tick the consent box.'));
+    if (!f.ack) return setErr(t(`ติ๊กรับทราบระยะเวลาการจอง ${p.holdH} ชม. ก่อน`, `Please confirm you understand the ${p.holdH}-hour booking period`));
     setErr(''); setBusy(true);
     const { error } = await sb.rpc('create_request', { p_room_id: p.roomId, p_nickname: f.nick, p_phone: f.phone, p_line: f.line, p_move: null, p_budget: null });
     setBusy(false);
@@ -187,6 +189,7 @@ export default function RequestBox(p: Props) {
           <div className="amt">{t(`${baht(p.fee)} บาท`, `฿${baht(p.fee)}`)}</div>
           <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{p.ratePct}% {p.resale ? t('ของมูลค่าสัญญา', 'of the lease price') : p.house ? t('ของเงินประกัน', "of the deposit") : t('ของค่าห้องต่อเดือน', 'of monthly rent')} · {t('ยอดนี้ล็อกไว้แล้ว', 'amount locked')}</p>
           <BookingTerms amount={p.fee} resale={p.resale} house={p.house} />
+          <RefundWindowNotice holdH={p.holdH} house={p.house} />
           <p className="note">{t(`กดดำเนินการต่อแล้ว ระบบล็อก${p.house ? 'บ้าน' : 'ห้อง'}ไว้ให้ ${p.payMin} นาที เพื่อสแกน QR ชำระ`, `After you continue, the ${p.house ? 'house' : 'room'} is held for ${p.payMin} minutes while you scan the QR to pay.`)}</p>
 
           <div style={{ borderTop: '1px dashed var(--line)', margin: '12px 0', paddingTop: 12 }}>
@@ -197,6 +200,7 @@ export default function RequestBox(p: Props) {
               <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
             </div>
             <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> {t('ยินยอมให้เจ้าของโพสต์และทีมงานเห็นชื่อเล่น เบอร์ และ LINE หลังชำระค่าจอง', 'I agree that the poster and our team can see my nickname, phone and LINE after I pay')}</label>
+            <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={f.ack} onChange={set('ack')} /> <b>{t(`รับทราบว่าขอคืนเงินได้ภายใน ${p.holdH} ชม. หลังจองสำเร็จ เกินเวลาขอคืนไม่ได้ (ยกเว้นห้องเต็ม/ไม่ว่าง หรือเจ้าของยกเลิก)`, `I understand refunds are only possible within ${p.holdH} h after booking (except if the room is taken/unavailable or the owner cancels)`)}</b></label>
           </div>
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

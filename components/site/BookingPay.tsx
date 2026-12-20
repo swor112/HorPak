@@ -14,6 +14,26 @@ import PromptPayQR from './PromptPayQR';
 const PROMPTPAY = process.env.NEXT_PUBLIC_PROMPTPAY_ID;
 
 /** ข้อความกำกับค่าจอง: แสดงทั้งตอนแจ้งเตือนก่อนจองและหน้า QR */
+/**
+ * กล่องเตือนระยะเวลาการจอง: ขอคืนค่าจองได้ภายใน holdH ชม. หลังจองสำเร็จ (ชำระค่าจอง)
+ * เลยกำหนด = ตกลงเช่า ขอคืนไม่ได้ ยกเว้นห้องเต็ม/ไม่ว่าง หรือเจ้าของยกเลิกการจอง (ตรงกับ open_dispute)
+ */
+export function RefundWindowNotice({ holdH, house = false }: { holdH: number; house?: boolean }) {
+  const { t } = useT();
+  const u = house ? t('บ้าน', 'house') : t('ห้อง', 'room');
+  return (
+    <div className="alert red refund-win" role="note">
+      <b>{t(`ระยะเวลาการจอง ${holdH} ชั่วโมง`, `Booking period: ${holdH} hours`)}</b>
+      <ul>
+        <li>{t(`นับจากเวลาที่จองสำเร็จ (ชำระค่าจองแล้ว ${u}ขึ้น "ติดจอง")`, `Counted from when your booking succeeds (fee paid, the ${u} shows "Reserved")`)}</li>
+        <li>{t(`ขอคืนเงินได้ภายใน ${holdH} ชม. นี้เท่านั้น · `, `Refunds can only be requested within these ${holdH} h. `)}<b>{t('เกินเวลาแล้วขอคืนเงินไม่ได้', 'After that, no refund.')}</b>{t(` ระบบถือว่าตกลงเช่าและเปลี่ยน${u}เป็น "เต็ม"`, ` We treat it as accepted and mark the ${u} "Taken".`)}</li>
+        <li>{t(`ยกเว้น: ${u}เต็มหรือไม่ว่างแล้ว เจ้าของยกเลิกการจอง หรือเงินเข้าตอน${u}ไม่ว่างแล้ว → ขอคืนเงินเต็มจำนวนได้ภายใน 60 วัน`, `Except: the ${u} was taken or unavailable, the owner cancelled your booking, or your payment arrived after the ${u} was gone → full refund within 60 days`)}</li>
+        <li>{t('ขอคืนเงิน: กดปุ่ม "ขอคืนเงิน / แจ้งปัญหา" ที่หน้าการจองของฉันด้วยตัวเอง', 'To get a refund, tap "Request refund / report a problem" on My bookings yourself')}</li>
+      </ul>
+    </div>
+  );
+}
+
 export function BookingTerms({ amount, resale, house = false }: { amount: number; resale: boolean; house?: boolean }) {
   const { t } = useT();
   const what = resale ? t('ค่าสัญญา', 'lease price') : house ? t('ค่าเช่า', 'rent') : t('ค่าห้อง', 'rent');
@@ -23,7 +43,7 @@ export function BookingTerms({ amount, resale, house = false }: { amount: number
       <ul>
         <li>{house ? t('บ้านมีผู้เช่าแล้วหรือเกิดข้อผิดพลาด', 'House taken or something went wrong:') : t('ห้องเต็มหรือเกิดข้อผิดพลาด', 'Room taken or something went wrong:')} <b>{t('คืนเงินเต็มจำนวน', 'full refund')}</b></li>
         {house && <li>{t('บ้านเช่าคิดค่าจองจากเงินประกัน', 'For houses, the fee is based on the deposit')}</li>}
-        <li>{t('ไม่พอใจ ขอคืนเงินได้ที่หน้าขอความช่วยเหลือ', 'Not satisfied? Request a refund on the help page')}</li>
+        <li>{t('ขอคืนเงิน: กดปุ่ม "ขอคืนเงิน" เองที่หน้าการจองของฉัน ภายในเวลาติดจองหลังชำระ เลยกำหนดถือว่าตกลงเช่า', 'Refunds: tap "Request refund" on My bookings within the reservation window after paying; after that the booking counts as accepted')}</li>
         <li>{house ? t('ชำระแล้ว บ้านขึ้น "ติดจอง" และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที', 'Once paid, the house shows "Reserved" and you see the poster\'s phone/LINE right away') : t('ชำระแล้ว ห้องขึ้น "ติดจอง" และเห็นเบอร์/LINE ของเจ้าของโพสต์ทันที', 'Once paid, the room shows "Reserved" and you see the poster\'s phone/LINE right away')}</li>
       </ul>
     </div>
@@ -37,13 +57,13 @@ function useLeft(until: string) {
 }
 const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-type Props = { requestId: number; amount: number; deadline: string; uid: string; resale: boolean; house?: boolean; pending?: boolean };
+type Props = { requestId: number; amount: number; deadline: string; uid: string; resale: boolean; house?: boolean; pending?: boolean; holdH?: number };
 
 /**
  * หน้าชำระค่าจอง: QR พร้อมเพย์ยอดที่ล็อกไว้ → แนบสลิป → ระบบตรวจกับ SlipOK
  * ผ่าน = จองสำเร็จทันที · ตรวจอัตโนมัติไม่ได้ = ส่งให้ทีมงานตรวจ · ยอดจริงฐานข้อมูลเป็นคนคิด หน้าเว็บแค่แสดง
  */
-export default function BookingPay({ requestId, amount, deadline, uid, resale, house = false, pending }: Props) {
+export default function BookingPay({ requestId, amount, deadline, uid, resale, house = false, pending, holdH = 72 }: Props) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
@@ -123,13 +143,14 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
       <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{resale ? t('3% ของมูลค่าสัญญา', '3% of the lease price') : house ? t('3% ของเงินประกัน', '3% of the deposit') : t('3% ของค่าห้องต่อเดือน', '3% of monthly rent')} · {t('ยอดล็อกไว้แล้ว', 'amount locked')}</p>
       {left > 0
         ? <div className="alert lock-a" style={{ textAlign: 'center' }}>{house ? t('ล็อกบ้านไว้ให้คุณ ชำระภายใน', 'House held for you. Pay within') : t('ล็อกห้องไว้ให้คุณ ชำระภายใน', 'Room held for you. Pay within')} <b>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
-        : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you get a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างคืนเงินเต็มจำนวน', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you get a full refund.')}</div>}
+        : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you can request a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you can request a full refund.')}</div>}
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>
         {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> ({t('หอชัวร์', 'HorSure')})</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
         <br />{t('โอนยอด', 'Transfer exactly')} <b style={{ color: 'var(--ink)' }}>{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</b> {t('พอดี ไม่ปัดเศษ', 'with no rounding')}
       </p>
       <BookingTerms amount={amount} resale={resale} house={house} />
+      <RefundWindowNotice holdH={holdH} house={house} />
       <label htmlFor={`slip-${requestId}`}>{t('โอนแล้วแนบสลิปตรงนี้', 'After paying, attach your slip here')}</label>
       <input id={`slip-${requestId}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { setSlip(e.target.files?.[0] ?? null); setErr(''); }} />
       <p className="note">{t('ระบบตรวจสลิปอัตโนมัติ (SlipOK) ใช้สลิปตัวจริงจากแอปธนาคารที่เห็น QR ครบ', 'Slips are checked automatically (SlipOK). Use the original slip from your banking app with the full QR visible.')}</p>
