@@ -7,7 +7,7 @@ import { errText } from '@/lib/db';
 import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
-import { SERVICES, SERVICE_KEYS, type ServiceKey } from '@/lib/services';
+import { DEFAULT_CATEGORIES, activeCategories, catName, catOf, catSub, type ServiceCategory, type ServiceKey } from '@/lib/services';
 
 export type JoinIn = { service: ServiceKey | ''; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; consent: boolean };
 
@@ -23,18 +23,18 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
 }
 
 /** services = บริการที่สมัครได้ (เปิดรับ และยังไม่ได้สมัคร) · closedZones = โซนที่แอดมินปิดรับ */
-export default function JoinForm({ services, closedZones = [], phone, line }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string }) {
+export default function JoinForm({ services, closedZones = [], phone, line, cats = DEFAULT_CATEGORIES }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string; cats?: ServiceCategory[] }) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
-  const free = SERVICE_KEYS.filter((k) => services.includes(k));
+  const free = activeCategories(cats).map((c) => c.key).filter((k) => services.includes(k));
   const areas = Object.entries(AREAS).map(([k, a]) => [k, { n: a.n, z: (a.z as readonly string[]).filter((z) => !closedZones.includes(z)) }] as const).filter(([, a]) => a.z.length > 0);
   const [f, setF] = useState<JoinIn>({ service: free.length === 1 ? free[0] : '', name: '', detail: '', price: '', zones: [], phone, line, consent: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   const set = <K extends keyof JoinIn>(k: K, v: JoinIn[K]) => { setF({ ...f, [k]: v }); setErr(''); };
-  const svc = (k: ServiceKey) => (lang === 'en' ? SERVICES[k].en : SERVICES[k].th);
+  const svc = (k: ServiceKey) => catName(catOf(cats, k), lang, k);
 
   const submit = async () => {
     const miss = joinMissing(f, t);
@@ -59,7 +59,7 @@ export default function JoinForm({ services, closedZones = [], phone, line }: { 
       <div className="who" role="radiogroup" aria-label={t('หมวดบริการ', 'Service category')}>
         {free.map((k) => (
           <button key={k} type="button" role="radio" aria-checked={f.service === k} className={f.service === k ? 'on' : undefined} onClick={() => set('service', k)}>
-            <b>{svc(k)}</b><span>{lang === 'en' ? SERVICES[k].sub[1] : SERVICES[k].sub[0]}</span>
+            <b>{svc(k)}</b><span>{catSub(catOf(cats, k), lang)}</span>
           </button>
         ))}
       </div>

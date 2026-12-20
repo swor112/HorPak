@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n-server';
-import { getSettings } from '@/lib/public-cache';
+import { getServiceCategoriesSafe, getSettings } from '@/lib/public-cache';
 import { fmtTimeL, place } from '@/lib/i18n';
-import { SERVICES, openPartnerServices, type ServiceKey } from '@/lib/services';
+import { catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
 import JoinForm from './JoinForm';
 
 export const dynamic = 'force-dynamic';
@@ -17,19 +17,19 @@ type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; ph
   review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null };
 
 /**
- * สมัครเป็นพาร์ทเนอร์บริการเสริม (รับย้ายหอ / ทำความสะอาด / ซักผ้า)
+ * สมัครเป็นพาร์ทเนอร์บริการเสริม (หมวดที่แอดมินเปิดรับ)
  * ขั้นตอน: เข้าสู่ระบบ → ยืนยันตัวตน (/verify?kind=partner) → กรอกใบสมัคร → แอดมินตรวจแล้วเปิดแสดง
  * แอดมินเปิด/ปิดรับสมัครได้ที่หน้าแอดมิน > บริการเสริม · เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
 export default async function JoinPage() {
-  const [{ sb, user, profile }, { lang, t }, s] = await Promise.all([getMe(), getT(), getSettings().catch(() => null)]);
+  const [{ sb, user, profile }, { lang, t }, s, cats] = await Promise.all([getMe(), getT(), getSettings().catch(() => null), getServiceCategoriesSafe()]);
   const closedZones = s?.partner_zones_closed ?? [];
-  const openSvc = openPartnerServices(s);
+  const openSvc = openPartnerServices(s, cats);
   const open = openSvc.length > 0;
   const mine = user ? (((await sb.rpc('my_service_partners')).data ?? []) as Mine[]) : [];
   const status: string = profile?.verify_status ?? 'none';
   const banned = !!profile?.banned_at;
-  const svc = (k: ServiceKey) => (lang === 'en' ? SERVICES[k].en : SERVICES[k].th);
+  const svc = (k: ServiceKey) => catName(catOf(cats, k), lang, k);
   // ใบสมัครที่ไม่ผ่าน สมัครบริการเดิมใหม่ได้
   const taken = mine.filter((m) => m.review_status !== 'rejected').map((m) => m.service);
   const canApply = openSvc.filter((k) => !taken.includes(k));
@@ -41,8 +41,8 @@ export default async function JoinPage() {
     <div className="wrap form" style={{ maxWidth: 640 }}>
       <h1>{t('สมัครเป็นพาร์ทเนอร์บริการเสริม', 'Become a service partner')}</h1>
       <p className="note" style={{ marginBottom: 14 }}>
-        {t('รับย้ายหอ ทำความสะอาดห้อง หรือรับซักผ้า ในมหาสารคาม · หอชัวร์ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ',
-          'Moving, room cleaning or laundry in Maha Sarakham. HorSure charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.')}
+        {t(`${cats.map((c) => c.th).join(' ')} ในมหาสารคาม · หอชัวร์ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
+          `${cats.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. HorSure charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
       </p>
 
       <ol className="join-steps">
@@ -84,7 +84,7 @@ export default async function JoinPage() {
       ) : canApply.length === 0 ? (
         mine.length ? null : <div className="alert">{t('ตอนนี้ไม่มีบริการที่เปิดรับสมัคร', 'No services are open for sign-up right now.')}</div>
       ) : (
-        <JoinForm services={canApply} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} />
+        <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} />
       )}
     </div>
   );

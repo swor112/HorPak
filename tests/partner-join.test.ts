@@ -123,7 +123,8 @@ describe('migration 09: เก็บประวัติ 1 ปีตามน�
 
 describe('openPartnerServices', () => {
   it('ปิดรับ → ว่าง · เปิดรับ → เฉพาะบริการที่ไม่ได้ปิด · ปิดทุกโซน → ว่าง', async () => {
-    const { openPartnerServices, SERVICE_KEYS } = await import('@/lib/services');
+    const { openPartnerServices, DEFAULT_CATEGORIES } = await import('@/lib/services');
+    const SERVICE_KEYS = DEFAULT_CATEGORIES.map((c) => c.key);
     const { AREAS } = await import('@/lib/config');
     expect(openPartnerServices({ partner_signup_open: false })).toEqual([]);
     expect(openPartnerServices(null)).toEqual([]);
@@ -131,6 +132,13 @@ describe('openPartnerServices', () => {
     expect(openPartnerServices({ partner_signup_open: true, partner_services_closed: ['move'] })).not.toContain('move');
     const all = Object.values(AREAS).flatMap((a) => [...(a.z as readonly string[])]);
     expect(openPartnerServices({ partner_signup_open: true, partner_zones_closed: all })).toEqual([]);
+  });
+  it('หมวดที่แอดมินเพิ่มเอง เปิดรับได้ · หมวดที่ปิดอยู่ไม่เปิดรับ', async () => {
+    const { openPartnerServices, DEFAULT_CATEGORIES } = await import('@/lib/services');
+    const cats = [...DEFAULT_CATEGORIES, { ...DEFAULT_CATEGORIES[0], key: 'aircon', th: 'ล้างแอร์', sort: 5 }, { ...DEFAULT_CATEGORIES[0], key: 'old', active: false }];
+    const open = openPartnerServices({ partner_signup_open: true }, cats);
+    expect(open[0]).toBe('aircon');
+    expect(open).not.toContain('old');
   });
 });
 

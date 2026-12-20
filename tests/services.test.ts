@@ -1,15 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { SERVICE_KEYS, isServiceKey, lineUrl, telUrl } from '@/lib/services';
+import { DEFAULT_CATEGORIES, activeCategories, catIcon, catName, catPriceText, catPhotoUrl, isServiceKey, lineUrl, telUrl } from '@/lib/services';
 
 describe('บริการเสริม', () => {
-  it('มี 3 บริการ: ย้ายหอ ทำความสะอาด ซักผ้า', () => {
-    expect(SERVICE_KEYS).toEqual(['move', 'clean', 'laundry']);
+  it('หมวดตั้งต้น 3 หมวด: ย้ายหอ ทำความสะอาด ซักผ้า (ตรงกับ migration)', () => {
+    expect(DEFAULT_CATEGORIES.map((c) => c.key)).toEqual(['move', 'clean', 'laundry']);
   });
-  it('isServiceKey กันค่าแปลก', () => {
+  it('isServiceKey กันค่าแปลก และรู้จักหมวดที่แอดมินเพิ่ม', () => {
     expect(isServiceKey('clean')).toBe(true);
     expect(isServiceKey('toString')).toBe(false);
     expect(isServiceKey('rent')).toBe(false);
     expect(isServiceKey(undefined)).toBe(false);
+    expect(isServiceKey('aircon', [...DEFAULT_CATEGORIES, { ...DEFAULT_CATEGORIES[0], key: 'aircon' }])).toBe(true);
+  });
+  it('เรียงตามลำดับ และซ่อนหมวดที่ปิด', () => {
+    const cats = [{ ...DEFAULT_CATEGORIES[2], sort: 1 }, { ...DEFAULT_CATEGORIES[0], active: false }, DEFAULT_CATEGORIES[1]];
+    expect(activeCategories(cats).map((c) => c.key)).toEqual(['laundry', 'clean']);
+  });
+  it('ราคาเริ่มต้น · ไม่ตั้ง = ไม่แสดง', () => {
+    expect(catPriceText({ price_from: 1500 }, 'th')).toBe('เริ่มต้น 1,500 บาท');
+    expect(catPriceText({ price_from: 1500 }, 'en')).toBe('From ฿1,500');
+    expect(catPriceText({ price_from: null }, 'th')).toBeNull();
+  });
+  it('ไอคอนแปลก → sparkles · ชื่ออังกฤษว่าง → ใช้ไทย · ไม่มีรูป → null', () => {
+    expect(catIcon({ icon: '<script>' })).toBe('sparkles');
+    expect(catIcon({ icon: 'truck' })).toBe('truck');
+    expect(catName({ th: 'ล้างแอร์', en: '' }, 'en')).toBe('ล้างแอร์');
+    expect(catPhotoUrl(null)).toBeNull();
+    expect(catPhotoUrl('services/aircon-1766200000000.jpg')).toContain('/storage/v1/object/public/site-assets/services/aircon-1766200000000.jpg');
   });
   it('ลิงก์ LINE แยกบัญชีทางการกับส่วนตัว', () => {
     expect(lineUrl('@horsure')).toBe('https://line.me/R/ti/p/%40horsure');

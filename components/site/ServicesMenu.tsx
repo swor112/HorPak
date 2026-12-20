@@ -5,10 +5,10 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Icon from './Icon';
 import { useT } from './LangProvider';
-import { SERVICES, SERVICE_KEYS } from '@/lib/services';
+import { DEFAULT_CATEGORIES, catIcon, catName, type ServiceCategory } from '@/lib/services';
 
-/** ปุ่มบริการเสริมบนแถบหัวเว็บ: กดแล้วมีเมนู ย้ายของ / ทำความสะอาด / ซักผ้า · ปิดเองเมื่อกดข้างนอก กด Esc หรือเปลี่ยนหน้า */
-export default function ServicesMenu() {
+/** ปุ่มบริการเสริมบนแถบหัวเว็บ: กดแล้วมีเมนูหมวดบริการ (แอดมินตั้งเอง) · ปิดเองเมื่อกดข้างนอก กด Esc หรือเปลี่ยนหน้า */
+export default function ServicesMenu({ cats = DEFAULT_CATEGORIES }: { cats?: ServiceCategory[] }) {
   const { lang, t } = useT();
   const ref = useRef<HTMLDetailsElement>(null);
   const path = usePathname();
@@ -32,9 +32,9 @@ export default function ServicesMenu() {
         <Icon name="truck" /><span>{t('บริการเสริม', 'Services')}</span>
       </summary>
       <div className="acct-menu svc-dd">
-        {SERVICE_KEYS.map((k) => (
-          <Link key={k} href={`/services?type=${k}`} className="am-i" onClick={() => ref.current?.removeAttribute('open')}>
-            <Icon name={SERVICES[k].icon} /><span>{lang === 'en' ? SERVICES[k].en : SERVICES[k].th}</span>
+        {cats.map((c) => (
+          <Link key={c.key} href={`/services?type=${encodeURIComponent(c.key)}`} className="am-i" onClick={() => ref.current?.removeAttribute('open')}>
+            <Icon name={catIcon(c)} /><span>{catName(c, lang)}</span>
           </Link>
         ))}
         <Link href="/services" className="am-i svc-all" onClick={() => ref.current?.removeAttribute('open')}><Icon name="right" /><span>{t('ดูบริการทั้งหมด', 'All services')}</span></Link>

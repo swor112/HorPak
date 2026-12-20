@@ -17,6 +17,7 @@ vi.mock('@/lib/supabase/client', () => ({
 vi.mock('@/lib/refresh-cache', () => ({ refreshAll: () => refreshAll() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: routerRefresh }) }));
 
+import { DEFAULT_CATEGORIES } from '@/lib/services';
 import ServiceAdmin, { ownerOk, partnerState, type PartnerAccount, type SignupConfig } from '@/app/(site)/admin/ServiceAdmin';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,9 +33,9 @@ const mount = async (items: PartnerAccount[] = [], signup: SignupConfig = CLOSED
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(<ServiceAdmin items={items} signup={signup} />); });
+  await act(async () => { root!.render(<ServiceAdmin items={items} signup={signup} cats={DEFAULT_CATEGORIES} />); });
 };
-const btn = (text: string) => [...(host!.querySelector('.modal.on') ?? host!).querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text))!;
+const btn = (text: string) => [...(host!.querySelector('.svc-pmodal.on') ?? host!).querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text))!;
 const chk = (text: string) => [...host!.querySelectorAll('label')].find((l) => l.textContent?.trim() === text)?.querySelector<HTMLInputElement>('input[type=checkbox]') ?? null;
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); await flush(); };
 const type = async (el: HTMLInputElement, v: string) => {
@@ -44,7 +45,7 @@ const type = async (el: HTMLInputElement, v: string) => {
   });
 };
 const errBox = () => host!.querySelector('.err')?.textContent ?? '';
-const modalOpen = () => !!host!.querySelector('.modal.on');
+const modalOpen = () => !!host!.querySelector('.svc-pmodal.on');
 
 const row = (o: Partial<PartnerAccount> = {}): PartnerAccount => ({
   id: 7, service: 'clean', name: 'แม่บ้านพี่นุ่น', detail: 'ทำความสะอาด', price_text: '300 บาท', zones: ['ท่าขอนยาง', 'หน้าป้าย'],
@@ -111,16 +112,16 @@ describe('ServiceAdmin: ตรวจสอบข้อมูลการสม�
   it('มีใบสมัครรอตรวจ → เปิดหน้ามาที่หมวด "รอตรวจ" และนับจำนวน', async () => {
     await mount([row(), row({ id: 8, name: 'ขนย้ายพี่เอก', service: 'move', review_status: 'approved', active: true })]);
     expect(host!.textContent).toContain('รอตรวจ 1');
-    expect(host!.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(host!.querySelectorAll('.svc-partners tbody tr')).toHaveLength(1);
     await click(btn('ทั้งหมด'));
-    expect(host!.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(host!.querySelectorAll('.svc-partners tbody tr')).toHaveLength(2);
   });
 
   it('กด "ตรวจสอบข้อมูล" → เห็นข้อมูลใบสมัครและบัญชี แล้วอนุมัติได้', async () => {
     await mount([row()]);
     await click(btn('ตรวจสอบข้อมูล'));
     expect(modalOpen()).toBe(true);
-    const m = host!.querySelector('.modal')!.textContent!;
+    const m = host!.querySelector('.svc-pmodal')!.textContent!;
     expect(m).toContain('นุ่น ใจดี');
     expect(m).toContain('ท่าขอนยาง, หน้าป้าย');
     expect(m).toContain('@nun');

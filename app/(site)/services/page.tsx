@@ -3,8 +3,8 @@ import Icon from '@/components/site/Icon';
 import { getT } from '@/lib/i18n-server';
 import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
-import { getServicePartners, getSettings } from '@/lib/public-cache';
-import { SERVICES, SERVICE_KEYS, isServiceKey, lineUrl, telUrl, type ServicePartner } from '@/lib/services';
+import { getServiceCategoriesSafe, getServicePartners, getSettings } from '@/lib/public-cache';
+import { catIcon, catName, catOf, catPhotoUrl, catPriceText, catSub, isServiceKey, lineUrl, telUrl, type ServicePartner } from '@/lib/services';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,18 +13,19 @@ export async function generateMetadata() {
   return { title: t('บริการเสริม · หอชัวร์ มหาสารคาม', 'Extra services · HorSure Maha Sarakham') };
 }
 
-/** บริการเสริม: รับย้ายหอ / ทำความสะอาดห้อง / ซักผ้า · ทีมงานคัดพาร์ทเนอร์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง เว็บไม่เก็บค่านายหน้า */
+/** บริการเสริม: หมวดที่แอดมินตั้ง (รูป ราคาเริ่มต้น) · ทีมงานคัดพาร์ทเนอร์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง เว็บไม่เก็บค่านายหน้า */
 export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ type?: string; zone?: string }> }) {
   const [{ type, zone: zq }, { lang, t }] = await Promise.all([searchParams, getT()]);
-  const sel = isServiceKey(type) ? type : null;
   let error = false;
-  const [all, s] = await Promise.all([getServicePartners().catch(() => { error = true; return [] as ServicePartner[]; }), getSettings().catch(() => null)]);
+  const [all, s, cats] = await Promise.all([getServicePartners().catch(() => { error = true; return [] as ServicePartner[]; }), getSettings().catch(() => null), getServiceCategoriesSafe()]);
+  const sel = isServiceKey(type, cats) ? type : null;
   const joinOpen = !!s?.partner_signup_open;
   const zones: string[] = Object.values(AREAS).flatMap((a) => [...a.z]);
   const zone = zq && zones.includes(zq) ? zq : null;
-  const shown = all.filter((p) => (!sel || p.service === sel) && (!zone || (p.zones ?? []).includes(zone)));
+  // พาร์ทเนอร์ในหมวดที่ปิดอยู่ ไม่แสดง
+  const shown = all.filter((p) => catOf(cats, p.service) && (!sel || p.service === sel) && (!zone || (p.zones ?? []).includes(zone)));
   const href = (s: string | null, z: string | null) => { const q = new URLSearchParams(); if (s) q.set('type', s); if (z) q.set('zone', z); const v = `${q}`; return v ? `/services?${v}` : '/services'; };
-  const name = (k: keyof typeof SERVICES) => (lang === 'en' ? SERVICES[k].en : SERVICES[k].th);
+  const name = (k: string) => catName(catOf(cats, k), lang, k);
 
   return (
     <div className="wrap svc-page">
@@ -32,13 +33,16 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       <p className="note">{t('พาร์ทเนอร์ที่ทีมหอชัวร์คัดเลือกมาให้ ติดต่อพาร์ทเนอร์ได้โดยตรง ไม่มีค่าจองหรือค่าธรรมเนียมผ่านเว็บ', 'Partners hand-picked by the HorSure team. Contact them directly, no booking fee through the site.')}</p>
 
       <div className="svc-cats">
-        {SERVICE_KEYS.map((k) => {
-          const on = sel === k;
+        {cats.map((c) => {
+          const on = sel === c.key;
+          const img = catPhotoUrl(c.photo_path);
+          const price = catPriceText(c, lang);
           return (
-            <Link key={k} href={href(on ? null : k, zone)} className={`svc-cat${on ? ' on' : ''}`} aria-current={on ? 'true' : undefined}>
-              <span className="si"><Icon name={SERVICES[k].icon} size={24} /></span>
-              <b>{name(k)}</b>
-              <small>{lang === 'en' ? SERVICES[k].sub[1] : SERVICES[k].sub[0]}</small>
+            <Link key={c.key} href={href(on ? null : c.key, zone)} className={`svc-cat${on ? ' on' : ''}${img ? ' has-img' : ''}`} aria-current={on ? 'true' : undefined}>
+              {img ? <img className="svc-img" src={img} alt="" loading="lazy" width={320} height={180} /> : <span className="si"><Icon name={catIcon(c)} size={24} /></span>}
+              <b>{catName(c, lang)}</b>
+              <small>{catSub(c, lang)}</small>
+              {price && <span className="svc-price">{price}</span>}
             </Link>
           );
         })}
@@ -69,12 +73,12 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
         {shown.map((p) => (
           <div key={p.id} className="svc-card">
             <div className="svc-top">
-              <span className="si"><Icon name={SERVICES[p.service].icon} size={20} /></span>
+              <span className="si"><Icon name={catIcon(catOf(cats, p.service))} size={20} /></span>
               <div><h3>{p.name}</h3><span className="pill">{name(p.service)}</span><span className="svc-ok"><Icon name="shield" size={14} />{t('ยืนยันตัวตนแล้ว', 'ID verified')}</span></div>
             </div>
             {p.detail && <p className="svc-d">{p.detail}</p>}
             <div className="facts">
-              {p.price_text && <span><i>{t('ราคา', 'Price')}</i> {p.price_text}</span>}
+              {(p.price_text || catPriceText(catOf(cats, p.service), lang)) && <span><i>{t('ราคา', 'Price')}</i> {p.price_text || catPriceText(catOf(cats, p.service), lang)}</span>}
               <span><i>{t('โซนที่ให้บริการ', 'Serves')}</i> {(p.zones ?? []).map((z) => place(lang, z)).join(', ')}</span>
             </div>
             <div className="svc-act">

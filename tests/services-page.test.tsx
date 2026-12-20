@@ -11,7 +11,9 @@ let lang: 'th' | 'en' = 'th';
 vi.mock('@/lib/public-cache', () => ({
   getServicePartners: () => (loadFail ? Promise.reject(new Error('down')) : Promise.resolve(partners)),
   getSettings: () => Promise.resolve({ partner_signup_open: joinOpen }),
+  getServiceCategoriesSafe: () => Promise.resolve(cats),
 }));
+let cats: import('@/lib/services').ServiceCategory[] = [];
 let joinOpen = false;
 vi.mock('@/lib/i18n-server', async () => {
   const { tr } = await import('@/lib/i18n');
@@ -23,6 +25,7 @@ vi.mock('next/link', async () => {
 });
 
 import ServicesPage from '@/app/(site)/services/page';
+import { DEFAULT_CATEGORIES } from '@/lib/services';
 
 const P = (id: number, service: ServicePartner['service'], name: string, zones: string[]): ServicePartner => ({
   id, service, name, detail: null, price_text: null, zones, phone: '0812345678', line_id: null, sort: id, active: true,
@@ -37,6 +40,7 @@ const render = async (q: { type?: string; zone?: string } = {}) => {
 
 beforeEach(() => {
   loadFail = false; lang = 'th'; joinOpen = false;
+  cats = DEFAULT_CATEGORIES;
   partners = [
     P(1, 'move', 'ขนย้ายพี่เอก', ['ราชภัฏ', 'ท่าขอนยาง']),
     P(2, 'clean', 'แม่บ้านพี่นุ่น', ['ท่าขอนยาง']),
@@ -110,5 +114,27 @@ describe('/services: สมัครพาร์ทเนอร์ + ป้า�
     expect((await render()).html).toContain('href="/services/join"');
     partners = [];
     expect((await render()).html).toContain('href="/services/join"');
+  });
+});
+
+describe('/services: หมวดที่แอดมินตั้ง (รูป ราคาเริ่มต้น เพิ่ม/ปิดหมวด)', () => {
+  it('หมวดใหม่ที่แอดมินเพิ่มแสดงพร้อมรูปและราคาเริ่มต้น', async () => {
+    cats = [...DEFAULT_CATEGORIES, { ...DEFAULT_CATEGORIES[0], key: 'aircon', th: 'ล้างแอร์', en: 'A/C cleaning', photo_path: 'services/aircon-1766200000000.jpg', price_from: 500, sort: 40 }];
+    partners = [...partners, P(9, 'aircon', 'ล้างแอร์ช่างบอล', ['ราชภัฏ'])];
+    const { html, names } = await render({ type: 'aircon' });
+    expect(names).toEqual(['ล้างแอร์ช่างบอล']);
+    expect(html).toContain('ล้างแอร์');
+    expect(html).toContain('services/aircon-1766200000000.jpg');
+    expect(html).toContain('เริ่มต้น 500 บาท');
+  });
+  it('พาร์ทเนอร์ไม่ตั้งราคา → แสดงราคาเริ่มต้นของหมวดแทน', async () => {
+    cats = DEFAULT_CATEGORIES.map((c) => (c.key === 'clean' ? { ...c, price_from: 350 } : c));
+    const { html } = await render({ type: 'clean' });
+    expect(html).toMatch(/ราคา<\/i> เริ่มต้น 350 บาท/);
+  });
+  it('หมวดที่ปิด (ไม่อยู่ในรายการ) → ไม่แสดงพาร์ทเนอร์หมวดนั้น และ type= หมวดนั้นไม่กรอง', async () => {
+    cats = DEFAULT_CATEGORIES.filter((c) => c.key !== 'move');
+    expect((await render()).names).toEqual(['แม่บ้านพี่นุ่น', 'ซักอบพับหน้าป้าย']);
+    expect((await render({ type: 'move' })).names).toEqual(['แม่บ้านพี่นุ่น', 'ซักอบพับหน้าป้าย']);
   });
 });
