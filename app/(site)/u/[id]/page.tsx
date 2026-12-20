@@ -18,7 +18,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, { t }] = await Promise.all([params, getT()]);
   const pf = UUID.test(id) ? await getPublicProfile(id).catch(() => null) : null;
-  return { title: pf ? t(`${pf.name} · รีวิวผู้ลงประกาศ · หอชัวร์`, `${pf.name} · Poster reviews · HorSure`) : t('ไม่พบผู้ลงประกาศ · หอชัวร์', 'Poster not found · HorSure') };
+  const nm = pf?.name?.trim() || t('ผู้ลงประกาศ', 'Poster');
+  return { title: pf ? t(`${nm} · รีวิวผู้ลงประกาศ · หอชัวร์`, `${nm} · Poster reviews · HorSure`) : t('ไม่พบผู้ลงประกาศ · หอชัวร์', 'Poster not found · HorSure') };
 }
 
 /**
@@ -57,7 +58,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       <div className="crumb"><Link href="/">{t('หน้าแรก', 'Home')}</Link> › {t('ผู้ลงประกาศ', 'Poster')}</div>
       {isSubject && <div className="alert ok owner-bar"><span><b>{t('นี่คือหน้าโปรไฟล์ของคุณ', 'This is your profile')}</b> {t('ผู้หาห้องเห็นหน้านี้เมื่อกดชื่อคุณในประกาศ', 'Renters see this page when they tap your name on a listing')}</span><span className="ob-act"><Link className="btn sec" href="/seller">{t('ประกาศของฉัน', 'My listings')}</Link></span></div>}
       <div className="box">
-        <h1 style={{ marginBottom: 4 }}>{pf.name}</h1>
+        <h1 style={{ marginBottom: 4 }}>{pf.name?.trim() || t('ผู้ลงประกาศ', 'Poster')}</h1>
         <div className="note" style={{ margin: '0 0 8px' }}>
           {avg ? <><span className="stars">★</span> <b style={{ color: 'var(--ink)' }}>{avg}</b> · {reviews.length} {t('รีวิว', 'reviews')}</> : t('ยังไม่มีรีวิว', 'No reviews yet')}
           {' · '}{t(`เป็นสมาชิกตั้งแต่ ${since}`, `Member since ${since}`)}

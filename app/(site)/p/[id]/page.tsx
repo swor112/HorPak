@@ -105,7 +105,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 4 }}>{pick(lang, KIND_L[p.kind])} · {p.kind === 'house' ? t(`ว่าง ${available.length} หลัง`, `${available.length} houses free`) : p.kind === 'rent' ? t(`${available.length} ห้องว่าง`, `${available.length} rooms free`) : t(`ห้อง ${rooms[0]?.room_no}`, `Room ${rooms[0]?.room_no}`)}</div>
           <div className="loc" style={{ marginBottom: 8 }}>{t('โซน', '')}{place(lang, p.zone)}, {place(lang, AREAS[p.area].n)}, {place(lang, 'มหาสารคาม')}{p.distance_text ? ` · ${p.distance_text}` : ''}</div>
           <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>{t('เปิดแผนที่', 'Open map')}</a>
-          <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <Link href={`/u/${p.owner_id}`}><b>{p.poster_name}</b></Link>
+          <div className="note" style={{ margin: '8px 0' }}>{t('ผู้ลงประกาศ:', 'Posted by:')} <Link href={`/u/${p.owner_id}`}><b>{p.poster_name?.trim() || t('ดูโปรไฟล์', 'View profile')}</b></Link>
             {stars ? <> · <span className="stars">★</span> <b style={{ color: 'var(--ink)' }}>{stars}</b> <Link href={`/u/${p.owner_id}#reviews`}>({reviews.length} {t('รีวิว', 'reviews')})</Link></> : <> · {t('ยังไม่มีรีวิว', 'no reviews yet')}</>}</div>
           <div className="badges" style={{ padding: 0 }}>
             {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
