@@ -11,6 +11,7 @@ import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import { useT } from '@/components/site/LangProvider';
 import { cleanRoomPhotos } from '@/lib/image';
+import { SERVICES, openPartnerServices } from '@/lib/services';
 
 
 /** ลงประกาศ: เจ้าของหอใส่ได้หลายห้องในโพสต์เดียว (แต่ละห้องตั้งราคาเอง) · ขายต่อสัญญา 1 ห้อง */
@@ -59,6 +60,8 @@ function PostForm() {
       <div className="alert red"><b>{tx('บัญชีถูกระงับ', 'Account suspended')}</b> {tx('ลงประกาศไม่ได้', 'cannot post')} <Link href="/support">{tx('คุยกับทีมงาน', 'Talk to our team')}</Link></div></div>
   );
 
+  const partnerSvc = openPartnerServices(s);
+
   if (!kind) return (
     <div className="wrap form">
       <h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
@@ -67,6 +70,9 @@ function PostForm() {
         <button type="button" onClick={() => setKind('rent')}><b>{tx('เจ้าของหอ', 'Dorm owner')}</b><em>{tx(`ลงฟรี · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ผ่านเว็บ แล้วห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน`, `Free · bookers pay a ${pct(s.booking_rate)}% fee online, the room shows reserved, and you both see each other's phone and LINE`)}</em></button>
         <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกัน ผ่านเว็บ`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee of the deposit online`)}</em></button>
         <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
+        {partnerSvc.length > 0 && (
+          <Link href="/services/join"><b>{tx('บริการเสริม', 'Extra services')}</b><em>{tx(`สมัครฟรี ไม่มีค่าบริการ · ${partnerSvc.map((k) => SERVICES[k].th).join(' ')} · ยืนยันตัวตนก่อนแสดงบนเว็บ`, `Free, no fees · ${partnerSvc.map((k) => SERVICES[k].en).join(', ')} · verify your identity before going live`)}</em></Link>
+        )}
       </div>
     </div>
   );

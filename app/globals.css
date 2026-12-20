@@ -167,8 +167,8 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
 .alert.lock-a{background:light-dark(#eef2ff,#1c2240);color:light-dark(#2f3da8,#b4bfff)}
 .cnt-b.red{background:#d32f2f}
 .who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}@media(max-width:600px){.who{grid-template-columns:minmax(0,1fr)}}
-.who button,.paych button{display:flex;flex-direction:column;gap:4px;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:16px;font:inherit;cursor:pointer}
-.who button:hover,.paych button:hover{border-color:var(--p)}.who b,.paych b{font-size:16px}.who span,.paych span{font-size:14px;color:var(--mute)}.who em{font-style:normal;font-size:13px;color:var(--p);font-weight:500;margin-top:4px}
+.who button,.who a,.paych button{display:flex;flex-direction:column;gap:4px;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:16px;font:inherit;cursor:pointer}
+.who button:hover,.who a:hover,.paych button:hover{border-color:var(--p)}.who b,.paych b{font-size:16px}.who span,.paych span{font-size:14px;color:var(--mute)}.who em{font-style:normal;font-size:13px;color:var(--p);font-weight:500;margin-top:4px}
 .paych{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:600px){.paych{grid-template-columns:minmax(0,1fr)}}
 .paych button.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 10%,var(--card))}
 .whobar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-weight:600}.whobar .btn{min-height:36px;padding:6px 12px;font-size:14px}
@@ -327,7 +327,7 @@ a.btn{text-decoration:none}
 /* ปุ่ม Google */
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#1f1f1f;font:inherit;font-weight:600;cursor:pointer}
 .gbtn:hover{background:#f7f8fa}.gbtn:disabled{opacity:.6;cursor:wait}
-.who button.on{border-color:var(--p)}
+.who a{text-decoration:none}.who button.on{border-color:var(--p)}
 /* ค่าจองห้อง: ข้อความกำกับ (ใช้ลดค่าห้องได้ · คืนเงินเต็มจำนวน) */
 .bterms{border:1px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;color:var(--ink)}
 .bterms .hl{display:grid;gap:2px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px dashed color-mix(in srgb,var(--ok) 50%,transparent)}

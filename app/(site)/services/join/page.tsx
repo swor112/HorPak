@@ -3,8 +3,7 @@ import { getMe } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n-server';
 import { getSettings } from '@/lib/public-cache';
 import { fmtTimeL, place } from '@/lib/i18n';
-import { SERVICES, SERVICE_KEYS, type ServiceKey } from '@/lib/services';
-import { AREAS } from '@/lib/config';
+import { SERVICES, openPartnerServices, type ServiceKey } from '@/lib/services';
 import JoinForm from './JoinForm';
 
 export const dynamic = 'force-dynamic';
@@ -24,11 +23,9 @@ type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; ph
  */
 export default async function JoinPage() {
   const [{ sb, user, profile }, { lang, t }, s] = await Promise.all([getMe(), getT(), getSettings().catch(() => null)]);
-  const closedSvc = s?.partner_services_closed ?? [];
   const closedZones = s?.partner_zones_closed ?? [];
-  const openSvc = SERVICE_KEYS.filter((k) => !closedSvc.includes(k));
-  const anyZone = Object.values(AREAS).some((a) => (a.z as readonly string[]).some((z) => !closedZones.includes(z)));
-  const open = !!s?.partner_signup_open && openSvc.length > 0 && anyZone;
+  const openSvc = openPartnerServices(s);
+  const open = openSvc.length > 0;
   const mine = user ? (((await sb.rpc('my_service_partners')).data ?? []) as Mine[]) : [];
   const status: string = profile?.verify_status ?? 'none';
   const banned = !!profile?.banned_at;
