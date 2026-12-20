@@ -13,7 +13,7 @@ const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', z
 const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', zones: p.zones ?? [],
   phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active, consent: !!p.consent_at });
 
-/** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
+/** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
 export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
