@@ -5,7 +5,7 @@ import type { IconName } from '@/components/site/Icon';
  * เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง
  */
 export const SERVICES = {
-  move: { th: 'รับย้ายของ', en: 'Moving', icon: 'truck', sub: ['ขนของย้ายหอ ย้ายบ้าน', 'Move your stuff between dorms or houses'] },
+  move: { th: 'รับย้ายหอ', en: 'Moving', icon: 'truck', sub: ['ขนของย้ายหอ ย้ายบ้าน', 'Move your stuff between dorms or houses'] },
   clean: { th: 'ทำความสะอาดห้อง', en: 'Room cleaning', icon: 'sparkles', sub: ['ทำความสะอาดก่อนเข้าอยู่ หรือก่อนย้ายออก', 'Clean before moving in or out'] },
   laundry: { th: 'รับซักผ้า', en: 'Laundry', icon: 'shirt', sub: ['ซัก อบ พับ รับส่งถึงที่พัก', 'Wash, dry, fold, pickup & delivery'] },
 } as const satisfies Record<string, { th: string; en: string; icon: IconName; sub: readonly [string, string] }>;

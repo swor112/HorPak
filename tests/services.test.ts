@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SERVICE_KEYS, isServiceKey, lineUrl, telUrl } from '@/lib/services';
 
 describe('บริการเสริม', () => {
-  it('มี 3 บริการ: ย้ายของ ทำความสะอาด ซักผ้า', () => {
+  it('มี 3 บริการ: ย้ายหอ ทำความสะอาด ซักผ้า', () => {
     expect(SERVICE_KEYS).toEqual(['move', 'clean', 'laundry']);
   });
   it('isServiceKey กันค่าแปลก', () => {

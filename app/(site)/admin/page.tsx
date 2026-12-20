@@ -21,6 +21,7 @@ import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
+import { TERMS_DEFAULT } from '@/lib/terms-default';
 import Overview, { PERIODS, type Dash } from './Overview';
 import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
@@ -76,7 +77,7 @@ const GROUPS: { name: string; tabs: [string, string, IconName][] }[] = [
   { name: 'งานที่ต้องตรวจ', tabs: [['verify', 'ตรวจตัวตน', 'shield'], ['pay', 'ตรวจสลิป', 'bolt'], ['bookings', 'การจอง', 'calendar'], ['reports', 'รายงานประกาศ', 'megaphone'], ['disputes', 'ข้อพิพาท', 'swap'], ['support', 'ข้อความช่วยเหลือ', 'chat']] },
   { name: 'ข้อมูลบนเว็บ', tabs: [['posts', 'ประกาศ', 'building'], ['users', 'ผู้ใช้', 'user'], ['reviews', 'รีวิว', 'sparkles']] },
   { name: 'ส่งข่าวถึงผู้ใช้', tabs: [['notify', 'ส่งแจ้งเตือน', 'bell']] },
-  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['services', 'บริการเสริม', 'truck'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายความเป็นส่วนตัว', 'news']] },
+  { name: 'ตั้งค่าเว็บ', tabs: [['settings', 'ตั้งค่าระบบ', 'filter'], ['theme', 'หน้าตาเว็บ', 'sun'], ['amenities', 'สิ่งอำนวยความสะดวก', 'list'], ['services', 'บริการเสริม', 'truck'], ['terms', 'คำต้องห้าม', 'shield'], ['policy', 'นโยบายและเงื่อนไข', 'news']] },
   { name: 'ความเป็นส่วนตัวและประวัติ', tabs: [['pdpa', 'ข้อมูลส่วนบุคคล', 'userplus'], ['log', 'ประวัติแอดมิน', 'refresh']] },
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
@@ -171,18 +172,25 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'policy') {
-    const { data: pg } = await sb.from('site_pages').select('body').eq('key', 'privacy').maybeSingle();
+    const { data: pgs } = await sb.from('site_pages').select('key,body').in('key', ['privacy', 'terms']);
+    const pv = pgs?.find((x) => x.key === 'privacy')?.body as string | undefined;
+    const tm = pgs?.find((x) => x.key === 'terms')?.body as string | undefined;
     body = (
-      <div className="box"><h2>นโยบายความเป็นส่วนตัว</h2>
-        <PolicyForm body={pg?.body ?? PRIVACY_DEFAULT} custom={!!pg?.body} />
-      </div>
+      <>
+        <div className="box"><h2>นโยบายความเป็นส่วนตัว</h2>
+          <PolicyForm body={pv ?? PRIVACY_DEFAULT} custom={!!pv} />
+        </div>
+        <div className="box"><h2>เงื่อนไขการใช้งาน</h2>
+          <PolicyForm page="terms" body={tm ?? TERMS_DEFAULT} custom={!!tm} />
+        </div>
+      </>
     );
   }
 
   if (tab === 'services') {
     const { data: sv } = await sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,consent_at').order('service').order('sort').order('id');
     body = (
-      <div className="box"><h2>บริการเสริม (ย้ายของ / ทำความสะอาด / ซักผ้า)</h2>
+      <div className="box"><h2>บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า)</h2>
         <ServiceAdmin items={(sv ?? []) as ServicePartner[]} />
       </div>
     );

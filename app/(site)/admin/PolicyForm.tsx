@@ -7,9 +7,16 @@ import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { Policy } from '@/lib/md';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
+import { TERMS_DEFAULT } from '@/lib/terms-default';
 
-/** แอดมินแก้ข้อความนโยบายความเป็นส่วนตัว พร้อมดูตัวอย่างก่อนบันทึก */
-export default function PolicyForm({ body, custom }: { body: string; custom: boolean }) {
+const PAGES = {
+  privacy: { def: PRIVACY_DEFAULT, href: '/privacy', name: 'นโยบาย' },
+  terms: { def: TERMS_DEFAULT, href: '/terms', name: 'เงื่อนไขการใช้งาน' },
+} as const;
+
+/** แอดมินแก้ข้อความหน้านโยบายความเป็นส่วนตัว / เงื่อนไขการใช้งาน พร้อมดูตัวอย่างก่อนบันทึก */
+export default function PolicyForm({ body, custom, page = 'privacy' }: { body: string; custom: boolean; page?: keyof typeof PAGES }) {
+  const cfg = PAGES[page];
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const [text, setText] = useState(body);
@@ -20,15 +27,15 @@ export default function PolicyForm({ body, custom }: { body: string; custom: boo
 
   const save = async (v: string) => {
     setBusy(true); setErr(''); setMsg('');
-    const { error } = await sb.rpc('admin_save_page', { p_key: 'privacy', p_body: v });
+    const { error } = await sb.rpc('admin_save_page', { p_key: page, p_body: v });
     setBusy(false);
     if (error) return setErr(errText(error));
-    setMsg(v ? 'บันทึกแล้ว หน้านโยบายอัปเดตทันที' : 'กลับไปใช้ข้อความเริ่มต้นแล้ว');
+    setMsg(v ? `บันทึกแล้ว หน้า${cfg.name}อัปเดตทันที` : 'กลับไปใช้ข้อความเริ่มต้นแล้ว');
     await refreshAll(); router.refresh();
   };
   const reset = () => {
     if (!window.confirm('ล้างข้อความที่แก้ไว้ แล้วกลับไปใช้ข้อความเริ่มต้น? (ข้อความเดิมเก็บไว้ในประวัติแอดมิน)')) return;
-    setText(PRIVACY_DEFAULT);
+    setText(cfg.def);
     save('');
   };
 
@@ -44,14 +51,14 @@ export default function PolicyForm({ body, custom }: { body: string; custom: boo
         <button type="button" className={view === 'preview' ? 'on' : ''} onClick={() => setView('preview')}>ดูตัวอย่าง</button>
       </div>
       {view === 'edit'
-        ? <textarea aria-label="ข้อความนโยบาย" value={text} onChange={(e) => setText(e.target.value)} rows={24} style={{ width: '100%', fontFamily: 'inherit', fontSize: 14 }} />
+        ? <textarea aria-label={`ข้อความ${cfg.name}`} value={text} onChange={(e) => setText(e.target.value)} rows={24} style={{ width: '100%', fontFamily: 'inherit', fontSize: 14 }} />
         : <div className="privacy"><Policy src={text} /></div>}
       <p className="note">{text.length.toLocaleString()} / 100,000 ตัวอักษร · {custom ? 'ตอนนี้ใช้ข้อความที่แอดมินแก้' : 'ตอนนี้ใช้ข้อความเริ่มต้น'}</p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
         <button className="btn" disabled={busy || !text.trim() || text === body} onClick={() => save(text)}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
-        <a className="btn sec" href="/privacy" target="_blank">เปิดหน้านโยบาย</a>
+        <a className="btn sec" href={cfg.href} target="_blank">เปิดหน้า{cfg.name}</a>
         {custom && <button className="btn sec" disabled={busy} onClick={reset}>คืนค่าเริ่มต้น</button>}
       </div>
     </>
