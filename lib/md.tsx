@@ -4,12 +4,13 @@ import { safeNext } from './safe-next';
 /**
  * แปลงข้อความแบบ Markdown อย่างง่ายเป็น React (ไม่ใช้ HTML ดิบ จึงแทรกสคริปต์ไม่ได้)
  * รองรับ: ### หัวข้อย่อย · - รายการ · | ตาราง | · **ตัวหนา** · [ข้อความ](ลิงก์) · ย่อหน้า
- * ลิงก์รับเฉพาะ https:// และ path ในเว็บ (/...)
+ * ลิงก์รับเฉพาะ https:// · path ในเว็บ (/...) · mailto:อีเมล
  */
 
 // path ในเว็บผ่าน safeNext (กัน //host, /\host) · ลิงก์ภายนอกรับเฉพาะ https (ไม่รับ javascript: data: http:)
 const safeHref = (u: string) => {
   if (u.startsWith('/')) return safeNext(u, '') || null;
+  if (/^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(u)) return u;
   return /^https:\/\/[^\s/\\]/i.test(u) ? u : null;
 };
 

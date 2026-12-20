@@ -1799,5 +1799,32 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[102] จองที่ชำระแล้วถูกยกเลิก → ผู้จองและเจ้าของดูเบอร์/LINE ไม่ได้ทันที · แอดมินยังดูได้ ✓' else E'\n[102] FAIL' || bad end;
 
+  -- [103] นับบัญชีที่ใช้งาน: ผู้ใช้ส่งสัญญาณของตัวเองได้ แต่อ่านตาราง/ดูตัวเลขรวมไม่ได้ · แอดมิน (2 ชั้น) เห็นตัวเลข
+  bad := '';
+  begin
+    execute format(as_user, s1); execute 'set local role authenticated';
+    perform public.touch_activity();
+    perform public.touch_activity(); -- ซ้ำภายใน 1 นาที ไม่พัง
+    begin perform count(*) from public.user_activity; bad := bad || ' [ผู้ใช้อ่านตาราง user_activity ได้]';
+    exception when others then null; end;
+    begin perform public.admin_active_users(); bad := bad || ' [ผู้ใช้ทั่วไปดูตัวเลขรวมได้]';
+    exception when others then null; end;
+    execute 'reset role';
+    if (select count(*) from public.user_activity where user_id = s1) <> 1 then bad := bad || ' [ไม่ได้บันทึกเวลาใช้งาน]'; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    res := public.admin_active_users();
+    if (res->>'now')::int < 1 or (res->>'month')::int < (res->>'now')::int then bad := bad || ' [ตัวเลขรวมผิด ' || res::text || ']'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    -- คนที่ไม่ได้เข้าสู่ระบบ เรียกไม่ได้
+    execute 'set local role anon';
+    begin perform public.touch_activity(); bad := bad || ' [anon เรียก touch_activity ได้]';
+    exception when others then null; end;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[103] นับบัญชีที่ใช้งาน: ผู้ใช้ส่งสัญญาณได้ อ่านตารางและตัวเลขรวมไม่ได้ · แอดมินเห็นตัวเลข ✓' else E'\n[103] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

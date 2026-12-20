@@ -12,6 +12,11 @@ describe('นโยบาย markdown', () => {
     expect(out).not.toContain('<script');
     expect(out).not.toContain('<img');
   });
+  it('ลิงก์ mailto ใช้ได้เฉพาะอีเมลจริง', () => {
+    expect(html('[อีเมล](mailto:team@example.com)')).toContain('href="mailto:team@example.com"');
+    expect(html('[x](mailto:a@b.com?subject=hi)')).not.toContain('href=');
+    expect(html('[x](mailto:javascript:alert(1))')).not.toContain('href=');
+  });
   it('ลิงก์ในเว็บและ https ใช้ได้', () => {
     const out = html('[ทีมงาน](/support) [pdpc](https://www.pdpc.or.th)');
     expect(out).toContain('href="/support"');

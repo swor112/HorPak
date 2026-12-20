@@ -20,6 +20,9 @@ export type Dash = {
   daily: { day: string; revenue: N; requests: N; users: N }[];
 };
 
+/** บัญชีที่ใช้งาน (admin_active_users): ตอนนี้ = 5 นาทีล่าสุด */
+export type Active = { now: N; day: N; week: N; month: N };
+
 export const PERIODS = [7, 30, 90] as const;
 
 const pct = (a: N, b: N) => (b > 0 ? Math.round((a / b) * 100) : null);
@@ -77,7 +80,7 @@ function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return <table className="kv"><tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>;
 }
 
-export default function Overview({ d }: { d: Dash }) {
+export default function Overview({ d, active }: { d: Dash; active?: Active | null }) {
   const rq = d.requests;
   const todo = [
     { n: d.verifications.pending, label: 'ตัวตนรอตรวจ', href: '/admin?tab=verify' },
@@ -97,6 +100,15 @@ export default function Overview({ d }: { d: Dash }) {
           ? <p className="note" style={{ marginTop: -6 }}>ไม่มีงานค้าง</p>
           : <div className="todo">{todo.filter((t) => t.n > 0).map((t) => <Link key={t.href + t.label} href={t.href}><b>{t.n}</b>{t.label}</Link>)}</div>}
       </div>
+
+      {active && (
+        <div className="ktiles">
+          <Tile label="กำลังใช้งานตอนนี้" value={`${active.now} บัญชี`} sub={<span className="kd">เข้าเว็บใน 5 นาทีล่าสุด · จากทั้งหมด {d.users.total} บัญชี</span>} />
+          <Tile label="ใช้งานใน 24 ชม." value={`${active.day} บัญชี`} />
+          <Tile label="ใช้งานใน 7 วัน" value={`${active.week} บัญชี`} />
+          <Tile label="ใช้งานใน 30 วัน" value={`${active.month} บัญชี`} />
+        </div>
+      )}
 
       <div className="ktiles">
         <Tile label={`รายได้ ${d.days} วัน`} value={`${baht(d.revenue.period)} ฿`} sub={<Delta now={d.revenue.period} prev={d.revenue.prev} />} />
