@@ -157,7 +157,13 @@ function VerifyForm() {
         <div className="howto"><b>{tx('2. รูปถ่ายคู่บัตรประชาชน', '2. Selfie with your ID card')}</b><ol>
           <li>{tx('ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว', 'Hold the card in front so your face and the card are both clear in one photo')}</li>
           <li>{tx('ถือกระดาษเขียนรหัส', 'Also hold a paper with the code')} <b className="vcode">{code || tx('กำลังโหลด...', 'Loading...')}</b> {tx('ไว้ในรูปด้วย', 'in the photo')}</li>
-          </ol></div>
+          </ol>
+          <figure className="vex">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/verify-example.jpg" width={600} height={800} loading="lazy"
+              alt={tx('ตัวอย่าง: ถือบัตรประชาชนไว้มือหนึ่ง และกระดาษเขียนรหัสไว้อีกมือ หน้าตรง เห็นหน้าและบัตรชัด', 'Example: ID card in one hand, the paper with the code in the other, facing the camera, face and card clear')} />
+            <figcaption>{tx('ตัวอย่างรูปที่ถูกต้อง: หน้าตรง ถือบัตรมือหนึ่ง กระดาษรหัสอีกมือ (ใช้รหัสของคุณเอง ไม่ใช่ HS-0000)', 'A correct example: face the camera, card in one hand, code in the other (use your own code, not HS-0000)')}</figcaption>
+          </figure></div>
         <label htmlFor="vselfie">{tx('รูปถ่ายคู่บัตรประชาชน', 'Selfie with ID card')} <em>*</em></label>
         <FilePick id="vselfie" accept="image/jpeg,image/png,image/webp" file={selfie} onFile={setSelfie} />
         <div className="howto"><b>3. {kind === 'resale' ? tx('สัญญาเช่า', 'Lease contract') : house ? tx('หลักฐานความเป็นเจ้าของบ้าน', 'Proof of house ownership') : tx('หลักฐานความเป็นเจ้าของหอ', 'Proof of dorm ownership')}</b></div>

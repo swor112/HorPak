@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { baht, errText } from '@/lib/db';
-import { DISPUTE_EN, DSTATUS_EN, PAYKIND_EN, fmtTimeL } from '@/lib/i18n';
+import { DISPUTE_EN, DSTATUS_EN, PAYKIND_EN, REFUND_REASON_EN, fmtTimeL } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, type DisputeKind } from '@/lib/moderation';
+import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, disputeFormError, isRefundReason, type DisputeKind, type RefundReason } from '@/lib/moderation';
 
 type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; reviewed_at: string; refunded_amount: number };
-type Disp = { id: number; payment_id: number | null; kind: DisputeKind; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; created_at: string };
+type Disp = { id: number; payment_id: number | null; kind: DisputeKind; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_reason: string | null; created_at: string };
 
 /** แจ้งปัญหาการชำระเงิน / ขอเงินคืน: เลือกรายการที่จ่ายแล้ว → เล่าปัญหา → ทีมงานตัดสินและแจ้งผลทางข้อความ */
 export default function Disputes({ uid, preselect }: { uid: string; preselect: number | null }) {
@@ -21,6 +21,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   const [open, setOpen] = useState(preselect !== null);
   const [pay, setPay] = useState<number | ''>(preselect ?? '');
   const [kind, setKind] = useState<DisputeKind>('refund');
+  const [reason, setReason] = useState<RefundReason | ''>('');
   const [detail, setDetail] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -29,7 +30,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
     const [{ data: p }, { data: d }] = await Promise.all([
       sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').eq('is_test', false).gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
-      sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
+      sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,refund_reason,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
     ]);
     setPays((p ?? []) as Pay[]);
     setDisps((d ?? []) as Disp[]);
@@ -42,16 +43,22 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   }, [pays.length, disps.length]);
 
   const active = new Set(disps.filter((d) => d.status === 'open' || d.status === 'investigating').map((d) => d.payment_id));
+  const reasonLabel = (r: string | null) => (isRefundReason(r) ? (en ? REFUND_REASON_EN[r] : REFUND_REASONS[r]) : null);
+  const refund = kind === 'refund';
+  const otherReason = refund && reason === 'other';
   const payLabel = (p: Pay) => en ? `${PAYKIND_EN[p.kind]} ฿${baht(p.amount)} · ${fmtTime(p.reviewed_at)} · ${p.ref}` : `${PAY_KIND[p.kind]} ${baht(p.amount)} บาท · ${fmtTime(p.reviewed_at)} · ${p.ref}`;
 
   const send = async () => {
     if (!pay) return setErr(t('เลือกรายการที่มีปัญหาก่อน', 'Choose the payment first'));
-    if (!detail.trim()) return setErr(t('เล่ารายละเอียดให้ทีมงานฟังก่อน', 'Describe what happened first'));
+    const bad = disputeFormError(kind, reason, detail);
+    if (bad === 'reason') return setErr(t('เลือกเหตุผลที่ขอเงินคืนก่อน', 'Choose why you want a refund first'));
+    if (bad === 'other') return setErr(t('เลือก "อื่นๆ" ต้องพิมพ์เหตุผลที่ขอเงินคืน', 'You chose "Other": type your reason for the refund'));
+    if (bad === 'detail') return setErr(t('เล่ารายละเอียดให้ทีมงานฟังก่อน', 'Describe what happened first'));
     setBusy(true); setErr('');
-    const { error } = await sb.rpc('open_dispute', { p_payment_id: pay, p_kind: kind, p_detail: detail });
+    const { error } = await sb.rpc('open_dispute', { p_payment_id: pay, p_kind: kind, p_detail: detail, p_reason: kind === 'refund' ? reason : null });
     setBusy(false);
     if (error) return setErr(errText(error, lang));
-    setOpen(false); setDetail(''); setPay('');
+    setOpen(false); setDetail(''); setPay(''); setReason('');
     await load();
   };
 
@@ -63,6 +70,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
         <div className="adm-row" key={d.id}>
           <div>
             <b>{t('เรื่องที่', 'Case')} {d.id}</b> · {en ? DISPUTE_EN[d.kind] : DISPUTE_KINDS[d.kind]} <span className={`pill ${d.status === 'refunded' ? 'ok' : d.status === 'closed' ? '' : 'lockp'}`}>{en ? DSTATUS_EN[d.status] : DISPUTE_STATUS[d.status]}</span><br />
+            {reasonLabel(d.refund_reason) && <div className="note">{t('เหตุผล:', 'Reason:')} {reasonLabel(d.refund_reason)}</div>}
             <span className="note">{t('แจ้งเมื่อ', 'Opened')} {fmtTime(d.created_at)}{d.refund_amount ? t(` · คืนเงิน ${baht(d.refund_amount)} บาท`, ` · refunded ฿${baht(d.refund_amount)}`) : ''}</span>
             {d.admin_note && <div className="note">{t('ทีมงาน:', 'Our team:')} {d.admin_note}</div>}
           </div>
@@ -81,13 +89,22 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
           <select id="dkind" value={kind} onChange={(e) => setKind(e.target.value as DisputeKind)}>
             {Object.entries(DISPUTE_KINDS).map(([k, n]) => <option key={k} value={k}>{en ? DISPUTE_EN[k as DisputeKind] : n}</option>)}
           </select>
-          <label htmlFor="ddetail" style={{ marginTop: 10 }}>{t('เกิดอะไรขึ้น', 'What happened')}</label>
-          <textarea id="ddetail" rows={4} maxLength={2000} value={detail} onChange={(e) => setDetail(e.target.value)}
-            placeholder={t('เช่น โทรหาเจ้าของหอ 3 วันแล้วไม่รับสาย / ไปดูห้องแล้วไม่ตรงกับรูป', 'e.g. the owner has not answered for 3 days / the room does not match the photos')} />
+          {refund && <>
+            <label htmlFor="dreason" style={{ marginTop: 10 }}>{t('เหตุผลที่ขอเงินคืน', 'Why do you want a refund?')} <em>*</em></label>
+            <select id="dreason" value={reason} required onChange={(e) => { setReason(isRefundReason(e.target.value) ? e.target.value : ''); setErr(''); }}>
+              <option value="">{t('เลือกเหตุผล', 'Choose a reason')}</option>
+              {(Object.keys(REFUND_REASONS) as RefundReason[]).map((k) => <option key={k} value={k}>{en ? REFUND_REASON_EN[k] : REFUND_REASONS[k]}</option>)}
+            </select>
+          </>}
+          <label htmlFor="ddetail" style={{ marginTop: 10 }}>
+            {otherReason ? <>{t('ระบุเหตุผล', 'Your reason')} <em>*</em></> : refund ? t('รายละเอียดเพิ่มเติม (ไม่บังคับ)', 'More details (optional)') : t('เกิดอะไรขึ้น', 'What happened')}
+          </label>
+          <textarea id="ddetail" rows={4} maxLength={2000} value={detail} required={otherReason || !refund} onChange={(e) => setDetail(e.target.value)}
+            placeholder={otherReason ? t('พิมพ์เหตุผลที่ขอเงินคืน', 'Type why you want a refund') : t('เช่น โทรหาเจ้าของหอ 3 วันแล้วไม่รับสาย / ไปดูห้องแล้วไม่ตรงกับรูป', 'e.g. the owner has not answered for 3 days / the room does not match the photos')} />
           <p className="note">{t('ถ้าขอเงินคืน ใส่เลขบัญชีหรือพร้อมเพย์สำหรับรับเงินคืนในข้อความด้านล่างได้ ทีมงานจะแจ้งผลในหน้านี้', 'For a refund, add your bank account or PromptPay number in a message below. We will post the outcome on this page.')}</p>
           {err && <div className="err">{err}</div>}
           <div className="adm-act" style={{ marginTop: 8 }}>
-            <button type="button" className="btn" disabled={busy} onClick={send}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งเรื่อง', 'Submit')}</button>
+            <button type="button" className="btn" disabled={busy || !pay || disputeFormError(kind, reason, detail) !== null} onClick={send}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งเรื่อง', 'Submit')}</button>
             <button type="button" className="btn sec" onClick={() => setOpen(false)}>{t('ยกเลิก', 'Cancel')}</button>
           </div>
         </div>

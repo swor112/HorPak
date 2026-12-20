@@ -29,6 +29,7 @@ export const roomsMissing = (rooms: RoomIn[], rs: boolean, lang: Lang = 'th', ho
   rooms.forEach((r, i) => {
     if (!r.room_no.trim() || !r.month_price || r.deposit === '') miss.push(t(`ห้องที่ ${i + 1} (เลขห้อง/ค่าห้อง/ค่าประกัน)`, `room ${i + 1} (number/rent/deposit)`));
     if (rs && !(Number(r.ask_price) > 0)) miss.push(t('มูลค่าสัญญา / ราคาขายต่อ', 'lease price'));
+    if (house && !(Number(r.deposit) > 0)) miss.push(t(`หลังที่ ${i + 1} (เงินประกันต้องมากกว่า 0 เพราะค่าจองคิดจากเงินประกัน)`, `house ${i + 1} (deposit must be above 0: the booking fee is based on it)`));
     if (house && !(Number(r.bedrooms) >= 1)) miss.push(t(`หลังที่ ${i + 1} (จำนวนห้องนอน)`, `house ${i + 1} (bedrooms)`));
   });
   if (new Set(rooms.map((r) => r.room_no.trim())).size !== rooms.length) miss.push(t('เลขห้องห้ามซ้ำ', 'unique room numbers'));

@@ -73,5 +73,12 @@ export const RSTATUS_EN = { open: 'Pending review', actioned: 'Hidden', dismisse
 export const DISPUTE_EN = {
   refund: 'Refund request', no_contact: 'Paid but cannot reach the other party', scam: 'Scammed / dishonest party', wrong_info: 'Room does not match listing', other: 'Other',
 } as const;
+export const REFUND_REASON_EN = {
+  room_taken: 'Room already taken / owner says it is not available', no_contact_owner: 'Cannot reach the owner',
+  not_as_listed: 'Room does not match the photos or listing', price_mismatch: 'Actual price differs from the listing',
+  fee_not_deducted: 'Owner will not deduct the booking fee from the rent', found_other: 'Found a better place',
+  plan_changed: 'Plans changed, no longer moving', wrong_room: 'Booked the wrong room or booked twice',
+  pay_mistake: 'Transferred the wrong amount or paid twice', suspect_scam: 'Suspect the listing is a scam', other: 'Other',
+} as const;
 export const DSTATUS_EN = { open: 'Waiting for our team', investigating: 'Our team is investigating', refunded: 'Refunded', closed: 'Closed' } as const;
 export const PAYKIND_EN = { booking_fee: 'Booking fee', owner_cycle: 'Owner fee (old)', resale_fee: 'Resale fee (old)', student_fee: 'Student fee (old)' } as const;

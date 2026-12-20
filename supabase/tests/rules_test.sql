@@ -800,10 +800,10 @@ begin
     msg := msg || case when bad = '' then E'\n[67] บ้านเช่าลงได้ไม่ต้องมีสัญญา หลายหลังต่อประกาศ · kind แปลกชน posts_kind_check · ขายต่อสัญญาขาดวันสิ้นสุด/ความยินยอมชน posts_check · เปลี่ยน kind เองไม่ได้ ✓'
       else E'\n[67] FAIL' || bad end;
 
-    -- [68] จองบ้านเช่า: ค่าจองคิดจากค่าเช่าเดือนแรก + เงินประกัน (20261218000004) · ภาพรวมแอดมินนับบ้านเช่า
+    -- [68] จองบ้านเช่า: ค่าจองคิดจากเงินประกันอย่างเดียว (20261220000003) · ภาพรวมแอดมินนับบ้านเช่า
     bad := '';
     insert into auth.users (id, email, aud, role) values (hs, 't-house@example.test', 'authenticated', 'authenticated');
-    select greatest(round((4500 + 4500) * booking_rate), 1) into exp_fee from public.app_settings limit 1;
+    select greatest(round(4500 * booking_rate), 1) into exp_fee from public.app_settings limit 1;
     execute format(as_user, hs); execute 'set local role authenticated';
     begin hreq := public.create_request(hr1, 'เจ', '0866666666', 'jay');
       if hreq.student_fee is distinct from exp_fee or hreq.status <> 'stpay' then
@@ -820,7 +820,7 @@ begin
     if (d #>> '{rooms,avg_rent}')::numeric is distinct from (select round(avg(r.month_price)) from public.rooms r join public.posts p on p.id = r.post_id
           where p.kind in ('rent', 'house') and p.status = 'active' and not p.admin_hidden and r.status = 'available')
       then bad := bad || format(' [avg_rent = %s ไม่รวมบ้านเช่า]', d #>> '{rooms,avg_rent}'); end if;
-    msg := msg || case when bad = '' then format(E'\n[68] จองบ้านเช่า ค่าจอง %s บาท (= booking_rate ปัจจุบัน %s%% ของค่าเช่า 4,500 + เงินประกัน 4,500 · ตั้งไว้ 5%% ใน [22]) · admin_dashboard นับ active_house = %s และ avg_rent รวมบ้านเช่า ✓',
+    msg := msg || case when bad = '' then format(E'\n[68] จองบ้านเช่า ค่าจอง %s บาท (= booking_rate ปัจจุบัน %s%% ของเงินประกัน 4,500 · ตั้งไว้ 5%% ใน [22]) · admin_dashboard นับ active_house = %s และ avg_rent รวมบ้านเช่า ✓',
         exp_fee, (select round(booking_rate * 100, 2) from public.app_settings limit 1), d #>> '{posts,active_house}') else E'\n[68] FAIL' || bad end;
 
     -- [69] service_partners (20261218000002): ทุกคนเห็นเฉพาะ active · เขียนตรงตารางไม่ได้ ต้องผ่าน RPC แอดมิน
@@ -999,9 +999,9 @@ begin
     insert into public.rooms (post_id, room_no, floor, is_air, month_price, deposit, ask_price) values (sp, '73', 1, true, 2900, 2000, 9000) returning id into sr;
     execute 'reset role';
 
-    -- [72] ฐานค่าจอง: บ้านเช่า = เดือนแรก + ประกัน · หอ = ค่าห้อง · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
+    -- [72] ฐานค่าจอง: บ้านเช่า = เงินประกัน · หอ = ค่าห้อง · ขายต่อ = มูลค่าสัญญา (ไม่บวกประกัน)
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = hr;
-    if base is distinct from 7500 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 7500]', base); end if;
+    if base is distinct from 3000 then bad := bad || format(' [ฐานบ้านเช่า %s ต้อง 3000]', base); end if;
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = rr;
     if base is distinct from 3200 then bad := bad || format(' [ฐานหอ %s ต้อง 3200]', base); end if;
     select public.booking_base_price(p, r) into base from public.posts p join public.rooms r on r.post_id = p.id where r.id = sr;
@@ -1012,8 +1012,8 @@ begin
     execute format(as_user, uu); execute 'set local role authenticated';
     uq := public.create_request(rr, 'ยู', '0844444444', 'uu72');
     execute 'reset role';
-    if tq.student_fee is distinct from greatest(round(7500 * rate), 1)::int then
-      bad := bad || format(' [ค่าจองบ้านเช่า %s ต้อง %s]', tq.student_fee, greatest(round(7500 * rate), 1)); end if;
+    if tq.student_fee is distinct from greatest(round(3000 * rate), 1)::int then
+      bad := bad || format(' [ค่าจองบ้านเช่า %s ต้อง %s]', tq.student_fee, greatest(round(3000 * rate), 1)); end if;
     if uq.student_fee is distinct from greatest(round(3200 * rate), 1)::int then
       bad := bad || format(' [ค่าจองหอ %s ต้อง %s]', uq.student_fee, greatest(round(3200 * rate), 1)); end if;
     -- ระหว่างมีผู้จอง: แก้เงินประกันไม่ได้ (ฐานค่าจองบ้านเช่า) · แก้จำนวนห้องนอนได้ (ต่างกันแค่คอลัมน์)
@@ -1167,17 +1167,27 @@ begin
     -- [77] ยอดทดสอบไม่เปิดเรื่องคืนเงิน: ผู้ใช้แจ้งเอง / เจ้าของยกเลิกการจอง (เทียบกับแถวเดียวกันแบบเงินจริง)
     bad := '';
     execute format(as_user, tt); execute 'set local role authenticated';
-    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ', 'room_taken');
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [open_dispute ยอดทดสอบล้ม: ' || e || ']'; end;
     execute 'reset role';
     if exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [แจ้งคืนเงินยอดทดสอบได้]'; end if;
     delete from public.disputes where payment_id = tpay.id;  -- ให้เคสเทียบด้านล่างไม่ชนกฎ "มีเรื่องค้างอยู่แล้ว"
     update public.payments set is_test = false where id = tpay.id;
     execute format(as_user, tt); execute 'set local role authenticated';
-    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    -- ขอเงินคืนต้องมีเหตุผล (20261220000004): ไม่เลือก / key แปลก / "อื่นๆ" ไม่พิมพ์ → ไม่ผ่าน
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ'); bad := bad || ' [ขอเงินคืนไม่มีเหตุผลผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เลือกเหตุผลที่ขอเงินคืนก่อน' then bad := bad || ' [ไม่มีเหตุผล: ' || e || ']'; end if; end;
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ', 'bogus'); bad := bad || ' [เหตุผลแปลกผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เหตุผลที่ขอเงินคืนไม่ถูกต้อง' then bad := bad || ' [เหตุผลแปลก: ' || e || ']'; end if; end;
+    begin perform public.open_dispute(tpay.id, 'refund', '   ', 'other'); bad := bad || ' [อื่นๆ ไม่พิมพ์ผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เลือก "อื่นๆ" ต้องพิมพ์เหตุผลที่ขอเงินคืน' then bad := bad || ' [อื่นๆ ว่าง: ' || e || ']'; end if; end;
+    -- เหตุผลจากรายการ ไม่ต้องเล่ารายละเอียด
+    begin perform public.open_dispute(tpay.id, 'refund', '', 'room_taken');
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบ open_dispute ล้ม: ' || e || ']'; end;
     execute 'reset role';
     if not exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [เคสเทียบ (เงินจริง) เปิดเรื่องไม่ได้]'; end if;
+    if not exists (select 1 from public.disputes where payment_id = tpay.id and refund_reason = 'room_taken' and detail = '-') then
+      bad := bad || ' [ไม่ได้เก็บเหตุผล room_taken]'; end if;
     delete from public.disputes where payment_id = tpay.id;
     update public.payments set is_test = true where id = tpay.id;
     execute format(as_user, o); execute 'set local role authenticated';

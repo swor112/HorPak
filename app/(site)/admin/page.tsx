@@ -16,7 +16,7 @@ import ServiceAdmin from './ServiceAdmin';
 import type { ServicePartner } from '@/lib/services';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS } from '@/lib/moderation';
+import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, isRefundReason } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
@@ -339,7 +339,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: ds } = await q;
     type P = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
       requests: { nickname: string; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
-    type D = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; opened_by: string | null; created_at: string; payments: P | null };
+    type D = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; opened_by: string | null; created_at: string; payments: P | null };
     const list = (ds ?? []) as unknown as D[];
     const ids = [...new Set(list.map((d) => d.opened_by).filter(Boolean))] as string[];
     const { data: people } = ids.length ? await sb.from('profiles').select('id,nickname,verified_name,phone,line_id').in('id', ids) : { data: [] };
@@ -359,7 +359,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div style={{ flex: 1, minWidth: 260 }}>
                 <b>เรื่องที่ {d.id}</b> · {DISPUTE_KINDS[d.kind]} <span className={`pill ${d.status === 'refunded' ? 'ok' : d.status === 'closed' ? '' : 'lockp'}`}>{DISPUTE_STATUS[d.status]}</span><br />
                 <span className="note">แจ้งเมื่อ {fmtTime(d.created_at)} · โดย {u ? `${u.verified_name ?? u.nickname ?? '-'} · โทร ${u.phone ?? '-'} · LINE ${u.line_id ?? '-'}` : 'บัญชีถูกลบแล้ว'}</span>
-                <p className="desc" style={{ margin: '6px 0' }}>{d.detail}</p>
+                {d.kind === 'refund' && <div style={{ marginTop: 6 }}><b>เหตุผลที่ขอคืน:</b> {isRefundReason(d.refund_reason) ? REFUND_REASONS[d.refund_reason] : 'ไม่ได้ระบุ (แจ้งก่อนมีช่องเหตุผล)'}</div>}
+                {d.detail !== '-' && <p className="desc" style={{ margin: '6px 0' }}>{d.detail}</p>}
                 {pay ? <div className="note">
                   รายการ: {PAY_KIND[pay.kind]} {baht(pay.amount)} บาท · อ้างอิง {pay.ref} · อนุมัติ {fmtTime(pay.reviewed_at)}
                   {pay.refunded_amount > 0 && ` · คืนไปแล้ว ${baht(pay.refunded_amount)} บาท`}
