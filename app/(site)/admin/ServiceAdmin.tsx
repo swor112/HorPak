@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
-import { SERVICES, SERVICE_KEYS, type ServiceKey } from '@/lib/services';
+import { activeCategories, catName, catOf, type ServiceCategory, type ServiceKey } from '@/lib/services';
+import ServiceCategoryAdmin from './ServiceCategoryAdmin';
 
 /** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
 export type PartnerAccount = {
@@ -42,7 +43,9 @@ const sm = { padding: '6px 12px', minHeight: 36 } as const;
  *  2) ใบสมัคร/พาร์ทเนอร์: ตรวจสอบข้อมูล → อนุมัติ (ขึ้นหน้าเว็บ) / ไม่อนุมัติ (มีเหตุผล) · ซ่อน/แสดง · ลบ
  * เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
-export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[]; signup: SignupConfig }) {
+export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAccount[]; signup: SignupConfig; cats: ServiceCategory[] }) {
+  const SERVICE_KEYS = activeCategories(cats).map((c) => c.key);
+  const svcTh = (k: string) => catName(catOf(cats, k), 'th', k);
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const [cfg, setCfg] = useState<SignupConfig>(signup);
@@ -52,6 +55,7 @@ export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
+  const [price, setPrice] = useState('');
   const allZones = Object.values(AREAS).flatMap((a) => a.z as readonly string[]);
   const dirty = cfg.open !== signup.open || [...cfg.services].sort().join() !== [...signup.services].sort().join() || [...cfg.zones].sort().join() !== [...signup.zones].sort().join();
   const openSvc = SERVICE_KEYS.filter((k) => !cfg.services.includes(k));
@@ -90,11 +94,20 @@ export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[
     setView(null);
     await done();
   };
+  const savePrice = async (p: PartnerAccount) => {
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc('admin_set_partner_price', { p_id: p.id, p_price: price });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    await done();
+  };
   const flip = (k: 'services' | 'zones', v: string) => { setSaved(false); setCfg({ ...cfg, [k]: cfg[k].includes(v) ? cfg[k].filter((x) => x !== v) : [...cfg[k], v] }); };
 
   return (
     <div>
       <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์กรอกใบสมัครเองที่หน้า /services/join (ต้องยืนยันตัวตนก่อน) · แอดมินตรวจแล้วกดอนุมัติ ถึงจะขึ้นหน้า /services · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
+
+      <ServiceCategoryAdmin cats={cats} counts={Object.fromEntries(cats.map((c) => [c.key, items.filter((p) => p.service === c.key).length]))} />
 
       <div className="box svc-cfg">
         <h3 style={{ marginTop: 0 }}>ตั้งค่ารับสมัคร</h3>
@@ -106,7 +119,7 @@ export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[
           <label>บริการที่เปิดรับ</label>
           <div className="amen-pick">{SERVICE_KEYS.map((k) => (
             <label key={k} className={`chk amen ${!cfg.services.includes(k) ? 'on' : ''}`}>
-              <input type="checkbox" checked={!cfg.services.includes(k)} onChange={() => flip('services', k)} /> {SERVICES[k].th}
+              <input type="checkbox" checked={!cfg.services.includes(k)} onChange={() => flip('services', k)} /> {svcTh(k)}
             </label>))}</div>
           <label style={{ marginTop: 10 }}>โซนที่เปิดรับ</label>
           {Object.entries(AREAS).map(([k, a]) => {
@@ -138,32 +151,34 @@ export default function ServiceAdmin({ items, signup }: { items: PartnerAccount[
             {n} ({items.filter((p) => inFilter(p, k)).length})</button>))}
       </div>
       {err && <div className="err">{err}</div>}
-      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>สมัครเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
+      <table className="rooms-t svc-partners"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>สมัครเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
         <tbody>
           {shown.length === 0 && <tr><td colSpan={7} className="note">{items.length ? 'ไม่มีรายการในหมวดนี้' : 'ยังไม่มีใบสมัคร · เปิดรับสมัครแล้วส่งลิงก์ /services/join ให้พาร์ทเนอร์'}</td></tr>}
           {shown.map((p) => {
             const st = partnerState(p);
             return (
               <tr key={p.id}>
-                <td>{SERVICES[p.service].th}</td><td><b>{p.name}</b></td>
+                <td>{svcTh(p.service)}</td><td><b>{p.name}</b></td>
                 <td className="note"><span className={`pill ${ownerOk(p) ? 'ok' : 'red'}`}>{ownerLabel(p)}</span></td>
                 <td className="note">{(p.zones ?? []).join(', ')}</td>
                 <td className="note">{p.applied_at ? fmtTime(p.applied_at) : '-'}</td>
                 <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
-                <td><button type="button" className="btn sec" style={sm} disabled={busy} onClick={() => { setView(p.id); setReason(''); setErr(''); }}>ตรวจสอบข้อมูล</button></td>
+                <td><button type="button" className="btn sec" style={sm} disabled={busy} onClick={() => { setView(p.id); setReason(''); setErr(''); setPrice(p.price_text ?? ''); }}>ตรวจสอบข้อมูล</button></td>
               </tr>
             );
           })}
         </tbody>
       </table>
 
-      <div className={`modal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget) setView(null); }}>
+      <div className={`modal svc-pmodal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget) setView(null); }}>
         {cur && <div className="mbox" style={{ width: 'min(520px,100%)' }}>
           <h3 style={{ marginTop: 0 }}>{cur.name} <span className={`pill ${partnerState(cur).cls}`}>{partnerState(cur).label}</span></h3>
           <div className="lock open svc-review">
-            <div className="row"><span>บริการ</span><span>{SERVICES[cur.service].th}</span></div>
+            <div className="row"><span>บริการ</span><span>{svcTh(cur.service)}</span></div>
             <div className="row"><span>โซน</span><span>{(cur.zones ?? []).join(', ')}</span></div>
-            <div className="row"><span>ราคา</span><span>{cur.price_text ?? '-'}</span></div>
+            <div className="row"><span>ราคา</span><span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input aria-label="ราคาของพาร์ทเนอร์" maxLength={80} value={price} onChange={(e) => setPrice(e.target.value)} placeholder={catOf(cats, cur.service)?.price_from != null ? `ว่าง = ใช้ราคาเริ่มต้นของหมวด (${catOf(cats, cur.service)!.price_from} บาท)` : 'เช่น เริ่ม 300 บาท'} style={{ flex: 1, minWidth: 160 }} />
+              <button type="button" className="btn sec" style={sm} disabled={busy || price.trim() === (cur.price_text ?? '')} onClick={() => savePrice(cur)}>บันทึกราคา</button></span></div>
             <div className="row"><span>เบอร์ที่แสดง</span><span>{cur.phone ?? '-'}</span></div>
             <div className="row"><span>LINE ที่แสดง</span><span>{cur.line_id ?? '-'}</span></div>
             <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{cur.detail ?? '-'}</span></div>

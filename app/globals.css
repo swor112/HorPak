@@ -938,3 +938,10 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .confirm-box h2{margin:0 0 6px;color:light-dark(#b71c1c,#ffb4ab)}
 .confirm-box p{margin:6px 0}
 .confirm-box .ok-t{color:light-dark(#1b5e20,#a5d6a7);font-weight:600}
+
+/* หมวดบริการเสริม: รูปที่แอดมินอัปโหลด + ราคาเริ่มต้น */
+.svc-cat.has-img{padding-top:0;overflow:hidden}
+.svc-cat .svc-img{display:block;width:calc(100% + 28px);margin:0 -14px 6px;aspect-ratio:16/9;object-fit:cover;background:var(--line)}
+.svc-price{display:inline-block;margin-top:2px;font-size:13px;font-weight:600;color:var(--p)}
+@media(max-width:560px){.svc-cat .svc-img{width:calc(100% + 16px);margin:0 -8px 4px}}
+.cat-thumb{width:64px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;background:var(--line)}

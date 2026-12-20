@@ -3,7 +3,7 @@ import { createClient as createSbClient } from '@supabase/supabase-js';
 import { POST_SELECT, type Post, type Settings } from './db';
 import type { SiteTheme } from './theme';
 import type { Amenity } from './amenities';
-import type { ServicePartner } from './services';
+import { DEFAULT_CATEGORIES, type ServiceCategory, type ServicePartner } from './services';
 import { timeoutFetch } from './supabase/timeout-fetch';
 
 /*
@@ -60,6 +60,16 @@ export const getThemeCached = unstable_cache(
   ['public-theme'],
   { revalidate: 60, tags: ['public', 'theme'] },
 );
+
+/** หมวดบริการเสริมที่เปิดอยู่ (แอดมินจัดการเอง) · 60 วินาที · โหลดไม่ได้ใช้ 3 หมวดตั้งต้น */
+export const getServiceCategories = unstable_cache(
+  async () => ((must(await anon().from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active')
+    .eq('active', true).order('sort').order('key')) as ServiceCategory[] | null) ?? DEFAULT_CATEGORIES),
+  ['public-service-categories'],
+  { revalidate: 60, tags: ['public', 'services'] },
+);
+/** เหมือน getServiceCategories แต่ไม่ throw (ใช้ในหัวเว็บทุกหน้า) */
+export const getServiceCategoriesSafe = () => getServiceCategories().catch(() => DEFAULT_CATEGORIES);
 
 /** พาร์ทเนอร์บริการเสริมที่เปิดแสดง · 60 วินาที */
 export const getServicePartners = unstable_cache(

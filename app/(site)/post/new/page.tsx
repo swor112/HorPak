@@ -12,7 +12,7 @@ import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/com
 import ConfirmNotice from '@/components/site/ConfirmNotice';
 import { useT } from '@/components/site/LangProvider';
 import { cleanRoomPhotos } from '@/lib/image';
-import { SERVICES, openPartnerServices } from '@/lib/services';
+import { DEFAULT_CATEGORIES, catName, catOf, openPartnerServices, type ServiceCategory } from '@/lib/services';
 
 
 /** ลงประกาศ: เจ้าของหอใส่ได้หลายห้องในโพสต์เดียว (แต่ละห้องตั้งราคาเอง) · ขายต่อสัญญา 1 ห้อง */
@@ -25,6 +25,7 @@ function PostForm() {
   const [vst, setVst] = useState<string | null>(null);
   const [banned, setBanned] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
+  const [cats, setCats] = useState<ServiceCategory[]>(DEFAULT_CATEGORIES);
   const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [kind, setKind] = useState<'rent' | 'house' | 'resale' | null>(sp.get('kind') === 'resale' ? 'resale' : sp.get('kind') === 'rent' ? 'rent' : sp.get('kind') === 'house' ? 'house' : null);
   const [f, setF] = useState(emptyPostFields());
@@ -42,15 +43,17 @@ function PostForm() {
       // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
       if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' || k === 'house' ? '&type=owner' : ''}`); }
       setUid(user.id);
-      const [{ data: p }, { data: st }, { data: am }] = await Promise.all([
+      const [{ data: p }, { data: st }, { data: am }, { data: sc }] = await Promise.all([
         sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
         sb.from('app_settings').select('*').single(),
         sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key'),
+        sb.from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active').eq('active', true).order('sort'),
       ]);
       setVst(p?.verify_status ?? 'none');
       setBanned(!!p?.banned_at);
       setS(st as Settings);
       setAmenities((am as Amenity[] | null) ?? []);
+      if (sc?.length) setCats(sc as ServiceCategory[]);
     })();
   }, [sb, router, sp]);
 
@@ -61,7 +64,7 @@ function PostForm() {
       <div className="alert red"><b>{tx('บัญชีถูกระงับ', 'Account suspended')}</b> {tx('ลงประกาศไม่ได้', 'cannot post')} <Link href="/support">{tx('คุยกับทีมงาน', 'Talk to our team')}</Link></div></div>
   );
 
-  const partnerSvc = openPartnerServices(s);
+  const partnerSvc = openPartnerServices(s, cats);
 
   if (!kind) return (
     <div className="wrap form">
@@ -72,7 +75,7 @@ function PostForm() {
         <button type="button" onClick={() => setKind('house')}><b>{tx('เจ้าของบ้านเช่า', 'House owner')}</b><em>{tx(`ลงฟรี · บ้านเดี่ยว ทาวน์โฮม ห้องแถว · ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของเงินประกัน ผ่านเว็บ`, `Free · detached houses, townhouses, shophouses · bookers pay a ${pct(s.booking_rate)}% fee of the deposit online`)}</em></button>
         <button type="button" onClick={() => setKind('resale')}><b>{tx('ขายต่อสัญญา', 'Lease resale')}</b><em>{tx(`ลงฟรี · ผู้รับช่วงชำระค่าจอง ${pct(s.booking_rate)}% ของมูลค่าสัญญาผ่านเว็บ`, `Free · the taker pays a ${pct(s.booking_rate)}% fee of the lease price online`)}</em></button>
         {partnerSvc.length > 0 && (
-          <Link href="/services/join"><b>{tx('บริการเสริม', 'Extra services')}</b><em>{tx(`สมัครฟรี ไม่มีค่าบริการ · ${partnerSvc.map((k) => SERVICES[k].th).join(' ')} · ยืนยันตัวตนก่อนแสดงบนเว็บ`, `Free, no fees · ${partnerSvc.map((k) => SERVICES[k].en).join(', ')} · verify your identity before going live`)}</em></Link>
+          <Link href="/services/join"><b>{tx('บริการเสริม', 'Extra services')}</b><em>{tx(`สมัครฟรี ไม่มีค่าบริการ · ${partnerSvc.map((k) => catName(catOf(cats, k), 'th', k)).join(' ')} · ยืนยันตัวตนก่อนแสดงบนเว็บ`, `Free, no fees · ${partnerSvc.map((k) => catName(catOf(cats, k), 'en', k)).join(', ')} · verify your identity before going live`)}</em></Link>
         )}
       </div>
     </div>

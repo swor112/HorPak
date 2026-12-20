@@ -13,6 +13,7 @@ import SecureFile from './SecureFile';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
 import ServiceAdmin, { type PartnerAccount } from './ServiceAdmin';
+import { DEFAULT_CATEGORIES, type ServiceCategory } from '@/lib/services';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, ROOM_ACTOR, hoursAfter, isRefundReason, roomLogReason, type RoomLog } from '@/lib/moderation';
@@ -195,14 +196,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'services') {
-    const [{ data: sv, error: svErr }, { data: st }] = await Promise.all([
+    const [{ data: sv, error: svErr }, { data: st }, { data: sc }] = await Promise.all([
       sb.rpc('admin_service_partner_accounts'),
       sb.from('app_settings').select('partner_signup_open,partner_services_closed,partner_zones_closed').single(),
+      sb.from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active').order('sort').order('key'),
     ]);
     body = (
-      <div className="box"><h2>บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า)</h2>
+      <div className="box"><h2>บริการเสริม</h2>
         {svErr && <div className="err">โหลดรายการพาร์ทเนอร์ไม่สำเร็จ: {svErr.message}</div>}
-        <ServiceAdmin items={(sv ?? []) as PartnerAccount[]}
+        <ServiceAdmin items={(sv ?? []) as PartnerAccount[]} cats={(sc?.length ? sc : DEFAULT_CATEGORIES) as ServiceCategory[]}
           signup={{ open: !!st?.partner_signup_open, services: (st?.partner_services_closed ?? []) as string[], zones: (st?.partner_zones_closed ?? []) as string[] }} />
       </div>
     );

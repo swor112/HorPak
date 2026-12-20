@@ -10,13 +10,14 @@ import NotifBell from './NotifBell';
 import LangToggle from './LangToggle';
 import { getT } from '@/lib/i18n-server';
 import BookingBar, { type HoldItem } from './BookingBar';
+import { getServiceCategoriesSafe } from '@/lib/public-cache';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
  * จอเล็ก: เมนูหลักซ่อน (ใช้แท็บในกล่องค้นหาแทน) เมนูผู้ใช้เหลือแต่ไอคอน
  */
 export default async function Header() {
-  const [{ sb, user, profile }, { t }] = await Promise.all([getMe(), getT()]);
+  const [{ sb, user, profile }, { t }, cats] = await Promise.all([getMe(), getT(), getServiceCategoriesSafe()]);
   const { data: unread } = user ? await sb.rpc('notif_unread') : { data: 0 };
   const banned = !!profile?.banned_at;
   // แสดง "ประกาศของฉัน" ให้บัญชีผู้ลงประกาศ และบัญชีหาห้องที่มีประกาศของตัวเองแล้ว
@@ -49,7 +50,7 @@ export default async function Header() {
         </Link>
         <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
         <nav className="nav-user" aria-label={t('บัญชีของฉัน', 'My account')}>
-          <ServicesMenu />
+          <ServicesMenu cats={cats} />
           <LangToggle />
           <ThemeToggle />
           {user && <NotifBell unread={Number(unread) || 0} seenAt={(profile as { notif_seen_at?: string } | null)?.notif_seen_at ?? null} />}

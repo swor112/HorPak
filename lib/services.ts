@@ -2,24 +2,50 @@ import type { IconName } from '@/components/site/Icon';
 import { AREAS } from './config';
 
 /**
- * บริการเสริม (รองจากหอพัก/บ้านเช่า) · พาร์ทเนอร์ที่แอดมินเพิ่มเอง
- * เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง
+ * บริการเสริม (รองจากหอพัก/บ้านเช่า) · หมวดบริการอยู่ในตาราง service_categories แอดมินเพิ่ม/แก้เองได้
+ * (ชื่อ คำอธิบาย ไอคอน รูป ราคาเริ่มต้น) · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง
  */
-export const SERVICES = {
-  move: { th: 'รับย้ายหอ', en: 'Moving', icon: 'truck', sub: ['ขนของย้ายหอ ย้ายบ้าน', 'Move your stuff between dorms or houses'] },
-  clean: { th: 'ทำความสะอาดห้อง', en: 'Room cleaning', icon: 'sparkles', sub: ['ทำความสะอาดก่อนเข้าอยู่ หรือก่อนย้ายออก', 'Clean before moving in or out'] },
-  laundry: { th: 'รับซักผ้า', en: 'Laundry', icon: 'shirt', sub: ['ซัก อบ พับ รับส่งถึงที่พัก', 'Wash, dry, fold, pickup & delivery'] },
-} as const satisfies Record<string, { th: string; en: string; icon: IconName; sub: readonly [string, string] }>;
-export type ServiceKey = keyof typeof SERVICES;
-export const SERVICE_KEYS = Object.keys(SERVICES) as ServiceKey[];
+export type ServiceKey = string;
+export interface ServiceCategory {
+  key: ServiceKey; th: string; en: string; sub_th: string | null; sub_en: string | null;
+  icon: string; photo_path: string | null; price_from: number | null; sort: number; active: boolean;
+}
+/** 3 หมวดตั้งต้น (ตรงกับที่ migration ใส่ไว้) ใช้เมื่อโหลดจากฐานข้อมูลไม่ได้ */
+export const DEFAULT_CATEGORIES: ServiceCategory[] = [
+  { key: 'move', th: 'รับย้ายหอ', en: 'Moving', sub_th: 'ขนของย้ายหอ ย้ายบ้าน', sub_en: 'Move your stuff between dorms or houses', icon: 'truck', photo_path: null, price_from: null, sort: 10, active: true },
+  { key: 'clean', th: 'ทำความสะอาดห้อง', en: 'Room cleaning', sub_th: 'ทำความสะอาดก่อนเข้าอยู่ หรือก่อนย้ายออก', sub_en: 'Clean before moving in or out', icon: 'sparkles', photo_path: null, price_from: null, sort: 20, active: true },
+  { key: 'laundry', th: 'รับซักผ้า', en: 'Laundry', sub_th: 'ซัก อบ พับ รับส่งถึงที่พัก', sub_en: 'Wash, dry, fold, pickup & delivery', icon: 'shirt', photo_path: null, price_from: null, sort: 30, active: true },
+];
+/** ไอคอนที่แอดมินเลือกให้หมวดได้ */
+export const SERVICE_ICONS = ['truck', 'sparkles', 'shirt', 'home', 'bolt', 'tag', 'bed', 'phone', 'shield', 'swap', 'heart', 'chat'] as const satisfies readonly IconName[];
+export const catIcon = (c: Pick<ServiceCategory, 'icon'> | undefined): IconName =>
+  (SERVICE_ICONS as readonly string[]).includes(c?.icon ?? '') ? (c!.icon as IconName) : 'sparkles';
+export const catName = (c: Pick<ServiceCategory, 'th' | 'en'> | undefined, lang: 'th' | 'en', fallback = '') =>
+  c ? (lang === 'en' ? c.en || c.th : c.th) : fallback;
+export const catSub = (c: Pick<ServiceCategory, 'sub_th' | 'sub_en'> | undefined, lang: 'th' | 'en') =>
+  (c ? (lang === 'en' ? c.sub_en || c.sub_th : c.sub_th) : null) ?? '';
+/** รูปหมวด (bucket site-assets สาธารณะ) */
+export const catPhotoUrl = (path: string | null | undefined) =>
+  path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-assets/${path}` : null;
+/** "เริ่มต้น 300 บาท" */
+export const catPriceText = (c: Pick<ServiceCategory, 'price_from'> | undefined, lang: 'th' | 'en') =>
+  c?.price_from == null ? null : lang === 'en' ? `From ฿${c.price_from.toLocaleString('en-US')}` : `เริ่มต้น ${c.price_from.toLocaleString('th-TH')} บาท`;
+/** หมวดที่เปิดอยู่ เรียงตามลำดับที่แอดมินตั้ง */
+export const activeCategories = (cats: ServiceCategory[]) => cats.filter((c) => c.active).sort((a, b) => a.sort - b.sort || a.key.localeCompare(b.key));
+export const catOf = (cats: ServiceCategory[], key: string) => cats.find((c) => c.key === key);
+
 /** บริการที่เปิดรับสมัครพาร์ทเนอร์อยู่ · ว่าง = ปิดรับ (แอดมินปิดรับ ปิดทุกบริการ หรือปิดทุกโซน) */
-export function openPartnerServices(s: { partner_signup_open?: boolean; partner_services_closed?: string[]; partner_zones_closed?: string[] } | null | undefined): ServiceKey[] {
+export function openPartnerServices(
+  s: { partner_signup_open?: boolean; partner_services_closed?: string[]; partner_zones_closed?: string[] } | null | undefined,
+  cats: ServiceCategory[] = DEFAULT_CATEGORIES,
+): ServiceKey[] {
   if (!s?.partner_signup_open) return [];
   const closedZones = s.partner_zones_closed ?? [];
   const anyZone = Object.values(AREAS).some((a) => (a.z as readonly string[]).some((z) => !closedZones.includes(z)));
-  return anyZone ? SERVICE_KEYS.filter((k) => !(s.partner_services_closed ?? []).includes(k)) : [];
+  return anyZone ? activeCategories(cats).map((c) => c.key).filter((k) => !(s.partner_services_closed ?? []).includes(k)) : [];
 }
-export const isServiceKey = (k: unknown): k is ServiceKey => typeof k === 'string' && Object.hasOwn(SERVICES, k);
+export const isServiceKey = (k: unknown, cats: ServiceCategory[] = DEFAULT_CATEGORIES): k is ServiceKey =>
+  typeof k === 'string' && cats.some((c) => c.key === k);
 
 export interface ServicePartner {
   id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; zones: string[];
