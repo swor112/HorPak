@@ -5,14 +5,15 @@ import { amenityLabel } from '@/lib/amenities';
 import FavButton from './FavButton';
 import { GENDER_L, KIND_L, amenEn, pick, place, type Lang } from '@/lib/i18n';
 
-type Props = { p: Post; rooms: Room[]; lockedSet: Set<number>; liked: boolean; uid: string | null; amenityLabels?: Record<string, string>; note?: React.ReactNode; lang?: Lang };
+/** rating = คะแนนรวมของผู้ลงประกาศ (รีวิวติดตัวบุคคล ไม่ใช่รายโพสต์) */
+type Props = { p: Post; rooms: Room[]; lockedSet: Set<number>; liked: boolean; uid: string | null; amenityLabels?: Record<string, string>; note?: React.ReactNode; lang?: Lang; rating?: { avg: number; count: number } | null };
 
 /** การ์ดประกาศในรายการ (หน้าแรก / ที่ถูกใจ) · ปุ่มหัวใจวางทับมุมรูป อยู่นอกลิงก์ */
-export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabels = {}, note, lang = 'th' }: Props) {
+export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabels = {}, note, lang = 'th', rating }: Props) {
   const t = (th: string, en: string) => (lang === 'en' ? en : th);
   const photo = [...p.post_photos].sort((a, b) => a.sort - b.sort)[0];
   const free = rooms.filter((r) => !lockedSet.has(r.id));
-  const stars = p.reviews?.length ? (p.reviews.reduce((s, r) => s + r.stars, 0) / p.reviews.length).toFixed(1) : null;
+  const stars = rating?.count ? rating.avg.toFixed(1) : null;
   // ราคาหลักบนการ์ด = ค่าห้องต่อเดือนเสมอ (ทั้งห้องว่างและขายต่อสัญญา) · ขายต่อสัญญาแสดงราคาขายต่อเป็นบรรทัดรอง
   const shown = rooms.length ? rooms : p.rooms;
   const lo = Math.min(...shown.map((r) => r.month_price));
@@ -42,7 +43,7 @@ export default function PostCard({ p, rooms, lockedSet, liked, uid, amenityLabel
             {free.length === 0 && <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span>}
             {p.kind !== 'resale' && p.gender !== 'mixed' && <span className="pill">{pick(lang, GENDER_L[p.gender])}</span>}
             {p.has_document && <span className="vb">{p.kind === 'resale' ? t('แนบสัญญาเช่าแล้ว', 'Lease attached') : t('ตรวจสอบที่พักแล้ว', p.kind === 'house' ? 'Property verified' : 'Dorm verified')}</span>}
-            {stars && <span className="rate"><span className="stars">★</span> <b>{stars}</b> ({p.reviews!.length} {t('รีวิว', 'reviews')})</span>}
+            {stars && <span className="rate" title={t('คะแนนผู้ลงประกาศ', 'Poster rating')}><span className="stars">★</span> <b>{stars}</b> ({rating!.count} {t('รีวิวผู้ลงประกาศ', 'poster reviews')})</span>}
           </div>
         </div>
         <div className="pr"><div>

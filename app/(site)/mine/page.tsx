@@ -8,7 +8,7 @@ import { fixed, fmtTimeL } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
-type Row = RequestRow & { rooms: Room & { posts: Pick<Post, 'id' | 'kind' | 'dorm_name'> } };
+type Row = RequestRow & { rooms: Room & { posts: Pick<Post, 'id' | 'kind' | 'dorm_name' | 'owner_id' | 'poster_name'> } };
 
 /** การจองของฉัน: ชำระค่าจองที่ค้าง · ดูรหัสการจอง · ขอคืนเงิน */
 export default async function MinePage() {
@@ -16,7 +16,7 @@ export default async function MinePage() {
   const fmtTime = (x: string) => fmtTimeL(lang, x);
   if (!user) redirect('/login?next=/mine');
   const [{ data }, { data: st }, { data: pays }] = await Promise.all([
-    sb.from('requests').select('*,rooms(*,posts(id,kind,dorm_name))').eq('student_id', user.id).order('created_at', { ascending: false }),
+    sb.from('requests').select('*,rooms(*,posts(id,kind,dorm_name,owner_id,poster_name))').eq('student_id', user.id).order('created_at', { ascending: false }),
     sb.from('app_settings').select('*').single(),
     sb.from('payments').select('id,request_id,status').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
   ]);
@@ -61,7 +61,8 @@ export default async function MinePage() {
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : hs ? t('ดูบ้าน', 'View house') : t('ดูห้อง', 'View room')}</Link>
-                {r.discount_code && <Link className="btn sec" href={`/p/${post.id}?room=${r.room_id}#reviews`}>★ {hs ? t('รีวิวบ้านนี้', 'Review this house') : t('รีวิวหอนี้', 'Review this dorm')}</Link>}
+                {/* รีวิวติดตัวผู้ลงประกาศ ไปรีวิวที่หน้าโปรไฟล์ (ประกาศปิดไปแล้วก็ยังรีวิวได้) */}
+                {r.discount_code && <Link className="btn sec" href={`/u/${post.owner_id}#reviews`}>★ {t(`รีวิว${post.poster_name}`, `Review ${post.poster_name}`)}</Link>}
                 {paidOf.has(r.id) && <Link className="btn sec refund-b" href={`/support?pay=${paidOf.get(r.id)}#refund`}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>}
               </div>
             </div>

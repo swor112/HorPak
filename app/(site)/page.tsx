@@ -4,7 +4,7 @@ import PostCard from '@/components/site/PostCard';
 import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
 import type { Post } from '@/lib/db';
-import { getActivePosts, getLockedRoomIds } from '@/lib/public-cache';
+import { getActivePosts, getLockedRoomIds, getUserRatings, type Rating } from '@/lib/public-cache';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
@@ -38,12 +38,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   // รายการประกาศ/ห้องล็อก/สิ่งอำนวยความสะดวกอ่านจากแคชฝั่งเซิร์ฟเวอร์ (ทุกคนเห็นเหมือนกัน) แล้วกรองในหน่วยความจำ
   // ฐานข้อมูลทำงานแค่ครั้งเดียวต่อรอบแคช ไม่ใช่ทุกครั้งที่มีคนเปิดหน้า
   let error = false;
-  const [all, locked, theme, { data: favs }, amen] = await Promise.all([
+  const [all, locked, theme, { data: favs }, amen, ratings] = await Promise.all([
     getActivePosts().catch(() => { error = true; return [] as Post[]; }),
     getLockedRoomIds().catch(() => [] as number[]),
     getTheme(),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
     getAmenities(),
+    getUserRatings().catch(() => ({}) as Record<string, Rating>),
   ]);
   // ช่องที่ 4 ต่างกันตามแท็บ: บ้านเช่า = จำนวนห้องนอน · แท็บอื่น = ประเภทหอ (g)
   // อ่านเฉพาะ param ของแท็บปัจจุบัน กันค่าที่ค้างมาจากอีกแท็บกรองผิด
@@ -76,7 +77,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => r.month_price)); // งบ/เรียงราคา ใช้ค่าห้องต่อเดือน ตรงกับราคาบนการ์ด
   if (f.sort === 'lo') posts.sort((a, b) => minPrice(a) - minPrice(b));
   else if (f.sort === 'hi') posts.sort((a, b) => minPrice(b) - minPrice(a));
-  else if (f.sort === 'rev') posts.sort((a, b) => (b.p.reviews?.length ?? 0) - (a.p.reviews?.length ?? 0));
+  // เรียงตามรีวิว = จำนวนรีวิวของผู้ลงประกาศ (เท่ากันดูคะแนนเฉลี่ย)
+  else if (f.sort === 'rev') posts.sort((a, b) => (ratings[b.p.owner_id]?.count ?? 0) - (ratings[a.p.owner_id]?.count ?? 0) || (ratings[b.p.owner_id]?.avg ?? 0) - (ratings[a.p.owner_id]?.avg ?? 0));
   else posts.sort((a, b) => +new Date(b.p.created_at) - +new Date(a.p.created_at));
 
   const kindTab = (k: string) => {
@@ -197,7 +199,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             </div>
           )}
           {posts.map(({ p, rooms }) => (
-            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} />
+            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} rating={ratings[p.owner_id]} />
           ))}
         </div>
       </div>

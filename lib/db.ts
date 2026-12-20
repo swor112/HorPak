@@ -31,7 +31,7 @@ export type Post = {
   has_document: boolean; resale_paid: boolean; status: 'active' | 'hidden' | 'closed'; created_at: string;
   description: string | null; amenities: string[]; amenities_no: string[]; gender: 'mixed' | 'female' | 'male';
   admin_hidden: boolean; admin_reason: string | null;
-  rooms: Room[]; post_photos: { path: string; sort: number }[]; reviews?: { stars: number }[];
+  rooms: Room[]; post_photos: { path: string; sort: number }[];
 };
 
 /**
@@ -61,7 +61,7 @@ export type BlockedTerm = { id: number; term: string; kind: 'gambling' | 'spam' 
 
 export const POST_SELECT =
   'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,amenities_no,gender,admin_hidden,admin_reason,' +
-  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort),reviews(stars)';
+  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort)';
 
 export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');
 export const fmtTime = (t: string | number) =>
