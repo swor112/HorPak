@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
+import { CONTACT_EMAIL } from '@/lib/config';
 
 type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
@@ -58,7 +59,7 @@ function SupportInner() {
   return (
     <div className="wrap form">
       <h1>{t('ติดต่อทีมงาน', 'Contact us')}</h1>
-      <p className="note" style={{ marginBottom: 12 }}>{t('เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.', 'Payments, refunds, fake listings or a suspended account: just write to us. We reply within 24 hours.')}</p>
+      <p className="note" style={{ marginBottom: 12 }}>{t('เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.', 'Payments, refunds, fake listings or a suspended account: just write to us. We reply within 24 hours.')}<br />{t('หรือส่งอีเมลถึงทีมงาน', 'Or email our team at')} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       {banned && <div className="alert red"><b>{t('บัญชีถูกระงับ', 'Account suspended')}</b> ({banned.reason})<br />{t('ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้', 'If you think this is a mistake, tell us here.')}</div>}
       <Disputes uid={uid} preselect={payParam} />
       <div className="box">

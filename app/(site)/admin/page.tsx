@@ -22,7 +22,7 @@ import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
 import { TERMS_DEFAULT } from '@/lib/terms-default';
-import Overview, { PERIODS, type Dash } from './Overview';
+import Overview, { PERIODS, type Active, type Dash } from './Overview';
 import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +44,13 @@ const ZERO_DASH: Dash = {
   reviews: { count: 0, avg: null, hidden: 0 },
   top_zones: [],
   daily: [],
+};
+/** admin_active_users ยังไม่มี (ยังไม่ apply migration) หรือตอบผิดรูป → ไม่แสดงช่องนี้ */
+const activeOrNull = (raw: unknown): Active | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const n = (k: string) => Number(r[k]) || 0;
+  return { now: n('now'), day: n('day'), week: n('week'), month: n('month') };
 };
 const dashOrZero = (raw: unknown, days: number): Dash => {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<Dash>;
@@ -118,14 +125,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   if (tab === 'overview') {
     const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
-    const { data, error } = await sb.rpc('admin_dashboard', { p_days: days });
+    const [{ data, error }, { data: act }] = await Promise.all([sb.rpc('admin_dashboard', { p_days: days }), sb.rpc('admin_active_users')]);
     body = (
       <>
         <div className="periods">
           <span className="note" style={{ margin: 0 }}>ดูย้อนหลัง</span>
           {PERIODS.map((p) => <Link key={p} href={`/admin?tab=overview&days=${p}`} className={p === days ? 'on' : undefined}>{p} วัน</Link>)}
         </div>
-        {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {errText(error)}</div> : <Overview d={dashOrZero(data, days)} />}
+        {error ? <div className="alert red">โหลดตัวเลขไม่สำเร็จ: {errText(error)}</div> : <Overview d={dashOrZero(data, days)} active={activeOrNull(act)} />}
+        <AutoRefresh ms={60_000} />
       </>
     );
   }

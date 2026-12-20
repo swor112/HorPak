@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getT } from '@/lib/i18n-server';
+import { CONTACT_EMAIL } from '@/lib/config';
 
 export default async function Footer() {
   const { t } = await getT();
@@ -15,6 +16,7 @@ export default async function Footer() {
         <Link href="/terms">{t('เงื่อนไขการใช้งาน', 'Terms of use')}</Link>
         <Link href="/privacy">{t('นโยบายความเป็นส่วนตัว', 'Privacy policy')}</Link>
         <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>
+        <a href={`mailto:${CONTACT_EMAIL}`}>{t('อีเมล', 'Email')} {CONTACT_EMAIL}</a>
       </nav>
     </div></footer>
   );
