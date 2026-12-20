@@ -114,3 +114,11 @@ export const getSitePage = unstable_cache(
   ['public-site-page'],
   { revalidate: 300, tags: ['public', 'pages'] },
 );
+
+/** ประกาศสำหรับ sitemap.xml (เฉพาะเลขประกาศและวันที่) · 1 ชั่วโมง · ประกาศใหม่/ถูกซ่อน ล้างแคชผ่านแท็ก posts */
+export const getSitemapPosts = unstable_cache(
+  async () => (must(await anon().from('posts').select('id,created_at,status,admin_hidden').eq('status', 'active').eq('admin_hidden', false)) as
+    Pick<Post, 'id' | 'created_at' | 'status' | 'admin_hidden'>[] | null) ?? [],
+  ['public-sitemap-posts'],
+  { revalidate: 3600, tags: ['public', 'posts'] },
+);

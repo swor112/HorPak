@@ -9,12 +9,35 @@ import FavButton from '@/components/site/FavButton';
 import PhotoGallery from '@/components/site/PhotoGallery';
 import UserReviews from '@/components/site/review/UserReviews';
 import { amenityLabel, isGoogleMapsUrl } from '@/lib/amenities';
-import { getT } from '@/lib/i18n-server';
+import { getLang, getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
 import { REVIEW_COLS, getLockedRoomIds, getPublicPost, getSettings, getUserReviews, type PublicReview } from '@/lib/public-cache';
+import { postMeta } from '@/lib/seo';
+import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
+
+/** ชื่อ คำอธิบาย และรูปปกตอนแชร์ลิงก์ประกาศ (LINE/Facebook) และในผลค้นหา Google · อ่านจากแคชสาธารณะเดียวกับตัวหน้า */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const [p, lang] = await Promise.all([getPublicPost(Number(id)).catch(() => null), getLang()]);
+  if (!p) return { robots: { index: false } };
+  const m = postMeta(p, lang);
+  const url = `/p/${p.id}`;
+  return {
+    title: m.title,
+    description: m.description,
+    alternates: { canonical: url },
+    // ประกาศที่ปิดหรือถูกซ่อน: เปิดดูได้แต่ไม่ให้ขึ้นผลค้นหา
+    robots: m.indexable ? undefined : { index: false },
+    openGraph: {
+      type: 'website', url, siteName: lang === 'en' ? 'HorSure Maha Sarakham' : 'หอชัวร์ มหาสารคาม', locale: lang === 'en' ? 'en_US' : 'th_TH',
+      title: m.title, description: m.description, images: [m.image],
+    },
+    twitter: { card: 'summary_large_image', title: m.title, description: m.description, images: [m.image] },
+  };
+}
 
 export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ room?: string }> }) {
   const { id } = await params;
