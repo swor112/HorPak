@@ -1167,17 +1167,27 @@ begin
     -- [77] ยอดทดสอบไม่เปิดเรื่องคืนเงิน: ผู้ใช้แจ้งเอง / เจ้าของยกเลิกการจอง (เทียบกับแถวเดียวกันแบบเงินจริง)
     bad := '';
     execute format(as_user, tt); execute 'set local role authenticated';
-    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ', 'room_taken');
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [open_dispute ยอดทดสอบล้ม: ' || e || ']'; end;
     execute 'reset role';
     if exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [แจ้งคืนเงินยอดทดสอบได้]'; end if;
     delete from public.disputes where payment_id = tpay.id;  -- ให้เคสเทียบด้านล่างไม่ชนกฎ "มีเรื่องค้างอยู่แล้ว"
     update public.payments set is_test = false where id = tpay.id;
     execute format(as_user, tt); execute 'set local role authenticated';
-    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ');
+    -- ขอเงินคืนต้องมีเหตุผล (20261220000004): ไม่เลือก / key แปลก / "อื่นๆ" ไม่พิมพ์ → ไม่ผ่าน
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ'); bad := bad || ' [ขอเงินคืนไม่มีเหตุผลผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เลือกเหตุผลที่ขอเงินคืนก่อน' then bad := bad || ' [ไม่มีเหตุผล: ' || e || ']'; end if; end;
+    begin perform public.open_dispute(tpay.id, 'refund', 'ทดสอบ', 'bogus'); bad := bad || ' [เหตุผลแปลกผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เหตุผลที่ขอเงินคืนไม่ถูกต้อง' then bad := bad || ' [เหตุผลแปลก: ' || e || ']'; end if; end;
+    begin perform public.open_dispute(tpay.id, 'refund', '   ', 'other'); bad := bad || ' [อื่นๆ ไม่พิมพ์ผ่าน]';
+    exception when others then get stacked diagnostics e = message_text; if e <> 'เลือก "อื่นๆ" ต้องพิมพ์เหตุผลที่ขอเงินคืน' then bad := bad || ' [อื่นๆ ว่าง: ' || e || ']'; end if; end;
+    -- เหตุผลจากรายการ ไม่ต้องเล่ารายละเอียด
+    begin perform public.open_dispute(tpay.id, 'refund', '', 'room_taken');
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบ open_dispute ล้ม: ' || e || ']'; end;
     execute 'reset role';
     if not exists (select 1 from public.disputes where payment_id = tpay.id) then bad := bad || ' [เคสเทียบ (เงินจริง) เปิดเรื่องไม่ได้]'; end if;
+    if not exists (select 1 from public.disputes where payment_id = tpay.id and refund_reason = 'room_taken' and detail = '-') then
+      bad := bad || ' [ไม่ได้เก็บเหตุผล room_taken]'; end if;
     delete from public.disputes where payment_id = tpay.id;
     update public.payments set is_test = true where id = tpay.id;
     execute format(as_user, o); execute 'set local role authenticated';

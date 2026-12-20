@@ -38,6 +38,34 @@ export const DISPUTE_KINDS = {
 } as const;
 export type DisputeKind = keyof typeof DISPUTE_KINDS;
 
+/** เหตุผลที่ขอเงินคืน (บังคับเลือกเมื่อเรื่องเป็น "ขอเงินคืน") · key ต้องตรงกับ disputes_refund_reason_check ใน 20261220000004 */
+export const REFUND_REASONS = {
+  room_taken: 'ห้องเต็มแล้ว หรือเจ้าของแจ้งว่าไม่ว่าง',
+  no_contact_owner: 'ติดต่อเจ้าของไม่ได้',
+  not_as_listed: 'ห้องไม่ตรงกับรูปหรือข้อมูลในประกาศ',
+  price_mismatch: 'ราคาจริงไม่ตรงกับประกาศ',
+  fee_not_deducted: 'เจ้าของไม่ยอมหักค่าจองออกจากค่าเช่า',
+  found_other: 'เจอที่พักอื่นที่เหมาะกว่า',
+  plan_changed: 'เปลี่ยนแผน ไม่ได้ย้ายแล้ว',
+  wrong_room: 'จองผิดห้องหรือจองซ้ำ',
+  pay_mistake: 'โอนเงินผิดยอดหรือโอนซ้ำ',
+  suspect_scam: 'สงสัยว่าประกาศหลอกลวง',
+  other: 'อื่นๆ',
+} as const;
+export type RefundReason = keyof typeof REFUND_REASONS;
+export const isRefundReason = (v: unknown): v is RefundReason => typeof v === 'string' && Object.hasOwn(REFUND_REASONS, v);
+
+/** ตรวจฟอร์มขอเงินคืน/แจ้งปัญหา ก่อนส่ง (ฐานข้อมูลตรวจซ้ำใน open_dispute) · คืน null = ผ่าน */
+export function disputeFormError(kind: DisputeKind, reason: RefundReason | '', detail: string): 'reason' | 'other' | 'detail' | null {
+  const body = detail.trim();
+  if (kind === 'refund') {
+    if (!reason) return 'reason';
+    if (reason === 'other' && !body) return 'other';
+    return null;
+  }
+  return body ? null : 'detail';
+}
+
 export const DISPUTE_STATUS = {
   open: 'รอทีมงานรับเรื่อง',
   investigating: 'ทีมงานกำลังตรวจสอบ',

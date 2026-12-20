@@ -175,6 +175,7 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
 .fee{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:14px;margin-top:4px}.fee b{color:var(--p);font-size:18px}
 .dtabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.dtabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 16px;font:inherit;cursor:pointer;min-height:40px}.dtabs button.on{border-color:var(--p);color:var(--p);background:color-mix(in srgb,var(--p) 10%,var(--card));font-weight:600}
 .howto{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:14px;margin:10px 0}.howto ol{margin:6px 0 0;padding-left:20px}.howto .vcode{color:var(--p)}
+.howto .vex{margin:10px 0 2px;text-align:center}.howto .vex img{width:100%;max-width:260px;height:auto;border-radius:6px;border:1px solid var(--line);display:block;margin:0 auto}.howto .vex figcaption{font-size:13px;color:var(--mute);margin-top:6px}
 .adm img{width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}.adm .imgs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.adm ul{margin:6px 0;padding-left:20px;font-size:14px}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
