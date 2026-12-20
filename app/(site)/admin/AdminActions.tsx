@@ -329,6 +329,7 @@ const FIELDS: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'reserve_hold_h', label: 'ติดจองแล้วเงียบ เปลี่ยนเป็นเต็มหลัง', unit: 'ชั่วโมง', min: 1, max: 720, step: 1 },
   { key: 'max_active_requests', label: 'จองค้างชำระพร้อมกันได้', unit: 'ห้อง', min: 1, max: 10, step: 1 },
   { key: 'rerequest_cooldown_h', label: 'จองห้องเดิมซ้ำได้อีกหลัง', unit: 'ชั่วโมง (0 = ไม่จำกัด)', min: 0, max: 168, step: 0.5 },
+  { key: 'status_confirm_days', label: 'เจ้าของต้องกดยืนยันสถานะห้องทุก', unit: 'วัน (ไม่กด = ประกาศปิดเป็นส่วนตัว)', min: 1, max: 60, step: 1 },
 ];
 const show = (f: (typeof FIELDS)[number], v: number) => (f.pct ? +(v * 100).toFixed(2) : +v);
 

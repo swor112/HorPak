@@ -929,3 +929,12 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .svc-review .row span:last-child{text-align:right;overflow-wrap:anywhere}
 .svc-cfg{margin:12px 0}
 .refund-win{margin:10px 0;font-size:14px}.refund-win b:first-child{font-size:15px}.refund-win ul{margin:6px 0 0;padding-left:18px}.refund-win li{margin:3px 0}
+
+/* ยืนยันสถานะห้อง: ปุ่มแดงเด่น กดปุ่มเดียวจบ */
+.btn.red{background:#d32f2f;color:#fff}
+.btn.red:hover{background:#b71c1c}
+.btn.big{font-size:1.15rem;padding:14px 28px;min-height:56px;width:100%;max-width:420px}
+.confirm-box{border:2px solid #d32f2f;border-radius:10px;padding:16px;margin:0 0 16px;background:light-dark(#fff5f5,#2a1414);text-align:center}
+.confirm-box h2{margin:0 0 6px;color:light-dark(#b71c1c,#ffb4ab)}
+.confirm-box p{margin:6px 0}
+.confirm-box .ok-t{color:light-dark(#1b5e20,#a5d6a7);font-weight:600}

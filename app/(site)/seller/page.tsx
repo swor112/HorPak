@@ -5,6 +5,8 @@ import { POST_SELECT, baht, pct, roomPrice, type Post, type RequestRow, type Set
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
 import RoomStatusControl from '@/components/site/RoomStatusControl';
+import ConfirmStatusBox from '@/components/site/ConfirmStatusBox';
+import { CONFIRM_DAYS_DEFAULT, confirmState } from '@/lib/confirm';
 import { getT } from '@/lib/i18n-server';
 import { fixed, fmtTimeL } from '@/lib/i18n';
 
@@ -39,6 +41,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
   const roomOf = (id: number) => { for (const p of posts) { const r = p.rooms.find((x) => x.id === id); if (r) return { p, r }; } return null; };
   const adminHidden = posts.filter((p) => p.admin_hidden);
   const paid = reqs.filter((r) => r.status === 'open');
+  const days = s.status_confirm_days ?? CONFIRM_DAYS_DEFAULT;
+  // ทุกประกาศที่เปิดอยู่ (ทั้งสองแท็บ) · ปุ่มแดงยืนยันทั้งหมดในครั้งเดียว
+  const live = all.filter((p) => p.status === 'active' && !p.admin_hidden);
   const warn = (k: 'rent' | 'resale') => reqs.some((r) => r.status === 'open' && (roomOf(r.room_id)?.p.kind === 'resale') === (k === 'resale'));
 
   return (
@@ -59,6 +64,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
             : <><b>{t('ยังไม่ได้ยืนยันตัวตน', 'Not verified yet')}</b> · {t('ต้องยืนยัน 1 ครั้งก่อนลงประกาศ', 'verify once before posting')} · <Link href={`/verify?kind=${tab === 'resale' ? 'resale' : 'rent'}`}>{t('ยืนยันตัวตน', 'Verify identity')}</Link></>}
         </div>
       )}
+
+      <ConfirmStatusBox posts={live} days={days} lang={lang} />
 
       {adminHidden.length > 0 && (
         <div className="alert red"><b>{t(`${adminHidden.length} ประกาศถูกแอดมินซ่อน`, `${adminHidden.length} listing(s) hidden by admin`)}</b> · {t('ดูเหตุผลที่ประกาศด้านล่าง · แก้ไขแล้ว', 'see the reason below · fixed it?')} <Link href="/support">{t('แจ้งแอดมินให้ตรวจอีกครั้ง', 'Ask admin to re-check')}</Link></div>
@@ -82,7 +89,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         {posts.map((p) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {p.kind === 'house' ? t('หลัง', p.rooms.length === 1 ? 'house' : 'houses') : t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
+              <div><Link href={`/p/${p.id}`}><b>{p.dorm_name}</b></Link> · {p.rooms.length} {p.kind === 'house' ? t('หลัง', p.rooms.length === 1 ? 'house' : 'houses') : t('ห้อง', 'rooms')} · {p.admin_hidden ? <span className="pill red">{t('ถูกแอดมินซ่อน', 'Hidden by admin')} · {p.admin_reason}</span> : p.status === 'hidden' ? <span className="pill red">{t('ปิดอยู่ (ไม่แสดงบนเว็บ)', 'Closed (not shown)')}</span> : confirmState(p.status_confirmed_at, days).expired ? <a href="#confirm" className="pill red">{t('ปิดเป็นส่วนตัว (ไม่ได้ยืนยันสถานะห้อง) · กดปุ่มแดงด้านบน', 'Private (status not confirmed) · tap the red button above')}</a> : <span className="pill ok">{t('แสดงอยู่', 'Live')}</span>}
 </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Link className="btn sec" href={`/post/${p.id}/edit`}>{t('แก้ไข', 'Edit')}</Link>

@@ -9,6 +9,7 @@ import { baht, errText, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
+import ConfirmNotice from '@/components/site/ConfirmNotice';
 import { useT } from '@/components/site/LangProvider';
 import { cleanRoomPhotos } from '@/lib/image';
 import { SERVICES, openPartnerServices } from '@/lib/services';
@@ -160,6 +161,7 @@ function PostForm() {
           <label className="chk"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} /> {tx('รูปและข้อมูลเป็นของห้องนี้จริง ไม่มีช่องทางติดต่อแฝงไว้ (ถ้าฝ่าฝืน บัญชีจะถูกระงับ)', 'These photos and details are really of this room, with no hidden contact info (violations get the account suspended)')}</label>
         </div></div>
 
+        <ConfirmNotice days={s.status_confirm_days} lang={lang} />
         {err && <div className="alert red">{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? tx('กำลังลงประกาศ...', 'Posting...') : tx('ลงประกาศ', 'Post listing')}</button>
       </form>
