@@ -200,7 +200,7 @@ export default function RequestBox(p: Props) {
               <div><label htmlFor="mLine">LINE ID <em>*</em></label><input id="mLine" maxLength={50} value={f.line} onChange={set('line')} /></div>
             </div>
             <label className="chk"><input type="checkbox" checked={f.ok} onChange={set('ok')} /> {t('ยินยอมให้เจ้าของโพสต์และทีมงานเห็นชื่อเล่น เบอร์ และ LINE หลังชำระค่าจอง', 'I agree that the poster and our team can see my nickname, phone and LINE after I pay')}</label>
-            <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={f.ack} onChange={set('ack')} /> <b>{t(`รับทราบว่าขอคืนเงินได้ภายใน ${p.holdH} ชม. หลังจองสำเร็จ เกินเวลาขอคืนไม่ได้ (ยกเว้นห้องเต็ม/ไม่ว่าง หรือเจ้าของยกเลิก)`, `I understand refunds are only possible within ${p.holdH} h after booking (except if the room is taken/unavailable or the owner cancels)`)}</b></label>
+            <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={f.ack} onChange={set('ack')} /> <b>{t(`รับทราบว่าขอคืนเงินได้ภายใน ${p.holdH} ชม. หลังจองสำเร็จ เกินเวลาขอคืนไม่ได้ (ยกเว้นห้องเต็มหรือไม่ว่างแล้ว หรือเจ้าของยกเลิกการจอง)`, `I understand refunds are only possible within ${p.holdH} h after booking (except if the room is taken/unavailable or the owner cancels)`)}</b></label>
           </div>
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

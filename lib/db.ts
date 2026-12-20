@@ -27,6 +27,8 @@ export type Room = {
   ask_price: number | null; status: RoomStatus;
   /** จำนวนห้องนอน (เฉพาะบ้านเช่า 1–20) หอ/ขายต่อเป็น null */
   bedrooms: number | null;
+  /** เวลาที่ห้องขึ้นติดจอง (นับเวลาติดจอง reserve_hold_h ชม.) */
+  reserved_at?: string | null;
 };
 
 export type Post = {
@@ -66,7 +68,7 @@ export type BlockedTerm = { id: number; term: string; kind: 'gambling' | 'spam' 
 
 export const POST_SELECT =
   'id,owner_id,kind,area,zone,dorm_name,poster_name,map_url,distance_text,water_rate,elec_rate,perk,contract_end,has_document,resale_paid,status,created_at,description,amenities,amenities_no,gender,admin_hidden,admin_reason,' +
-  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort)';
+  'rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms,reserved_at),post_photos(path,sort)';
 
 export const baht = (n: number | null | undefined) => Number(n || 0).toLocaleString('th-TH');
 export const fmtTime = (t: string | number) =>
