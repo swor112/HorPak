@@ -1,8 +1,8 @@
-import SiteHeader from '@/components/SiteHeader';
-import ListView from '@/components/ListView';
-import PostView from '@/components/PostView';
-import SiteFooter from '@/components/SiteFooter';
-import LegacyMount from '@/components/LegacyMount';
+import SiteHeader from '@/components/demo/SiteHeader';
+import ListView from '@/components/demo/ListView';
+import PostView from '@/components/demo/PostView';
+import SiteFooter from '@/components/demo/SiteFooter';
+import LegacyMount from '@/components/demo/LegacyMount';
 
 /**
  * หน้าเว็บยังเป็นหน้าเดียวเหมือนต้นแบบ: ทุกหน้าจอเป็น <section> ที่สลับซ่อน/แสดง

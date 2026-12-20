@@ -4,6 +4,7 @@ import { POST_SELECT, type Post, type Settings } from './db';
 import type { SiteTheme } from './theme';
 import type { Amenity } from './amenities';
 import type { ServicePartner } from './services';
+import { timeoutFetch } from './supabase/timeout-fetch';
 
 /*
  * แคชข้อมูลสาธารณะ (ข้อมูลที่ทุกคนเห็นเหมือนกัน) ไว้ฝั่งเซิร์ฟเวอร์ชั่วครู่
@@ -17,6 +18,7 @@ import type { ServicePartner } from './services';
 const anon = () =>
   createSbClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: timeoutFetch() },
   });
 
 const must = <T>({ data, error }: { data: T; error: unknown }): T => {
