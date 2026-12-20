@@ -116,6 +116,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 {q.status === 'open' && <span className="pill resv">{t(`ติดจอง · ชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว`, `Reserved · ฿${baht(q.student_fee)} fee paid`)}</span>}
                 {q.status === 'expired' && <span className="pill">{q.discount_code ? t('ยกเลิกแล้ว · คืนเงินผู้จอง', 'Cancelled · booker refunded') : t('ไม่ได้ชำระค่าจอง', 'Fee not paid')}</span>}
                 {q.status === 'wait' && <span className="pill">{t('คำขอแบบเก่า', 'Old-style request')}</span>}
+                {q.status === 'done' && <span className="pill ok">{t('การจองสำเร็จ · ผู้จองได้ห้องแล้ว', 'Completed · booker got the room')}</span>}
                 {q.status === 'cancelled' && <span className="pill">{t('ผู้จองยกเลิก', 'Cancelled by booker')} · {fixed(lang, q.cancel_reason)}</span>}
               </div>
               {q.status === 'open' && <>

@@ -22,11 +22,13 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
   return miss;
 }
 
-export default function JoinForm({ taken, phone, line }: { taken: ServiceKey[]; phone: string; line: string }) {
+/** services = บริการที่สมัครได้ (เปิดรับ และยังไม่ได้สมัคร) · closedZones = โซนที่แอดมินปิดรับ */
+export default function JoinForm({ services, closedZones = [], phone, line }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string }) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
-  const free = SERVICE_KEYS.filter((k) => !taken.includes(k));
+  const free = SERVICE_KEYS.filter((k) => services.includes(k));
+  const areas = Object.entries(AREAS).map(([k, a]) => [k, { n: a.n, z: (a.z as readonly string[]).filter((z) => !closedZones.includes(z)) }] as const).filter(([, a]) => a.z.length > 0);
   const [f, setF] = useState<JoinIn>({ service: free.length === 1 ? free[0] : '', name: '', detail: '', price: '', zones: [], phone, line, consent: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -69,7 +71,7 @@ export default function JoinForm({ taken, phone, line }: { taken: ServiceKey[]; 
           <input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น เริ่ม 500 บาท/เที่ยว', 'e.g. from ฿500 per trip')} /></div>
       </div>
       <label style={{ marginTop: 10 }}>{t('โซนที่ให้บริการ', 'Zones you serve')} <em>*</em> <span className="note">{t('(เลือกได้หลายโซน)', '(pick any)')}</span></label>
-      {Object.entries(AREAS).map(([k, a]) => (
+      {areas.map(([k, a]) => (
         <div key={k} style={{ marginBottom: 6 }}>
           <div className="note" style={{ margin: '4px 0' }}>{place(lang, a.n)}</div>
           <div className="amen-pick">{a.z.map((z) => (

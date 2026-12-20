@@ -42,6 +42,12 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     if (st === status) return;
     setErr('');
     // มีผู้จองที่ชำระแล้ว: ต้องแจ้งลูกค้าก่อนเปลี่ยนเป็นเต็ม/ว่าง
+    // ห้องเต็มอยู่ = ผู้จองเดิมได้ห้องไปแล้ว: เปิดรอบใหม่ การจองเดิมนับว่าสำเร็จ ไม่คืนเงิน
+    if (booking && status === 'rented') {
+      if (window.confirm(t(`${uth} ${roomNo} เต็มจากผู้จองคุณ${booking.nickname} · ตั้งเป็น "${st === 'available' ? 'ว่าง' : 'ติดจอง'}"? การจองเดิมนับว่าสำเร็จ (ไม่คืนเงิน)`,
+        `${Uen} ${roomNo} was taken by ${booking.nickname}. Set it to "${st === 'available' ? 'Available' : 'Reserved'}"? That booking counts as completed (no refund).`))) run(st, false);
+      return;
+    }
     if (booking && st !== 'reserved') {
       setTarget(st); setTold(false);
       if (!contact) {

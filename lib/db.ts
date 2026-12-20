@@ -12,6 +12,9 @@ export type Settings = {
   open_hour: number; close_hour: number; max_active_requests: number; rerequest_cooldown_h: number;
   /** แอดมินเปิดรับสมัครพาร์ทเนอร์บริการเสริมอยู่หรือไม่ */
   partner_signup_open?: boolean;
+  /** บริการ / โซนที่ปิดรับสมัครพาร์ทเนอร์ (ว่าง = เปิดทั้งหมด) */
+  partner_services_closed?: string[];
+  partner_zones_closed?: string[];
 };
 
 /** สถานะห้อง: ว่าง · ติดจอง (มีผู้ชำระค่าจองแล้ว หรือเจ้าของตั้งเอง) · เต็ม */
@@ -44,7 +47,7 @@ export type Post = {
  */
 export type RequestRow = {
   id: number; room_id: number; student_id: string; nickname: string; move_month: string | null; budget: string | null;
-  status: 'wait' | 'stpay' | 'open' | 'expired' | 'cancelled';
+  status: 'wait' | 'stpay' | 'open' | 'done' | 'expired' | 'cancelled';
   owner_deadline: string | null; student_deadline: string | null; expire_reason: string | null;
   cancel_reason: string | null; discount_code: string | null; created_at: string;
   owner_fee: number | null; student_fee: number | null;

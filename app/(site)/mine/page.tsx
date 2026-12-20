@@ -33,6 +33,7 @@ export default async function MinePage() {
     stpay: <span className="pill lockp">{t('ล็อกห้องไว้ให้ ชำระค่าจองภายใน', 'Room held for you. Pay the booking fee by')} {r.student_deadline && fmtTime(r.student_deadline)}</span>,
     open: <span className="pill resv">{t('ติดจอง · กด "ดูห้อง" เพื่อดูเบอร์และ LINE เจ้าของโพสต์', 'Reserved · tap "View room" for the poster\'s phone and LINE')}</span>,
     expired: <span className="pill">{r.discount_code ? t('ห้องไม่ว่างแล้ว · คืนค่าจองเต็มจำนวน', 'Room no longer available · full refund') : r.expire_reason === 'student' ? t('ไม่ได้ชำระค่าจองทันเวลา', 'Booking fee not paid in time') : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจอง จองใหม่ได้', 'Booking method changed. You can book again.') : t('ประกาศปิดแล้ว', 'Listing closed')}</span>,
+    done: <span className="pill ok">{t('ได้ห้องแล้ว · การจองสำเร็จ', 'Got the room · booking completed')}</span>,
     cancelled: <span className="pill">{t('ยกเลิกแล้ว', 'Cancelled')} ({fixed(lang, r.cancel_reason)})</span>,
   })[r.status];
 
