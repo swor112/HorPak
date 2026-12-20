@@ -50,8 +50,10 @@ function VerifyForm() {
   const router = useRouter();
   const kp = useSearchParams().get('kind');
   // บ้านเช่ายืนยันตัวตนแบบเจ้าของ (rent) แต่ยืนยันเสร็จต้องพากลับไปฟอร์มบ้านเช่า
-  const kind = kp === 'resale' ? 'resale' : 'rent';
+  // พาร์ทเนอร์บริการเสริม: ยืนยันแค่บัตร + รูปคู่บัตร ไม่มีเอกสารความเป็นเจ้าของ · เสร็จแล้วกลับไปหน้าสมัครพาร์ทเนอร์
+  const kind = kp === 'resale' ? 'resale' : kp === 'partner' ? 'partner' : 'rent';
   const house = kp === 'house';
+  const partner = kind === 'partner';
   const back = house ? 'house' : kind;
   const sb = useMemo(() => createClient(), []);
   const { lang, t: tx } = useT();
@@ -89,7 +91,9 @@ function VerifyForm() {
   if (me.verify_status === 'approved') return (
     <div className="wrap form" style={{ maxWidth: 560 }}>
       <div className="alert ok">{tx('ทีมงานอนุมัติตัวตนแล้ว', 'Your identity is approved')} ({me.verified_name})</div>
-      <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>
+      {partner
+        ? <Link className="btn" href="/services/join" style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปสมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link>
+        : <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
     </div>
   );
   if (me.verify_status === 'pending') return (
@@ -118,7 +122,7 @@ function VerifyForm() {
       const up0 = await sb.storage.from('id-verification').upload(cardPath, card!, { contentType: card!.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' });
       if (up0.error) throw up0.error;
       let docPath: string | null = null;
-      if (doc) {
+      if (doc && !partner) {
         docPath = `${me.id}/doc-${t}.${ext(doc)}`;
         const up2 = await sb.storage.from('id-verification').upload(docPath, doc, { contentType: doc.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' });
         if (up2.error) throw up2.error;
@@ -139,7 +143,7 @@ function VerifyForm() {
   return (
     <div className="wrap form">
       <h1>{tx('ยืนยันตัวตน', 'Verify your identity')}</h1>
-      <p className="note" style={{ marginBottom: 16 }}>{tx('ทำครั้งเดียวต่อบัญชี คนหาห้องจะได้มั่นใจว่าไม่ใช่ประกาศปลอม', 'Once per account, so renters know your listing is not fake.')}</p>
+      <p className="note" style={{ marginBottom: 16 }}>{partner ? tx('ทำครั้งเดียวต่อบัญชี พาร์ทเนอร์บริการเสริมทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ ลูกค้าจะได้มั่นใจ', 'Once per account. Every service partner verifies their identity before appearing on the site, so customers can trust them.') : tx('ทำครั้งเดียวต่อบัญชี คนหาห้องจะได้มั่นใจว่าไม่ใช่ประกาศปลอม', 'Once per account, so renters know your listing is not fake.')}</p>
       {me.verify_status === 'rejected' && <div className="alert red"><b>{tx('รอบที่แล้วไม่ผ่าน', 'Last attempt was rejected')}</b> {tx('เพราะ', 'because:')} {fixed(lang, me.verify_reason)}<br />{tx('แก้ตามนี้แล้วส่งใหม่ด้านล่างได้เลย', 'Fix it and resubmit below.')}</div>}
       <div className="box">
         <label htmlFor="vname">{tx('ชื่อ-นามสกุล ตามบัตรประชาชน', 'Full name as on your ID card')} <em>*</em></label>
@@ -166,11 +170,13 @@ function VerifyForm() {
           </figure></div>
         <label htmlFor="vselfie">{tx('รูปถ่ายคู่บัตรประชาชน', 'Selfie with ID card')} <em>*</em></label>
         <FilePick id="vselfie" accept="image/jpeg,image/png,image/webp" file={selfie} onFile={setSelfie} />
+        {!partner && <>
         <div className="howto"><b>3. {kind === 'resale' ? tx('สัญญาเช่า', 'Lease contract') : house ? tx('หลักฐานความเป็นเจ้าของบ้าน', 'Proof of house ownership') : tx('หลักฐานความเป็นเจ้าของหอ', 'Proof of dorm ownership')}</b></div>
         <label htmlFor="vdoc">
           {kind === 'resale' ? <>{tx('สัญญาเช่า (ชื่อตรงกับบัตร)', 'Lease contract (name matches ID)')} <em>*</em></> : house ? tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟ หรือสำเนาโฉนด/ทะเบียนบ้าน) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (electricity bill, or a copy of the title deed / house registration) · optional, earns the "Property verified" badge') : tx('หลักฐานความเป็นเจ้าของ (บิลค่าไฟอาคาร หรือใบอนุญาตหอพัก) · ไม่บังคับ ได้ป้าย "ตรวจสอบที่พักแล้ว"', 'Proof of ownership (building electricity bill or dorm license) · optional, earns the "Dorm verified" badge')}
         </label>
         <FilePick id="vdoc" accept="image/jpeg,image/png,image/webp,application/pdf" file={doc} onFile={setDoc} pdf />
+        </>}
         <p className="note">{tx('ทีมงานดูเองภายใน 24 ชม. · ระบบเก็บรูปและข้อมูลนี้แบบส่วนตัวไว้เป็นหลักฐานกันการโกง ผ่าน: เก็บตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ลบอัตโนมัติใน 90 วัน เปิดดูได้เฉพาะแอดมินและทุกครั้งถูกบันทึก', 'Reviewed by our team within 24 hours · these photos and details are stored privately as anti-fraud evidence. Approved: kept while your account is active · Rejected: deleted automatically within 90 days. Only admins can open them and every access is logged.')}</p>
         <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> {tx('ยินยอมให้หอชัวร์เก็บรูปบัตร รูปคู่บัตร และข้อมูลนี้เพื่อยืนยันตัวตนและป้องกันการฉ้อโกง (อ่าน', 'I agree that HorSure may keep my ID photo, selfie and these details to verify my identity and prevent fraud (read the')} <a href="/privacy" target="_blank">{tx('นโยบายความเป็นส่วนตัว', 'Privacy policy')}</a>)</label>
         {err && <div className="err">{err}</div>}

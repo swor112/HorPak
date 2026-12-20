@@ -10,7 +10,9 @@ let lang: 'th' | 'en' = 'th';
 
 vi.mock('@/lib/public-cache', () => ({
   getServicePartners: () => (loadFail ? Promise.reject(new Error('down')) : Promise.resolve(partners)),
+  getSettings: () => Promise.resolve({ partner_signup_open: joinOpen }),
 }));
+let joinOpen = false;
 vi.mock('@/lib/i18n-server', async () => {
   const { tr } = await import('@/lib/i18n');
   return { getT: async () => ({ lang, t: tr(lang) }) };
@@ -34,7 +36,7 @@ const render = async (q: { type?: string; zone?: string } = {}) => {
 };
 
 beforeEach(() => {
-  loadFail = false; lang = 'th';
+  loadFail = false; lang = 'th'; joinOpen = false;
   partners = [
     P(1, 'move', 'ขนย้ายพี่เอก', ['ราชภัฏ', 'ท่าขอนยาง']),
     P(2, 'clean', 'แม่บ้านพี่นุ่น', ['ท่าขอนยาง']),
@@ -88,5 +90,25 @@ describe('/services: กรองประเภทและโซน', () => {
     const { html } = await render();
     expect(html).toContain('Extra services');
     expect(html).toContain('Moving');
+  });
+});
+
+describe('/services: สมัครพาร์ทเนอร์ + ป้ายยืนยันตัวตน', () => {
+  it('ทุกการ์ดมีป้าย "ยืนยันตัวตนแล้ว"', async () => {
+    const { html } = await render();
+    expect(html.match(/class="svc-ok"/g)).toHaveLength(4);
+  });
+  it('ปิดรับสมัคร → ไม่มีลิงก์ /services/join', async () => {
+    expect((await render()).html).not.toContain('/services/join');
+    partners = [];
+    const { html } = await render();
+    expect(html).not.toContain('/services/join');
+    expect(html).toContain('href="/support"');
+  });
+  it('เปิดรับสมัคร → มีลิงก์ทั้งตอนมีและไม่มีพาร์ทเนอร์', async () => {
+    joinOpen = true;
+    expect((await render()).html).toContain('href="/services/join"');
+    partners = [];
+    expect((await render()).html).toContain('href="/services/join"');
   });
 });

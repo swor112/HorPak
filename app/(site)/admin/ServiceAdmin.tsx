@@ -9,12 +9,21 @@ import { AREAS } from '@/lib/config';
 import { SERVICES, SERVICE_KEYS, type ServiceKey, type ServicePartner } from '@/lib/services';
 
 type Form = { service: ServiceKey; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; sort: string; active: boolean; consent: boolean };
-const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: true, consent: false });
+const blank = (): Form => ({ service: 'move', name: '', detail: '', price: '', zones: [], phone: '', line: '', sort: '100', active: false, consent: false });
 const toForm = (p: ServicePartner): Form => ({ service: p.service, name: p.name, detail: p.detail ?? '', price: p.price_text ?? '', zones: p.zones ?? [],
   phone: p.phone ?? '', line: p.line_id ?? '', sort: String(p.sort), active: p.active, consent: !!p.consent_at });
 
+/** เจ้าของบัญชีของพาร์ทเนอร์ (จาก admin_service_partner_owners) · owner_id null = แอดมินเพิ่มเอง ไม่มีบัญชี */
+export type PartnerOwner = { partner_id: number; owner_id: string | null; verified_name: string | null; verify_status: string | null; banned: boolean | null };
+/** เปิดแสดงได้ไหม: ต้องสมัครผ่านเว็บ ยืนยันตัวตนผ่าน และไม่ถูกระงับ (ฐานข้อมูลบังคับซ้ำ) */
+export const ownerOk = (o: PartnerOwner | undefined) => !!o?.owner_id && o.verify_status === 'approved' && !o.banned;
+const ownerLabel = (o: PartnerOwner | undefined) =>
+  !o?.owner_id ? 'แอดมินเพิ่มเอง (ไม่มีบัญชี)' : o.banned ? 'บัญชีถูกระงับ' : o.verify_status === 'approved' ? `ยืนยันตัวตนแล้ว · ${o.verified_name ?? ''}`
+    : o.verify_status === 'pending' ? 'รอตรวจยืนยันตัวตน' : 'ยังไม่ยืนยันตัวตน';
+
 /** แอดมินจัดการพาร์ทเนอร์บริการเสริม (ย้ายหอ / ทำความสะอาด / ซักผ้า) · ไม่มีค่าบริการผ่านเว็บ */
-export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
+export default function ServiceAdmin({ items, owners = [], signupOpen = false }: { items: ServicePartner[]; owners?: PartnerOwner[]; signupOpen?: boolean }) {
+  const own = new Map(owners.map((o) => [o.partner_id, o]));
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const [edit, setEdit] = useState<number | null>(null);
@@ -40,6 +49,13 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
   const submit = async () => {
     if (!f.zones.length) return setErr('เลือกโซนที่ให้บริการอย่างน้อย 1 โซน');
     if (f.active && !f.consent) return setErr('ต้องได้รับความยินยอมจากพาร์ทเนอร์ก่อนเปิดแสดงบนเว็บ ติ๊กช่องยินยอม หรือบันทึกแบบซ่อนไว้ก่อน'); if (await save(edit, f)) { setEdit(null); setF(blank()); } };
+  const toggleSignup = async () => {
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc('admin_set_partner_signup', { p_open: !signupOpen });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    await refreshAll(); router.refresh();
+  };
   const del = async (p: ServicePartner) => {
     if (!window.confirm(`ลบ "${p.name}"?`)) return;
     setBusy(true); setErr('');
@@ -52,18 +68,24 @@ export default function ServiceAdmin({ items }: { items: ServicePartner[] }) {
   return (
     <div>
       <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์ที่เปิดแสดงจะขึ้นที่หน้า /services ทันที · ลูกค้าติดต่อตรงด้วยเบอร์/LINE · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
+      <div className={`alert ${signupOpen ? 'ok' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span><b>รับสมัครพาร์ทเนอร์: {signupOpen ? 'เปิดอยู่' : 'ปิดอยู่'}</b> · {signupOpen ? 'ผู้ใช้สมัครได้ที่หน้า /services/join' : 'หน้า /services/join ขึ้นว่าปิดรับสมัคร'}</span>
+        <button type="button" className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={toggleSignup}>{signupOpen ? 'ปิดรับสมัคร' : 'เปิดรับสมัคร'}</button>
+      </div>
+      <p className="note">พาร์ทเนอร์ต้องสมัครผ่านหน้าเว็บและยืนยันตัวตนผ่านก่อน ถึงจะเปิดแสดงได้ · ถ้าบัญชีถูกระงับภายหลัง พาร์ทเนอร์จะหายจากหน้าเว็บเอง</p>
       {err && <div className="err">{err}</div>}
-      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>โซน</th><th>ติดต่อ</th><th>ลำดับ</th><th>แสดง</th><th></th></tr></thead>
+      <table className="rooms-t"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>ติดต่อ</th><th>ลำดับ</th><th>แสดง</th><th></th></tr></thead>
         <tbody>
-          {items.length === 0 && <tr><td colSpan={7} className="note">ยังไม่มีพาร์ทเนอร์</td></tr>}
+          {items.length === 0 && <tr><td colSpan={8} className="note">ยังไม่มีพาร์ทเนอร์</td></tr>}
           {items.map((p) => (
             <tr key={p.id}>
               <td>{SERVICES[p.service].th}</td><td><b>{p.name}</b></td>
+              <td className="note"><span className={`pill ${ownerOk(own.get(p.id)) ? 'ok' : 'red'}`}>{ownerLabel(own.get(p.id))}</span></td>
               <td className="note">{(p.zones ?? []).join(', ')}</td>
               <td className="note">{[p.phone, p.line_id && `LINE ${p.line_id}`].filter(Boolean).join(' · ')}</td>
               <td>{p.sort}</td>
               <td><button type="button" className={`pill ${p.active ? 'ok' : 'red'}`} style={{ border: 0, cursor: 'pointer' }} disabled={busy}
-                onClick={() => (!p.active && !p.consent_at ? setErr(`"${p.name}" ยังไม่มีความยินยอมจากพาร์ทเนอร์ กด "แก้" แล้วติ๊กช่องยินยอมก่อนเปิดแสดง`) : save(p.id, { ...toForm(p), active: !p.active }))}>{p.active ? 'แสดงอยู่' : 'ซ่อน'}</button></td>
+                onClick={() => (!p.active && !ownerOk(own.get(p.id)) ? setErr(`"${p.name}" เปิดแสดงไม่ได้: พาร์ทเนอร์ต้องสมัครผ่านหน้าเว็บและยืนยันตัวตนผ่านก่อน (${ownerLabel(own.get(p.id))})`) : !p.active && !p.consent_at ? setErr(`"${p.name}" ยังไม่มีความยินยอมจากพาร์ทเนอร์ กด "แก้" แล้วติ๊กช่องยินยอมก่อนเปิดแสดง`) : save(p.id, { ...toForm(p), active: !p.active }))}>{p.active ? 'แสดงอยู่' : 'ซ่อน'}</button></td>
               <td style={{ display: 'flex', gap: 6 }}>
                 <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => { setEdit(p.id); setF(toForm(p)); }}>แก้</button>
                 <button className="btn sec" style={{ padding: '6px 12px', minHeight: 36 }} disabled={busy} onClick={() => del(p)}>ลบ</button>
