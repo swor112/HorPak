@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { timeoutFetch } from './timeout-fetch';
 
 /**
  * คุกกี้ session: sameSite=lax กันส่งข้ามเว็บ · secure บน production (Vercel เป็น https เสมอ
@@ -14,6 +15,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookieOptions: SESSION_COOKIE,
+    global: { fetch: timeoutFetch() },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (list) => {
