@@ -73,11 +73,11 @@ export const photoUrl = (path: string) =>
 /** ราคาที่ใช้แสดง/กรอง: ขายต่อสัญญาใช้ราคาขายต่อ ห้องเช่าใช้ค่าห้องต่อเดือน */
 export const roomPrice = (p: Pick<Post, 'kind'>, r: Room) => (p.kind === 'resale' ? r.ask_price ?? r.month_price : r.month_price);
 /**
- * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = ค่าห้อง/เดือน · บ้านเช่า = ค่าเช่าเดือนแรก + เงินประกัน · ขายต่อ = มูลค่าสัญญา
+ * ฐานค่าจอง (แยกจากราคาที่แสดง): หอ = ค่าห้อง/เดือน · บ้านเช่า = เงินประกัน · ขายต่อ = มูลค่าสัญญา
  * ต้องตรงกับ create_request ในฐานข้อมูล
  */
 export const bookingBase = (p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
-  p.kind === 'resale' ? r.ask_price ?? r.month_price : p.kind === 'house' ? r.month_price + (r.deposit || 0) : r.month_price;
+  p.kind === 'resale' ? r.ask_price ?? r.month_price : p.kind === 'house' ? r.deposit || 0 : r.month_price;
 /** ค่าจองห้อง (ต้องตรงกับ create_request ในฐานข้อมูล): 3% ของฐานค่าจอง ขั้นต่ำ 1 บาท */
 export const bookingFee = (s: Settings, p: Pick<Post, 'kind'>, r: Pick<Room, 'month_price' | 'deposit' | 'ask_price'>) =>
   Math.max(Math.round(bookingBase(p, r) * s.booking_rate), 1);
