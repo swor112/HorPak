@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import SignOutButton from './SignOutButton';
-import NavLinks, { NavFallback } from './NavLinks';
+import NavLinks from './NavLinks';
 import ServicesMenu from './ServicesMenu';
 import Icon from './Icon';
 import ThemeToggle from './ThemeToggle';
@@ -49,7 +49,7 @@ export default async function Header() {
           <img src="/logo.png" alt="" className="mark" width={42} height={42} />
           <span className="name"><b>{t('หอชัวร์', 'HorSure')}</b><small>{t('มหาสารคาม', 'Maha Sarakham')}</small></span>
         </Link>
-        <Suspense fallback={<NavFallback />}><NavLinks /></Suspense>
+        <NavLinks />
         <nav className="nav-user" aria-label={t('บัญชีของฉัน', 'My account')}>
           <ServicesMenu cats={cats} />
           <LangToggle />
