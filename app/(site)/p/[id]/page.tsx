@@ -149,7 +149,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         )}
 
         <div className="box"><h2>{p.kind === 'house' ? t('เลือกหลัง', 'Choose a house') : p.kind === 'rent' ? t('เลือกห้อง', 'Choose a room') : t('รายละเอียดห้องและสัญญา', 'Room & lease details')}</h2>
-          <table className="rooms-t"><thead><tr><th>{unitL}</th>{hs && <th>{t('ห้องนอน', 'Bedrooms')}</th>}<th>{hs ? t('จำนวนชั้น', 'Storeys') : t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{hs ? t('ค่าเช่า/เดือน', 'Rent/month') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
+          <div className="tbl-x"><table className="rooms-t"><thead><tr><th>{unitL}</th>{hs && <th>{t('ห้องนอน', 'Bedrooms')}</th>}<th>{hs ? t('จำนวนชั้น', 'Storeys') : t('ชั้น', 'Floor')}</th><th>{t('ประเภท', 'Type')}</th>{p.kind === 'resale' && <th>{t('มูลค่าสัญญา', 'Lease price')}</th>}<th>{hs ? t('ค่าเช่า/เดือน', 'Rent/month') : t('ค่าห้อง/เดือน', 'Rent/month')}</th><th>{t('ประกัน', 'Deposit')}</th><th>{t('สถานะ', 'Status')}</th></tr></thead>
             <tbody>{rooms.map((r) => {
               const lk = lockedSet.has(r.id); const me = mine.find((x) => x.room_id === r.id && ['stpay', 'open'].includes(x.status));
               return (
@@ -161,7 +161,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
                     : me ? <span className="pill lockp">{t('ล็อกไว้ให้คุณ รอชำระ', 'Held for you, awaiting payment')}</span>
                     : lk ? <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span> : <span className="pill ok">{t('ว่าง', 'Available')}</span>}</td>
                 </tr>);
-            })}</tbody></table>
+            })}</tbody></table></div>
           <table className="kv" style={{ marginTop: 12 }}>
             <tbody>
               <tr><th>{t('ค่าน้ำ', 'Water')}</th><td>{p.water_rate} {t('บาท/หน่วย', '฿/unit')}</td></tr><tr><th>{t('ค่าไฟ', 'Electricity')}</th><td>{p.elec_rate} {t('บาท/หน่วย', '฿/unit')}</td></tr>

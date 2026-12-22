@@ -97,7 +97,7 @@ export default function ServiceCategoryAdmin({ cats, counts }: { cats: ServiceCa
       <h3 style={{ marginTop: 0 }}>หมวดบริการ ({cats.length})</h3>
       <p className="note" style={{ marginTop: -6 }}>เพิ่มหมวดใหม่ ใส่รูป และตั้งราคาเริ่มต้นได้ · หมวดที่ปิดจะไม่แสดงที่หน้าบริการเสริมและเมนู · ลบได้เฉพาะหมวดที่ยังไม่มีพาร์ทเนอร์</p>
       {err && !edit && <div className="err">{err}</div>}
-      <table className="rooms-t"><thead><tr><th>รูป</th><th>หมวด</th><th>ราคาเริ่มต้น</th><th>ลำดับ</th><th>พาร์ทเนอร์</th><th>สถานะ</th><th></th></tr></thead>
+      <div className="tbl-x"><table className="rooms-t"><thead><tr><th>รูป</th><th>หมวด</th><th>ราคาเริ่มต้น</th><th>ลำดับ</th><th>พาร์ทเนอร์</th><th>สถานะ</th><th></th></tr></thead>
         <tbody>
           {cats.map((c) => (
             <tr key={c.key}>
@@ -114,7 +114,7 @@ export default function ServiceCategoryAdmin({ cats, counts }: { cats: ServiceCa
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <button type="button" className="btn" style={{ marginTop: 10 }} disabled={busy} onClick={() => open(blank((Math.max(0, ...cats.map((c) => c.sort)) || 0) + 10), true)}>+ เพิ่มหมวดบริการ</button>
 
       <div className={`modal${edit ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="แก้ไขหมวดบริการ" onClick={(e) => { if (e.target === e.currentTarget) setEdit(null); }}>

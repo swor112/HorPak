@@ -1004,3 +1004,5 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 /* ล็อกอินแล้วไอคอนขวาเยอะ ตัดไอคอนหน้าชื่อเมนูออกไม่ให้แถบล้น */
 .bar2:has(.acct) .nav-main{gap:0}.bar2:has(.acct) .nav-main a{padding:10px 9px}.bar2:has(.acct) .nav-main a .ic{display:none}.bar2:has(.acct) .nav-main a::after{left:9px;right:9px}
 .svc-dd .svc-join{margin-top:4px;color:var(--p);font-weight:600;background:color-mix(in srgb,var(--p) 10%,transparent)}
+.tbl-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ord table.kv th{width:auto;padding-right:10px;vertical-align:top}.ord table.kv td{white-space:normal;overflow-wrap:anywhere}
