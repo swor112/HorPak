@@ -59,6 +59,8 @@ function VerifyForm() {
   const { lang, t: tx } = useT();
   // รหัสออกโดยเซิร์ฟเวอร์ (ผู้ใช้เลือกเองไม่ได้) กันการใช้รูปคู่บัตรที่ขโมยมา
   const [code, setCode] = useState('');
+  // พาร์ทเนอร์: ใบสมัครที่รอตรวจ (ต้องเลือกบริการก่อนยืนยันตัวตน)
+  const [applied, setApplied] = useState(false);
   const [me, setMe] = useState<Profile | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -75,6 +77,10 @@ function VerifyForm() {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return router.replace(`/login?next=/verify?kind=${back}`);
       const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single();
+      if (partner) {
+        const { data: sp } = await sb.rpc('my_service_partners');
+        setApplied(((sp ?? []) as { review_status: string }[]).some((x) => x.review_status === 'pending'));
+      }
       setMe(data as Profile);
       // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
       if (data) { setName(data.nickname ?? ''); setPhone(data.phone ?? ''); setLine(data.line_id ?? ''); }
@@ -83,7 +89,7 @@ function VerifyForm() {
         setCode((c as string) ?? '');
       }
     })();
-  }, [sb, router, back]);
+  }, [sb, router, back, partner]);
 
   if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
 
@@ -92,12 +98,18 @@ function VerifyForm() {
     <div className="wrap form" style={{ maxWidth: 560 }}>
       <div className="alert ok">{tx('ทีมงานอนุมัติตัวตนแล้ว', 'Your identity is approved')} ({me.verified_name})</div>
       {partner
-        ? <Link className="btn" href="/services/join" style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปสมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link>
+        ? <Link className="btn" href="/services/join" style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปหน้าใบสมัครพาร์ทเนอร์', 'Go to my partner application')}</Link>
         : <Link className="btn" href={`/post/new?kind=${back}`} style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปลงประกาศ', 'Post a listing')}</Link>}
     </div>
   );
   if (me.verify_status === 'pending') return (
-    <div className="wrap form"><div className="alert lock-a"><b>{tx('ได้รับข้อมูลแล้ว', 'We got your details')}</b><br />{tx('ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้แล้วลงประกาศได้เลย', 'Our team reviews within 24 hours. Once approved, come back here and post your listing.')}</div></div>
+    <div className="wrap form"><div className="alert lock-a"><b>{tx('ได้รับข้อมูลแล้ว', 'We got your details')}</b><br />{partner ? <>{tx('ทีมงานตรวจให้ภายใน 24 ชม. อนุมัติแล้วร้านของคุณขึ้นหน้าบริการเสริมทันที', 'Our team reviews within 24 hours. Once approved, you appear on the services page right away.')} <Link href="/services/join">{tx('ดูใบสมัคร', 'View application')}</Link></> : tx('ทีมงานตรวจให้ภายใน 24 ชม. เมื่อผ่านแล้ว กลับมาที่หน้านี้แล้วลงประกาศได้เลย', 'Our team reviews within 24 hours. Once approved, come back here and post your listing.')}</div></div>
+  );
+  if (partner && !applied) return (
+    <div className="wrap form" style={{ maxWidth: 560 }}>
+      <div className="alert">{tx('เลือกบริการที่จะสมัครและกรอกใบสมัครก่อน แล้วค่อยยืนยันตัวตน', 'Choose a service and fill in the application first, then verify your identity.')}</div>
+      <Link className="btn" href="/services/join" style={{ display: 'flex', justifyContent: 'center' }}>{tx('ไปเลือกบริการ', 'Choose a service')}</Link>
+    </div>
   );
 
   const submit = async () => {

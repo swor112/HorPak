@@ -9,6 +9,7 @@ import ThemeToggle from './ThemeToggle';
 import NotifBell from './NotifBell';
 import LangToggle from './LangToggle';
 import { getT } from '@/lib/i18n-server';
+import TermsGate from './TermsGate';
 import BookingBar, { type HoldItem } from './BookingBar';
 import { getServiceCategoriesSafe } from '@/lib/public-cache';
 
@@ -76,6 +77,8 @@ export default async function Header() {
           ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>{t('เข้าสู่ระบบ', 'Log in')}</span></Link>}
         </nav>
       </div></div></header>
+      {/* บัญชีที่ยังไม่ยอมรับเงื่อนไข/ระบุวันเกิด · === null: ถ้าโหลดโปรไฟล์ไม่ได้ ไม่ขึ้นผิด */}
+      {user && !banned && profile?.terms_accepted_at === null && <Suspense fallback={null}><TermsGate /></Suspense>}
       {!banned && <BookingBar items={holds} />}
       {banned && (
         <div className="ban-bar"><div className="wrap">

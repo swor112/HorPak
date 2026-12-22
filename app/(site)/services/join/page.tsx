@@ -18,7 +18,7 @@ type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; ph
 
 /**
  * สมัครเป็นพาร์ทเนอร์บริการเสริม (หมวดที่แอดมินเปิดรับ)
- * ขั้นตอน: เข้าสู่ระบบ → ยืนยันตัวตน (/verify?kind=partner) → กรอกใบสมัคร → แอดมินตรวจแล้วเปิดแสดง
+ * ขั้นตอน: เข้าสู่ระบบ → เลือกบริการ + กรอกใบสมัคร → ยืนยันตัวตน (/verify?kind=partner) → แอดมินอนุมัติแล้วขึ้นหน้าเว็บ
  * แอดมินเปิด/ปิดรับสมัครได้ที่หน้าแอดมิน > บริการเสริม · เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
 export default async function JoinPage() {
@@ -33,9 +33,14 @@ export default async function JoinPage() {
   // ใบสมัครที่ไม่ผ่าน สมัครบริการเดิมใหม่ได้
   const taken = mine.filter((m) => m.review_status !== 'rejected').map((m) => m.service);
   const canApply = openSvc.filter((k) => !taken.includes(k));
-  const mineState = (m: Mine) => m.review_status === 'pending' ? { cls: 'lockp', l: t('รอทีมงานตรวจ', 'Waiting for review') }
+  const waiting = mine.some((m) => m.review_status === 'pending');
+  const applied = mine.some((m) => m.review_status !== 'rejected');
+  const needVerify = status !== 'approved' && status !== 'pending';
+  const mineState = (m: Mine) => m.review_status === 'pending' ? { cls: 'lockp', l: needVerify ? t('รอคุณยืนยันตัวตน', 'Verify your identity next') : t('รอทีมงานตรวจ', 'Waiting for review') }
     : m.review_status === 'rejected' ? { cls: 'red', l: t('ไม่ผ่าน', 'Not approved') }
       : m.active ? { cls: 'ok', l: t('แสดงบนเว็บแล้ว', 'Listed') } : { cls: '', l: t('ทีมงานซ่อนไว้ชั่วคราว', 'Hidden by our team') };
+
+  const form = <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} needVerify={needVerify} />;
 
   return (
     <div className="wrap form" style={{ maxWidth: 640 }}>
@@ -47,9 +52,9 @@ export default async function JoinPage() {
 
       <ol className="join-steps">
         <li className={user ? 'done' : 'now'}>{t('เข้าสู่ระบบ', 'Log in')}</li>
-        <li className={status === 'approved' ? 'done' : user ? 'now' : ''}>{t('ยืนยันตัวตน (บัตรประชาชน + รูปคู่บัตร)', 'Verify your identity (ID card + selfie)')}</li>
-        <li className={mine.length ? 'done' : status === 'approved' ? 'now' : ''}>{t('กรอกใบสมัคร', 'Fill in the application')}</li>
-        <li className={mine.some((m) => m.active) ? 'done' : mine.some((m) => m.review_status === 'pending') ? 'now' : ''}>{t('ทีมงานตรวจแล้วเปิดแสดงที่หน้าบริการเสริม', 'Our team reviews it and lists you on the services page')}</li>
+        <li className={applied ? 'done' : user ? 'now' : ''}>{t('เลือกบริการและกรอกใบสมัคร', 'Choose a service and fill in the application')}</li>
+        <li className={status === 'approved' ? 'done' : applied ? 'now' : ''}>{t('ยืนยันตัวตน (บัตรประชาชน + รูปคู่บัตร)', 'Verify your identity (ID card + selfie)')}</li>
+        <li className={mine.some((m) => m.active) ? 'done' : waiting && status === 'approved' ? 'now' : ''}>{t('ทีมงานตรวจแล้วเปิดแสดงที่หน้าบริการเสริม', 'Our team reviews it and lists you on the services page')}</li>
       </ol>
 
       {mine.length > 0 && (
@@ -68,24 +73,26 @@ export default async function JoinPage() {
         </div>
       )}
 
+      {waiting && !banned && needVerify && (
+        <div className="box">
+          <h2>{t('ขั้นต่อไป: ยืนยันตัวตน', 'Next: verify your identity')}</h2>
+          <p>{t('ใช้รูปหน้าบัตรประชาชน และรูปถ่ายคู่บัตรพร้อมรหัสที่ระบบให้ ทีมงานอนุมัติแล้วร้านของคุณขึ้นหน้าบริการเสริมทันที', 'Send a photo of your ID card and a selfie holding it with the code we give you. Once approved, you appear on the services page right away.')}</p>
+          <Link className="btn" href="/verify?kind=partner" style={{ display: 'flex', justifyContent: 'center' }}>{t('ไปยืนยันตัวตน', 'Verify my identity')}</Link>
+        </div>
+      )}
+      {waiting && status === 'pending' && <div className="alert lock-a">{t('ทีมงานกำลังตรวจใบสมัครและการยืนยันตัวตนของคุณ (ภายใน 24 ชม.)', 'We are reviewing your application and identity (within 24 h).')}</div>}
+
       {!open ? (
         <div className="alert">{t('ตอนนี้ปิดรับสมัครพาร์ทเนอร์ชั่วคราว', 'Partner sign-ups are closed for now.')} <Link href="/support">{t('สอบถามทีมงาน', 'Ask our team')}</Link></div>
       ) : !user ? (
         <Link className="btn" href="/login?next=/services/join" style={{ display: 'flex', justifyContent: 'center' }}>{t('เข้าสู่ระบบเพื่อสมัคร', 'Log in to apply')}</Link>
       ) : banned ? (
         <div className="alert red">{t('บัญชีของคุณถูกระงับ สมัครเป็นพาร์ทเนอร์ไม่ได้', 'Your account is suspended, so you cannot apply.')} <Link href="/support">{t('ติดต่อทีมงาน', 'Contact our team')}</Link></div>
-      ) : status === 'pending' ? (
-        <div className="alert lock-a">{t('ทีมงานกำลังตรวจการยืนยันตัวตนของคุณ (ภายใน 24 ชม.) · ผ่านแล้วกลับมากรอกใบสมัครที่หน้านี้', 'We are reviewing your identity (within 24 h). Come back here to apply once it is approved.')}</div>
-      ) : status !== 'approved' ? (
-        <div className="box">
-          <p>{t('ขั้นแรก ยืนยันตัวตนกับทีมงานก่อน ใช้รูปหน้าบัตรประชาชน และรูปถ่ายคู่บัตรพร้อมรหัสที่ระบบให้', 'First, verify your identity: a photo of your ID card and a selfie holding it with the code we give you.')}</p>
-          <Link className="btn" href="/verify?kind=partner" style={{ display: 'flex', justifyContent: 'center' }}>{t('ไปยืนยันตัวตน', 'Verify my identity')}</Link>
-        </div>
       ) : canApply.length === 0 ? (
         mine.length ? null : <div className="alert">{t('ตอนนี้ไม่มีบริการที่เปิดรับสมัคร', 'No services are open for sign-up right now.')}</div>
-      ) : (
-        <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} />
-      )}
+      ) : applied ? (
+        <details className="join-more"><summary>{t('สมัครบริการอื่นเพิ่ม', 'Apply for another service')}</summary>{form}</details>
+      ) : form}
     </div>
   );
 }

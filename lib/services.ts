@@ -61,3 +61,6 @@ export const lineUrl = (id: string) => {
 };
 /** ลิงก์โทร: เหลือเฉพาะตัวเลขและ + */
 export const telUrl = (phone: string) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
+
+/** เปิดแสดงได้ไหม: ต้องสมัครผ่านเว็บ ยืนยันตัวตนผ่าน และไม่ถูกระงับ (ฐานข้อมูลบังคับซ้ำ) */
+export const ownerOk = (p: { owner_id: string | null; verify_status: string | null; banned: boolean | null }) => !!p.owner_id && p.verify_status === 'approved' && !p.banned;
