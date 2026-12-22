@@ -38,6 +38,7 @@ export default function ServicesMenu({ cats = DEFAULT_CATEGORIES }: { cats?: Ser
           </Link>
         ))}
         <Link href="/services" className="am-i svc-all" onClick={() => ref.current?.removeAttribute('open')}><Icon name="right" /><span>{t('ดูบริการทั้งหมด', 'All services')}</span></Link>
+        <Link href="/services/join" className="am-i svc-join" onClick={() => ref.current?.removeAttribute('open')}><Icon name="store" /><span>{t('สมัครพาร์ทเนอร์', 'Become a partner')}</span></Link>
       </div>
     </details>
   );
