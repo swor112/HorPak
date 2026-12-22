@@ -32,7 +32,7 @@ export default function ListView() {
           <div className="list" id="list"></div>
         </div>
         <div className="how"><div className="wrap">
-          <h2>ติดต่อหอผ่านหอชัวร์ทำงานอย่างไร</h2>
+          <h2>ติดต่อหอผ่าน INROOM ทำงานอย่างไร</h2>
           <div className="g">
             <div className="s"><i>1</i><b>เลือกห้องที่ใช่</b><p>ดูราคา ค่าน้ำ ค่าไฟ ค่าประกัน และรีวิว ได้ครบก่อนติดต่อ</p></div>
             <div className="s"><i>2</i><b>กดขอติดต่อ</b><p>ส่งคำขอถึงเจ้าของหอ ขอได้พร้อมกันสูงสุด 2 ห้อง ยังไม่มีค่าใช้จ่าย</p></div>

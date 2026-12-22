@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
   const { t } = await getT();
-  return { title: t('บริการเสริม · หอชัวร์ มหาสารคาม', 'Extra services · HorSure Maha Sarakham') };
+  return { title: t('บริการเสริม · INROOM มหาสารคาม', 'Extra services · INROOM Maha Sarakham') };
 }
 
 /** บริการเสริม: หมวดที่แอดมินตั้ง (รูป ราคาเริ่มต้น) · ทีมงานคัดพาร์ทเนอร์ ลูกค้าติดต่อพาร์ทเนอร์โดยตรง เว็บไม่เก็บค่านายหน้า */
@@ -30,7 +30,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
   return (
     <div className="wrap svc-page">
       <h1>{t('บริการเสริม', 'Extra services')}</h1>
-      <p className="note">{t('พาร์ทเนอร์ที่ทีมหอชัวร์คัดเลือกมาให้ ติดต่อพาร์ทเนอร์ได้โดยตรง ไม่มีค่าจองหรือค่าธรรมเนียมผ่านเว็บ', 'Partners hand-picked by the HorSure team. Contact them directly, no booking fee through the site.')}</p>
+      <p className="note">{t('พาร์ทเนอร์ที่ทีม INROOM คัดเลือกมาให้ ติดต่อพาร์ทเนอร์ได้โดยตรง ไม่มีค่าจองหรือค่าธรรมเนียมผ่านเว็บ', 'Partners hand-picked by the INROOM team. Contact them directly, no booking fee through the site.')}</p>
 
       <div className="svc-cats">
         {cats.map((c) => {
@@ -65,7 +65,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
         <div className="box svc-empty">
           <p>{sel ? t(`ยังไม่มีพาร์ทเนอร์${name(sel)}`, `No ${name(sel).toLowerCase()} partners yet`) : t('ยังไม่มีพาร์ทเนอร์', 'No partners yet')}{zone ? t(` ที่รับงานโซน${zone}`, ` serving ${place(lang, zone)}`) : ''}</p>
           {zone && <p><Link href={href(sel, null)}>{t('ดูทุกโซน', 'See all zones')}</Link></p>}
-          <p className="note">{t('อยากเป็นพาร์ทเนอร์กับหอชัวร์?', 'Want to partner with HorSure?')} {joinOpen ? <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link> : <Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link>}</p>
+          <p className="note">{t('อยากเป็นพาร์ทเนอร์กับ INROOM?', 'Want to partner with INROOM?')} {joinOpen ? <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link> : <Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link>}</p>
         </div>
       )}
 
@@ -88,7 +88,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           </div>
         ))}
       </div>
-      <p className="note svc-foot">{t('หอชัวร์ไม่เก็บค่านายหน้าหรือเปอร์เซ็นต์จากบริการเหล่านี้ ราคา งาน และความเสียหาย ตกลงกับพาร์ทเนอร์โดยตรง มีปัญหากับพาร์ทเนอร์ แจ้งทีมงานได้', 'HorSure takes no commission from these services. Agree on price, scope and any damage with the partner directly. Report a problem with a partner to our team.')} <Link href="/terms">{t('อ่านเงื่อนไข', 'Read the terms')}</Link> · <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>{joinOpen && shown.length > 0 && <> · <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link></>}</p>
+      <p className="note svc-foot">{t('INROOM ไม่เก็บค่านายหน้าหรือเปอร์เซ็นต์จากบริการเหล่านี้ ราคา งาน และความเสียหาย ตกลงกับพาร์ทเนอร์โดยตรง มีปัญหากับพาร์ทเนอร์ แจ้งทีมงานได้', 'INROOM takes no commission from these services. Agree on price, scope and any damage with the partner directly. Report a problem with a partner to our team.')} <Link href="/terms">{t('อ่านเงื่อนไข', 'Read the terms')}</Link> · <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>{joinOpen && shown.length > 0 && <> · <Link href="/services/join">{t('สมัครเป็นพาร์ทเนอร์', 'Apply as a partner')}</Link></>}</p>
     </div>
   );
 }

@@ -21,7 +21,7 @@ export default function PostView() {
             <div className="thumbs" id="vthumbs"></div>
             <div className="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol><li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li><li>ถือกระดาษเขียนรหัส <b className="vcode"></b> ไว้ในรูปด้วย</li><li>ปิดช่องศาสนาบนบัตรได้</li></ol></div>
             <p className="note">ทีมงานตรวจด้วยตนเองภายใน 24 ชม. ต้องผ่านการตรวจก่อนจึงจะกรอกประกาศต่อได้ · ยืนยันครั้งเดียวต่อบัญชี · รูปบัตรถูกลบหลังตรวจเสร็จ เก็บไว้เฉพาะผลการตรวจ</p>
-            <label className="chk"><input type="checkbox" id="pidok" /> ยินยอมให้หอชัวร์ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
+            <label className="chk"><input type="checkbox" id="pidok" /> ยินยอมให้ INROOM ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
             <div className="alert hide" id="verr"></div>
             <button type="button" className="btn" id="vsend" style={{width:'100%',marginTop:'10px'}}>ส่งข้อมูลให้ทีมงานตรวจ</button>
             </div>

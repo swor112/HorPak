@@ -102,8 +102,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
       <div className="note jf-count">{f.detail.length} / 500</div>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        <span>{t('ยินยอมให้หอชัวร์แสดงชื่อร้าน เบอร์โทร และ LINE นี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that HorSure may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
+        <span>{t('ยินยอมให้ INROOM แสดงชื่อร้าน เบอร์โทร และ LINE นี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that INROOM may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       {err && <div className="err">{err}</div>}
       <button className="btn jf-go" disabled={busy} onClick={submit}><Icon name="send" size={22} />{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>

@@ -111,11 +111,11 @@ export default function TermsGate() {
         <section className="tg-info">
           <Shield size={38} />
           <div>
-            <h3>{t('ข้อกำหนดก่อนเริ่มใช้หอชัวร์', 'Before you use HorSure')}</h3>
+            <h3>{t('ข้อกำหนดก่อนเริ่มใช้ INROOM', 'Before you use INROOM')}</h3>
             <ul className="tg-rules">
               <li>{t('ผู้ที่อายุยังไม่ถึง 20 ปีบริบูรณ์ ต้องได้รับความยินยอมจากผู้ปกครองก่อนสมัครใช้บริการ', 'If you are under 20, you need your parent or guardian\'s consent before signing up.')}</li>
               <li>{t('ข้อมูลและวันเกิดต้องเป็นของคุณเองและเป็นความจริง 1 คนใช้ 1 บัญชี', 'Your details and date of birth must be true and your own. One account per person.')}</li>
-              <li>{t('หอชัวร์เป็นเว็บกลาง สัญญาเช่าทำระหว่างผู้เช่ากับผู้ลงประกาศโดยตรง', 'HorSure is a marketplace. Leases are made directly between renter and poster.')}</li>
+              <li>{t('INROOM เป็นเว็บกลาง สัญญาเช่าทำระหว่างผู้เช่ากับผู้ลงประกาศโดยตรง', 'INROOM is a marketplace. Leases are made directly between renter and poster.')}</li>
             </ul>
           </div>
         </section>
@@ -141,7 +141,7 @@ export default function TermsGate() {
               <span className="tg-warn" aria-hidden="true">!</span>
               <div><b>{t(`คุณอายุ ${age} ปี ยังไม่ครบ 20 ปีบริบูรณ์`, `You are ${age}, under 20`)}</b>
               <label className="chk"><input type="checkbox" checked={guardian} onChange={(e) => { setGuardian(e.target.checked); setErr(''); }} />
-                <span>{t('ข้าพเจ้ายืนยันว่าได้รับความยินยอมจากพ่อแม่หรือผู้ปกครองตามกฎหมายแล้ว ให้สมัครและใช้บริการหอชัวร์ รวมถึงการจองห้องและชำระค่าจอง', 'I confirm my parent or legal guardian has agreed to me signing up for and using HorSure, including booking rooms and paying booking fees.')} <em>*</em></span></label></div>
+                <span>{t('ข้าพเจ้ายืนยันว่าได้รับความยินยอมจากพ่อแม่หรือผู้ปกครองตามกฎหมายแล้ว ให้สมัครและใช้บริการ INROOM รวมถึงการจองห้องและชำระค่าจอง', 'I confirm my parent or legal guardian has agreed to me signing up for and using INROOM, including booking rooms and paying booking fees.')} <em>*</em></span></label></div>
             </div>
           )}
           <label className="chk"><input type="checkbox" checked={accept} onChange={(e) => { setAccept(e.target.checked); setErr(''); }} />

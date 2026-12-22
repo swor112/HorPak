@@ -33,7 +33,7 @@ export default function MfaGate() {
     // ล้างตัวที่ตั้งค้างไว้แต่ยังไม่ยืนยัน
     const { data: list } = await sb.auth.mfa.listFactors();
     for (const f of list?.all ?? []) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
-    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `หอชัวร์ แอดมิน ${Date.now()}` });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `INROOM แอดมิน ${Date.now()}` });
     setBusy(false);
     if (error) return setErr(errText(error));
     setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -67,7 +67,7 @@ export default function MfaGate() {
       <h2>ยืนยัน 2 ชั้นก่อนใช้สิทธิ์แอดมิน</h2>
       {factorId && !enroll ? (
         <>
-          <p className="note">เปิดแอป Google Authenticator (หรือแอปยืนยันตัวตนที่ตั้งไว้) แล้วใส่รหัส 6 หลักของ &quot;หอชัวร์&quot;</p>
+          <p className="note">เปิดแอป Google Authenticator (หรือแอปยืนยันตัวตนที่ตั้งไว้) แล้วใส่รหัส 6 หลักของ &quot;INROOM&quot;</p>
           {codeForm}
         </>
       ) : enroll ? (

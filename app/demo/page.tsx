@@ -8,7 +8,7 @@ import LegacyMount from '@/components/demo/LegacyMount';
  * หน้าเว็บยังเป็นหน้าเดียวเหมือนต้นแบบ: ทุกหน้าจอเป็น <section> ที่สลับซ่อน/แสดง
  * โครงหน้าอยู่ใน components/ ส่วนเนื้อหาที่เปลี่ยนตามข้อมูลเติมโดย legacy/ (ดู README)
  */
-export const metadata = { title: 'ต้นแบบ · หอชัวร์ มหาสารคาม' };
+export const metadata = { title: 'ต้นแบบ · INROOM มหาสารคาม' };
 
 export default function Demo() {
   return (

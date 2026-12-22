@@ -53,7 +53,7 @@ describe('buildSitemap', () => {
 describe('postMeta', () => {
   it('ชื่อมีชื่อหอ ประเภท โซน และราคาเริ่มต้นของห้องที่ว่าง', () => {
     const m = postMeta(post(), 'th');
-    expect(m.title).toBe('หอสุขใจ · หอให้เช่า ขามเรียง · เริ่ม ฿3,200/เดือน | หอชัวร์ มหาสารคาม');
+    expect(m.title).toBe('หอสุขใจ · หอให้เช่า ขามเรียง · เริ่ม ฿3,200/เดือน | INROOM มหาสารคาม');
     expect(m.description).toContain('ว่าง 2 ห้อง');
     expect(m.description).toContain('ใกล้ มมส 500 ม.');
   });

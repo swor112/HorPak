@@ -45,9 +45,9 @@ export default async function Header() {
   return (
     <>
       <header className="nav2"><div className="wrap"><div className="bar2">
-        <Link href="/" className="brand" aria-label={t('หอชัวร์ มหาสารคาม หน้าแรก', 'HorSure Maha Sarakham home')}>
+        <Link href="/" className="brand" aria-label={t('INROOM มหาสารคาม หน้าแรก', 'INROOM Maha Sarakham home')}>
           <img src="/logo.png" alt="" className="mark" width={42} height={42} />
-          <span className="name"><b>{t('หอชัวร์', 'HorSure')}</b><small>{t('มหาสารคาม', 'Maha Sarakham')}</small></span>
+          <span className="name"><b>{t('INROOM', 'INROOM')}</b><small>{t('มหาสารคาม', 'Maha Sarakham')}</small></span>
         </Link>
         <NavLinks />
         <nav className="nav-user" aria-label={t('บัญชีของฉัน', 'My account')}>
