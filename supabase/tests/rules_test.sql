@@ -116,13 +116,21 @@ begin
   msg := msg || format(E'\n[18] แอดมินอนุมัติ: คำขอ %s สลิป %s (ต้องเป็น open/admin)', (select status from public.requests where id = req3.id),
     (select verified_by from public.payments where id = pay.id));
 
-  -- [19] เจ้าของหอแจ้งห้อง 204 เต็ม (ผู้จองไม่ได้ห้อง) → ห้องเต็ม + เปิดเรื่องคืนเงินเต็มจำนวนให้ผู้จอง
+  -- [19] เจ้าของหอแจ้งห้อง 204 เต็ม (ผู้จองไม่ได้ห้อง): ภายใน 72 ชม. ทำไม่ได้ · ครบแล้ว → ห้องเต็ม + แจ้งผู้จองให้กดขอคืนเงินเอง (20261220000007)
+  execute format(as_user, o); execute 'set local role authenticated';
+  begin perform public.set_room_status(r1, 'rented', true); msg := msg || E'\n[19a] FAIL เจ้าของเปลี่ยนสถานะห้องที่ติดจองก่อนครบ 72 ชม. ได้';
+  exception when others then get stacked diagnostics e = message_text;
+    msg := msg || case when e like 'ห้อง 204 ติดจองอยู่%' then E'\n[19a] ห้องติดจอง เจ้าของเปลี่ยนสถานะก่อนครบ 72 ชม. ไม่ได้ ✓' else E'\n[19a] FAIL ล้มด้วยเหตุอื่น: ' || e end; end;
+  execute 'reset role';
+  update public.rooms set reserved_at = now() - interval '73 hours' where id = r1;
+  select count(*) into n from public.support_messages where user_id = s1 and from_admin and body like '%กดขอคืนค่าจอง 90 บาท%';
   execute format(as_user, o); execute 'set local role authenticated';
   perform public.set_room_status(r1, 'rented', true);
   execute 'reset role';
-  select d.kind, d.status, pa.amount into c from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req.id;
-  msg := msg || format(E'\n[19] ห้องเต็ม: ห้อง %s · คำขอ %s · เรื่อง %s/%s ยอด %s บาท (ต้องเป็น rented · expired · refund/open · 90)',
-    (select status from public.rooms where id = r1), (select status from public.requests where id = req.id), c.kind, c.status, c.amount);
+  msg := msg || format(E'\n[19] ห้องเต็ม: ห้อง %s · คำขอ %s · เรื่องที่ระบบเปิดเอง %s · แจ้งให้กดขอคืนเงิน %s (ต้องเป็น rented · expired · 0 · 1)',
+    (select status from public.rooms where id = r1), (select status from public.requests where id = req.id),
+    (select count(*) from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req.id),
+    (select count(*) from public.support_messages where user_id = s1 and from_admin and body like '%กดขอคืนค่าจอง 90 บาท%') - n);
   execute format(as_user, s2); execute 'set local role authenticated';
   begin perform public.set_room_status(r1, 'available'); msg := msg || E'\n[19b] FAIL คนอื่นแก้สถานะห้องได้';
   exception when others then msg := msg || E'\n[19b] คนอื่นแก้สถานะห้องไม่ได้ ✓'; end;
@@ -131,7 +139,7 @@ begin
   perform public.set_room_status(r1, 'available');
   execute 'reset role';
 
-  -- [20] จองซ้อน: s2 จอง 204 ที่ว่างแล้ว · s1 โอนช้าของการจองที่หมดเวลา → ห้องไม่ว่าง → คืนเงินอัตโนมัติ
+  -- [20] จองซ้อน: s2 จอง 204 ที่ว่างแล้ว · s1 โอนช้าของการจองที่หมดเวลา → ห้องไม่ว่าง → แจ้งให้กดขอคืนเงินเอง และกดขอได้จริง
   update public.requests set created_at = now() - interval '1 day' where student_id = s2;
   execute format(as_user, s2); execute 'set local role authenticated';
   req3 := public.create_request(r1, 'บอส', '0877777777', 'boss');
@@ -142,16 +150,19 @@ begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
   res := public.booking_record_slip(s1, req2.id, s1 || '/slip4.jpg', true, 'TX-4', req2.student_fee, null);
   execute 'reset role';
-  msg := msg || format(E'\n[20] โอนช้าแต่ห้องมีคนจองแล้ว: %s · มีเรื่องคืนเงิน %s (ต้องเป็น refund/true)', res ->> 'status',
+  execute format(as_user, s1); execute 'set local role authenticated';
+  perform public.open_dispute((res ->> 'payment_id')::bigint, 'refund', 'ห้องไม่ว่างแล้ว', 'room_taken');
+  execute 'reset role';
+  msg := msg || format(E'\n[20] โอนช้าแต่ห้องมีคนจองแล้ว: %s · ลูกค้ากดขอคืนเงินได้ %s (ต้องเป็น refund/t)', res ->> 'status',
     exists (select 1 from public.disputes d join public.payments pa on pa.id = d.payment_id where pa.request_id = req2.id and d.kind = 'refund'));
 
-  -- [20b] ติดจองครบ 48 ชม. แล้วเงียบ → ห้องเต็มเอง · มีเรื่องขอคืนเงินค้าง → ไม่เปลี่ยน
-  update public.rooms set reserved_at = now() - interval '49 hours' where id = r2; -- ห้อง 110 ติดจองจาก [15]
-  update public.rooms set reserved_at = now() - interval '49 hours' where id = r3; -- ห้องขายต่อ ติดจองจาก [18]
+  -- [20b] ติดจองครบ 72 ชม. แล้วเงียบ → ห้องเต็มเอง · มีเรื่องขอคืนเงินค้าง → ไม่เปลี่ยน
+  update public.rooms set reserved_at = now() - interval '73 hours' where id = r2; -- ห้อง 110 ติดจองจาก [15]
+  update public.rooms set reserved_at = now() - interval '73 hours' where id = r3; -- ห้องขายต่อ ติดจองจาก [18]
   insert into public.disputes (payment_id, opened_by, kind, detail)
     select id, payer_id, 'refund', 'ไม่พอใจ' from public.payments where request_id = (select id from public.requests where room_id = r3 and status = 'open') and status = 'approved';
   perform public.expire_due();
-  msg := msg || format(E'\n[20b] ติดจองครบ 48 ชม.: ห้อง 110 %s · ห้องที่ขอคืนเงินอยู่ %s (ต้องเป็น rented/reserved)',
+  msg := msg || format(E'\n[20b] ติดจองครบ 72 ชม.: ห้อง 110 %s · ห้องที่ขอคืนเงินอยู่ %s (ต้องเป็น rented/reserved)',
     (select status from public.rooms where id = r2), (select status from public.rooms where id = r3));
   -- [20c] แอดมินคืนเงินแล้ว → การจองถูกยกเลิก ห้องกลับเป็นว่าง
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
@@ -212,25 +223,26 @@ begin
   msg := msg || format(E'\n[31] ลูกค้ารีวิวแล้วแก้: มี %s รีวิว %s ดาว (ต้องเป็น 1 / 5)', c.count, c.max);
 
   -- [31a–31f] เจ้าของโพสต์ตอบรีวิว
+  rid := (select id from public.reviews where author_id = s1 and post_id = pid); -- หา id ไว้ก่อน: สวมบทผู้ใช้แล้วค้นด้วย author_id ไม่ได้ (20261222000003)
   msg := msg || format(E'\n[31a] เจ้าของโพสต์ได้แจ้งเตือนรีวิวใหม่ %s รายการ (ต้องเป็น 1)',
     (select count(*) from public.notifications where user_id = o and title like 'มีรีวิวใหม่%'));
   execute format(as_user, s2); execute 'set local role authenticated';
-  begin perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'ขอบคุณครับ'); msg := msg || E'\n[31b] FAIL คนอื่นตอบรีวิวแทนเจ้าของได้';
+  begin perform public.reply_review(rid, 'ขอบคุณครับ'); msg := msg || E'\n[31b] FAIL คนอื่นตอบรีวิวแทนเจ้าของได้';
   exception when others then msg := msg || E'\n[31b] คนที่ไม่ใช่เจ้าของโพสต์ตอบรีวิวไม่ได้ ✓'; end;
-  begin update public.reviews set owner_reply = 'x' where author_id = s1; get diagnostics n = row_count;
+  begin update public.reviews set owner_reply = 'x' where id = rid; get diagnostics n = row_count;
     msg := msg || format(E'\n[31c] แก้คำตอบตรงในตาราง %s แถว (ต้องเป็น 0)', n);
   exception when others then msg := msg || E'\n[31c] แก้คำตอบตรงในตารางไม่ได้ ✓'; end;
   execute 'reset role';
   execute format(as_user, o); execute 'set local role authenticated';
-  begin perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'แอดไลน์ baansuan นะครับ'); msg := msg || E'\n[31d] FAIL ใส่ LINE ในคำตอบได้';
+  begin perform public.reply_review(rid, 'แอดไลน์ baansuan นะครับ'); msg := msg || E'\n[31d] FAIL ใส่ LINE ในคำตอบได้';
   exception when others then msg := msg || E'\n[31d] ใส่ LINE ในคำตอบรีวิวไม่ได้ ✓'; end;
-  perform public.reply_review((select id from public.reviews where author_id = s1 and post_id = pid), 'ขอบคุณที่ใช้บริการครับ');
+  perform public.reply_review(rid, 'ขอบคุณที่ใช้บริการครับ');
   execute 'reset role';
   select count(*) into n from public.notifications where user_id = s1 and title = 'ผู้ลงประกาศตอบรีวิวของคุณ';
   msg := msg || format(E'\n[31e] เจ้าของตอบรีวิวได้: "%s" · คนเขียนรีวิวได้แจ้งเตือน %s รายการ (ต้องเป็น 1)',
     (select owner_reply from public.reviews where author_id = s1 and post_id = pid), n);
   execute format(as_user, o); execute 'set local role authenticated';
-  begin perform public.admin_clear_review_reply((select id from public.reviews where author_id = s1 and post_id = pid)); msg := msg || E'\n[31f] FAIL คนทั่วไปลบคำตอบผ่านฟังก์ชันแอดมินได้';
+  begin perform public.admin_clear_review_reply(rid); msg := msg || E'\n[31f] FAIL คนทั่วไปลบคำตอบผ่านฟังก์ชันแอดมินได้';
   exception when others then msg := msg || E'\n[31f] ฟังก์ชันลบคำตอบเรียกได้เฉพาะแอดมิน ✓'; end;
   execute 'reset role';
 
@@ -828,10 +840,17 @@ begin
 
     -- [69] service_partners (20261218000002): ทุกคนเห็นเฉพาะ active · เขียนตรงตารางไม่ได้ ต้องผ่าน RPC แอดมิน
     bad := '';
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    -- พาร์ทเนอร์ที่เปิดแสดงได้ต้องสมัครเองจากบัญชีที่ยืนยันตัวตนแล้ว (20261220000005) → o สมัคร แอดมินอนุมัติ
+    execute format(as_user, o); execute 'set local role authenticated';
+    sp1 := public.apply_service_partner('move', ' ย้ายไวทดสอบ ', null, 'เริ่ม 500 บาท', array[' ขามเรียง', 'ขามเรียง', '', 'ในเมือง'], '081-234 5678', null, true);
+    execute 'reset role';
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
     execute 'set local role authenticated';
-    spr := public.admin_save_service_partner(null, 'move', ' ย้ายไวทดสอบ ', null, 'เริ่ม 500 บาท', array[' ขามเรียง', 'ขามเรียง', '', 'ในเมือง'], '081-234 5678', null, 100, true, true);
-    sp1 := spr.id;
+    perform public.admin_review_service_partner(sp1, 'approve', null);
+    execute 'reset role';
+    select * into spr from public.service_partners where id = sp1;
+    execute 'set local role authenticated';
     if cardinality(spr.zones) <> 2 or spr.name <> 'ย้ายไวทดสอบ' then bad := bad || format(' [ตัดช่องว่าง/ค่าซ้ำไม่ถูก: %s / %s]', spr.name, spr.zones); end if;
     sp2 := (public.admin_save_service_partner(null, 'clean', 'ซ่อนไว้ทดสอบ', null, null, array['ขามเรียง'], null, '@hidden.test', 100, false)).id;
     execute 'reset role';
@@ -891,9 +910,13 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
     execute 'set local role authenticated';
     select count(*) into i from public.service_partners;
-    -- เคสที่ผ่าน (เทียบ)
-    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
+    -- เคสที่ผ่าน (เทียบ) · แอดมินเพิ่มเองได้แต่ยังไม่เปิดแสดง เพราะไม่มีบัญชีที่ยืนยันตัวตน (เคสอื่นข้างล่างถูกปฏิเสธก่อนถึงกฎนี้)
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, false, true);
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [เคสเทียบไม่ผ่าน: ' || e || ']'; end;
+    begin perform public.admin_save_service_partner(null, 'move', 'พาร์ทเนอร์ทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
+      bad := bad || ' [เปิดแสดงโดยไม่มีบัญชีที่ยืนยันตัวตนได้]';
+    exception when others then get stacked diagnostics e = message_text;
+      if e <> 'เปิดแสดงได้เฉพาะพาร์ทเนอร์ที่สมัครผ่านหน้าเว็บและยืนยันตัวตนผ่านแล้ว' then bad := bad || ' [ไม่มีบัญชี ล้มด้วยเหตุอื่น: ' || e || ']'; end if; end;
     foreach tx in array array['zones_empty', 'zones_blank', 'zones_null', 'no_contact', 'blank_contact', 'service_null', 'no_consent', 'phone_dashes', 'bad_phone'] loop
       begin
         perform case tx
@@ -948,26 +971,26 @@ begin
     execute 'reset role';
     perform set_config('request.jwt.claims', '', true);
     -- จำลองว่าได้ความยินยอมไว้นานแล้ว เพื่อตรวจว่าไม่ถูกทับด้วย now()
-    update public.service_partners set consent_at = '2026-01-01 10:00+07' where id = sp2;
+    update public.service_partners set consent_at = '2026-01-01 10:00+07', active = false where id = sp1;
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
     execute 'set local role authenticated';
     -- มี consent แล้ว เปิดแสดงภายหลังโดยไม่ส่ง p_consent → ผ่าน
-    begin spr := public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true);
+    begin spr := public.admin_save_service_partner(sp1, 'move', 'ย้ายไวทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true);
       if not spr.active then bad := bad || ' [เปิดแสดงภายหลังแต่ active ยังเป็น false]'; end if;
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [มี consent แล้วเปิดแสดงไม่ได้: ' || e || ']'; end;
     -- ส่ง p_consent ซ้ำ → คงค่าเดิม
-    spr := public.admin_save_service_partner(sp2, 'laundry', 'ซักทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
+    spr := public.admin_save_service_partner(sp1, 'move', 'ย้ายไวทดสอบ', null, null, array['ขามเรียง'], '0812345678', null, 100, true, true);
     if spr.consent_at <> '2026-01-01 10:00+07'::timestamptz then bad := bad || ' [consent เดิมถูกทับ: ' || spr.consent_at || ']'; end if;
     execute 'reset role';
     perform set_config('request.jwt.claims', '', true);
     -- log มีแค่ consent true/false ไม่มีเบอร์
-    select detail::text into tx from public.admin_log where action = 'service_partner_save' and target = sp2::text order by id desc limit 1;
+    select detail::text into tx from public.admin_log where action = 'service_partner_save' and target = sp1::text order by id desc limit 1;
     if tx is null or (tx::jsonb ->> 'consent') is distinct from 'true' then bad := bad || ' [log ไม่มี consent=true: ' || coalesce(tx, '-') || ']'; end if;
     if tx like '%0812345678%' then bad := bad || ' [log มีเบอร์โทร]'; end if;
     -- ระดับตาราง (superuser ข้าม RPC): เคสเทียบผ่าน · active ไม่มี consent ชน constraint · เบอร์ '------' ชน check
     begin insert into public.service_partners (service, name, zones, phone, active) values ('move', 'ตรงตาราง', '{ขามเรียง}', '0812345678', false);
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [insert ตรงเคสเทียบไม่ผ่าน: ' || e || ']'; end;
-    begin insert into public.service_partners (service, name, zones, phone, active) values ('move', 'ตรงตาราง', '{ขามเรียง}', '0812345678', true);
+    begin insert into public.service_partners (service, name, zones, phone, active, owner_id, review_status) values ('clean', 'ตรงตาราง', '{ขามเรียง}', '0812345678', true, o, 'approved');
       bad := bad || ' [ตาราง: active ไม่มี consent ได้]';
     exception when others then get stacked diagnostics e = constraint_name;
       if e <> 'service_partners_active_consent' then bad := bad || ' [active ไม่มี consent ชน: ' || coalesce(e, '-') || ']'; end if; end;
@@ -1193,6 +1216,7 @@ begin
       bad := bad || ' [ไม่ได้เก็บเหตุผล room_taken]'; end if;
     delete from public.disputes where payment_id = tpay.id;
     update public.payments set is_test = true where id = tpay.id;
+    update public.rooms set reserved_at = now() - interval '73 hours' where id = hr;
     execute format(as_user, o); execute 'set local role authenticated';
     perform public.set_room_status(hr, 'available');
     execute 'reset role';
@@ -1373,6 +1397,11 @@ begin
       insert into public.favorites (user_id, post_id) values (s2, p87);
       delete from public.favorites where user_id = s2 and post_id = p87;
       insert into public.support_messages (user_id, body) values (s2, 'สอบถามครับ 87');
+      perform id, subject_id, post_label, stars, body, owner_reply from public.reviews limit 1;
+      begin perform author_id from public.reviews limit 1; bad := bad || ' [ผู้ใช้เห็น reviews.author_id]';
+      exception when insufficient_privilege then null; end;
+      begin perform request_id from public.reviews limit 1; bad := bad || ' [ผู้ใช้เห็น reviews.request_id]';
+      exception when insufficient_privilege then null; end;
       update public.profiles set nickname = 'ทดสอบ87' where id = s2;
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ผู้ใช้: ' || e || ']'; end;
     execute 'reset role';
@@ -1389,7 +1418,7 @@ begin
     perform set_config('request.jwt.claims', '', true);
     if (select nickname from public.profiles where id = s2) is distinct from 'ทดสอบ87' then bad := bad || ' [ชื่อไม่เปลี่ยน]'; end if;
   end;
-  msg := msg || case when bad = '' then E'\n[87] ผู้ใช้ที่ล็อกอินลงประกาศ/ห้อง/รูป ถูกใจ ส่งข้อความ แก้โปรไฟล์ได้ตามเดิม · anon อ่านประกาศ/รีวิวได้ แต่ไม่เห็น author_id/request_id ✓' else E'\n[87] FAIL' || bad end;
+  msg := msg || case when bad = '' then E'\n[87] ผู้ใช้ที่ล็อกอินลงประกาศ/ห้อง/รูป ถูกใจ ส่งข้อความ แก้โปรไฟล์ได้ตามเดิม · anon/ผู้ใช้อ่านประกาศ/รีวิวได้ แต่ไม่เห็น author_id/request_id ✓' else E'\n[87] FAIL' || bad end;
 
   -- [88] submit_verification: แบบ 7 อาร์กิวเมนต์ถูกลบ · แบบ 8 รับค่าปกติ · ค่าผิดได้ข้อความไทย
   bad := '';
@@ -1790,6 +1819,7 @@ begin
     if c85.phone is distinct from '0811111111' then bad := bad || ' [ติดจองแล้วแต่ผู้จองไม่เห็นเบอร์]'; end if;
     execute 'reset role';
     -- เจ้าของยกเลิก (ตั้งห้องเป็นว่าง) → ระบบคืนเงิน
+    update public.rooms set reserved_at = now() - interval '73 hours' where id = r85;
     execute format(as_user, o); execute 'set local role authenticated';
     perform public.set_room_status(r85, 'available');
     execute 'reset role';
@@ -1853,7 +1883,7 @@ begin
   end;
   begin
     if (select count(*) from public.reviews where author_id = s1 and subject_id = o) <> 1 then bad := bad || ' [รีวิวคนเดิมซ้ำได้]'; end if;
-    execute format(as_user, s2); execute 'set local role authenticated';
+    execute format(as_user, vid_dummy); execute 'set local role authenticated'; -- บัญชีที่ไม่เคยจอง (s2 จ่ายค่าจองไปแล้วใน [18])
     if public.can_review_user(o) then bad := bad || ' [คนที่ไม่เคยจ่ายค่าจองรีวิวได้]'; end if;
     begin perform public.submit_user_review(o, 5, 'ดี'); bad := bad || ' [คนที่ไม่เคยจองส่งรีวิวได้]'; exception when others then null; end;
     execute 'reset role';
@@ -1874,6 +1904,35 @@ begin
   exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
   end;
   msg := msg || case when bad = '' then E'\n[104] รีวิวติดตัวผู้ลงประกาศ: 1 รีวิวต่อคน · ลบประกาศรีวิวยังอยู่ · คะแนนรวม/โปรไฟล์ถูกต้อง · โปรไฟล์ผู้หาห้องไม่เปิด ✓' else E'\n[104] FAIL' || bad end;
+
+  -- [105] รีวิวไม่ระบุตัวคนเขียน (20261222000003): my_review เห็นเฉพาะของตัวเอง · คำตอบของ reply_review ไม่มี author_id / request_id
+  bad := '';
+  declare r105 public.reviews; id105 bigint;
+  begin
+    select id into id105 from public.reviews where author_id = s1 and subject_id = o;
+    update public.reviews set owner_reply_at = now() - interval '5 minutes', hidden = false where id = id105;
+    execute format(as_user, s1); execute 'set local role authenticated';
+    if (public.my_review(o) ->> 'id')::bigint is distinct from id105 then bad := bad || ' [คนเขียนไม่เห็นรีวิวตัวเอง]'; end if;
+    if public.my_review(o) ?| array['author_id', 'request_id'] then bad := bad || ' [my_review ส่งคอลัมน์ลับ]'; end if;
+    execute 'reset role';
+    execute format(as_user, vid_dummy); execute 'set local role authenticated';
+    if public.my_review(o) is not null then bad := bad || ' [คนอื่นได้รีวิวที่ตัวเองไม่ได้เขียน]'; end if;
+    execute 'reset role';
+    execute format(as_user, o); execute 'set local role authenticated';
+    if public.my_review(o) is not null then bad := bad || ' [ผู้ลงประกาศได้รีวิวของลูกค้าผ่าน my_review]'; end if;
+    r105 := public.reply_review(id105, 'ขอบคุณครับ 105');
+    if r105.id is distinct from id105 or r105.owner_reply is distinct from 'ขอบคุณครับ 105' then bad := bad || ' [ตอบรีวิวไม่สำเร็จ]'; end if;
+    if r105.author_id is not null or r105.request_id is not null then bad := bad || ' [reply_review บอกว่าใครรีวิว]'; end if;
+    begin perform r.id from public.reviews r where r.author_id = s1; bad := bad || ' [กรองด้วย author_id ได้]';
+    exception when insufficient_privilege then null; end;
+    execute 'reset role';
+    if (select author_id from public.reviews where id = id105) is distinct from s1 then bad := bad || ' [ค่าในตารางหาย]'; end if;
+    execute 'set local role anon';
+    begin perform public.my_review(o); bad := bad || ' [anon เรียก my_review ได้]'; exception when insufficient_privilege then null; end;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[105] รีวิวไม่ระบุตัวคนเขียน: my_review เห็นเฉพาะของตัวเอง · reply_review ไม่ส่ง author_id/request_id · กรองด้วย author_id ไม่ได้ ✓' else E'\n[105] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

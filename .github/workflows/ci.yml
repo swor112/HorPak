@@ -43,3 +43,26 @@ jobs:
       # ห้ามมี source map ในไฟล์ที่ส่งให้เบราว์เซอร์ (เปิดซอร์สโค้ดให้คนนอกอ่าน) · เจอให้ CI แดง
       - name: No public source maps
         run: test -z "$(find .next/static -name '*.map' -print -quit)"
+
+  # กติกาฐานข้อมูล (RLS, สิทธิ์รายคอลัมน์, การจอง/คืนเงิน): รัน migration ทั้งหมดบน Postgres เปล่า แล้วรัน rules_test.sql
+  db-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash supabase/tests/run_rules.sh
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
