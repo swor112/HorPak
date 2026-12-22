@@ -74,7 +74,7 @@ export default async function Header() {
                 <SignOutButton className="am-i am-out" />
               </div>
             </details>
-          ) : <Link href="/login" className="iconlink login-l"><Icon name="login" /><span>{t('เข้าสู่ระบบ', 'Log in')}</span></Link>}
+          ) : <Link href="/login" className="iconlink login-l" aria-label={t('เข้าสู่ระบบ', 'Log in')}><Icon name="login" /><span>{t('เข้าสู่ระบบ', 'Log in')}</span></Link>}
         </nav>
       </div></div></header>
       {/* บัญชีที่ยังไม่ยอมรับเงื่อนไข/ระบุวันเกิด · === null: ถ้าโหลดโปรไฟล์ไม่ได้ ไม่ขึ้นผิด */}
