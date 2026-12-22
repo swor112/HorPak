@@ -61,7 +61,7 @@ export const getThemeCached = unstable_cache(
   { revalidate: 60, tags: ['public', 'theme'] },
 );
 
-/** หมวดบริการเสริมที่เปิดอยู่ (แอดมินจัดการเอง) · 60 วินาที · โหลดไม่ได้ใช้ 3 หมวดตั้งต้น */
+/** หมวดบริการเสริมที่เปิดอยู่ (แอดมินจัดการเอง) · 60 วินาที · โหลดไม่ได้ใช้หมวดตั้งต้น */
 export const getServiceCategories = unstable_cache(
   async () => ((must(await anon().from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active')
     .eq('active', true).order('sort').order('key')) as ServiceCategory[] | null) ?? DEFAULT_CATEGORIES),

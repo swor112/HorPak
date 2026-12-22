@@ -4,6 +4,7 @@ const P: Record<string, React.ReactNode> = {
   building: <><path d="M4 20.5V5.5l8-2.5v17.5" /><path d="M12 8.5l8 2.5v9.5" /><path d="M2.5 20.5h19" /><path d="M7 8h2M7 11.5h2M7 15h2M15 13.5h2M15 17h2" /></>,
   house: <><path d="M2.5 12 12 4l9.5 8" /><path d="M16.5 6.5V4h2.5v4.6" /><path d="M5 10.5v10h14v-10" /><rect x="7.5" y="13" width="3.5" height="3" /><path d="M14 20.5v-6h2.5v6" /></>,
   truck: <><path d="M2.5 6.5h11v10h-11z" /><path d="M13.5 10h4l3.5 3.5v3h-7.5" /><circle cx="6.5" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></>,
+  wrench: <path d="M20 7.2a4.8 4.8 0 0 1-6.4 5.6l-6.9 6.9a1.9 1.9 0 0 1-2.7-2.7l6.9-6.9A4.8 4.8 0 0 1 16.8 4l-3 3 .7 2.5 2.5.7z" />,
   shirt: <><path d="M8.5 3.5 3 6.5l2 4 2-1v11h10v-11l2 1 2-4-5.5-3" /><path d="M8.5 3.5a3.5 3.5 0 0 0 7 0" /></>,
   phone: <path d="M5 3.5h3.5l1.5 4.5-2.2 1.4a11 11 0 0 0 4.8 4.8l1.4-2.2 4.5 1.5V17a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 5.5a2 2 0 0 1 2-2z" />,
   bed: <><path d="M3 18.5V6" /><path d="M3 14h18v4.5" /><path d="M21 14v-2.5a3 3 0 0 0-3-3h-7v5.5" /><circle cx="7" cy="11" r="1.8" /></>,

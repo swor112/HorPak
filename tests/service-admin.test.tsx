@@ -90,7 +90,7 @@ describe('ServiceAdmin: ตั้งค่ารับสมัคร', () => {
   });
 
   it('เปิดรับแต่ปิดทุกบริการ → ไม่บันทึก และเตือน', async () => {
-    await mount([], { open: true, services: ['move', 'clean'], zones: [] });
+    await mount([], { open: true, services: ['move', 'clean', 'moto_repair'], zones: [] });
     await click(chk('รับซักผ้า')!);
     await click(btn('บันทึกการตั้งค่า'));
     expect(rpcs).toHaveLength(0);
