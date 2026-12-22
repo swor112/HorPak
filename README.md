@@ -43,7 +43,7 @@ lib/                   กติกาธุรกิจและตัวช่
   terms-default.ts, privacy-default.ts   ข้อความข้อตกลงและนโยบายความเป็นส่วนตัว (ฉบับเริ่มต้น)
   i18n*.ts             ภาษาไทย/อังกฤษ
   supabase/            ตัวเชื่อม Supabase (server / client / fetch ที่มีเวลาจำกัด 10 วินาที)
-proxy.ts               ต่ออายุ session ทุกครั้งที่เปิดหน้า (Next 16 ใช้ proxy แทน middleware)
+proxy.ts               ใส่ CSP (nonce ใหม่ทุก request ดู lib/csp.ts) + ต่ออายุ session ทุกครั้งที่เปิดหน้า (Next 16 ใช้ proxy แทน middleware)
 supabase/
   migrations/          โครงฐานข้อมูล + กติกาทั้งหมด เรียงตามวันที่ (ใช้กับฐานข้อมูลจริงแล้ว)
   functions/           Edge Functions: slip (ตรวจสลิป SlipOK) · pdpa (ลบข้อมูลตามกฎหมาย)

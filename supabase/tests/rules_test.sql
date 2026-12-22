@@ -815,7 +815,7 @@ begin
     msg := msg || case when bad = '' then E'\n[67] บ้านเช่าลงได้ไม่ต้องมีสัญญา หลายหลังต่อประกาศ · kind แปลกชน posts_kind_check · ขายต่อสัญญาขาดวันสิ้นสุด/ความยินยอมชน posts_check · เปลี่ยน kind เองไม่ได้ ✓'
       else E'\n[67] FAIL' || bad end;
 
-    -- [68] จองบ้านเช่า: ค่าจองคิดจากเงินประกันอย่างเดียว (20261220000003) · ภาพรวมแอดมินนับบ้านเช่า
+    -- [68] จองบ้านเช่า: ค่าจองคิดจากเงินประกันอย่างเดียว (20261219000006) · ภาพรวมแอดมินนับบ้านเช่า
     bad := '';
     insert into auth.users (id, email, aud, role) values (hs, 't-house@example.test', 'authenticated', 'authenticated');
     select greatest(round(4500 * booking_rate), 1) into exp_fee from public.app_settings limit 1;
@@ -1933,6 +1933,44 @@ begin
   exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
   end;
   msg := msg || case when bad = '' then E'\n[105] รีวิวไม่ระบุตัวคนเขียน: my_review เห็นเฉพาะของตัวเอง · reply_review ไม่ส่ง author_id/request_id · กรองด้วย author_id ไม่ได้ ✓' else E'\n[105] FAIL' || bad end;
+
+  -- [106] สลิปซ้ำตอนแอดมินตรวจเอง (20261222000004): ไฟล์เดียวกัน / เลขอ้างอิงเดียวกัน อนุมัติซ้ำไม่ได้ · ผู้ส่งปลอม slip_hash ไม่ได้
+  bad := '';
+  declare p1 bigint; p2 bigint; p3 bigint; p4 bigint;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id, metadata) values
+      ('slips', s1 || '/d106a.jpg', s1, '{"eTag":"\"aaa106\""}'), ('slips', s2 || '/d106b.jpg', s2, '{"eTag":"\"aaa106\""}'),
+      ('slips', s2 || '/d106c.jpg', s2, '{"eTag":"\"ccc106\""}');
+    insert into public.payments (payer_id, kind, amount, ref, slip_path) values (s1, 'owner_cycle', 10, 'D1', s1 || '/d106a.jpg') returning id into p1;
+    insert into public.payments (payer_id, kind, amount, ref, slip_path) values (s2, 'owner_cycle', 10, 'D2', s2 || '/d106b.jpg') returning id into p2;
+    insert into public.payments (payer_id, kind, amount, ref, slip_path) values (s2, 'owner_cycle', 10, 'D3', s2 || '/d106c.jpg') returning id into p3;
+    insert into public.payments (payer_id, kind, amount, ref, slip_path, slip_hash) values (s2, 'owner_cycle', 10, 'D4', s2 || '/none106.jpg', 'fake') returning id into p4;
+    if (select slip_hash from public.payments where id = p1) is distinct from 'aaa106' then bad := bad || ' [ไม่เก็บลายนิ้วมือไฟล์]'; end if;
+    if (select slip_hash from public.payments where id = p4) is not null then bad := bad || ' [ผู้ส่งกำหนด slip_hash เองได้]'; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    begin perform public.admin_review_payment(p1, true, null, '12'); bad := bad || ' [รับเลขอ้างอิงสั้นเกิน]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'เลขอ้างอิงในสลิปไม่ถูกต้อง%' then bad := bad || ' [เลขสั้น: ' || e || ']'; end if; end;
+    perform public.admin_review_payment(p1, true, null, ' 2026-abC 106x ');
+    begin perform public.admin_review_payment(p2, true); bad := bad || ' [ไฟล์เดิมอนุมัติซ้ำได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'สลิปนี้เป็นไฟล์เดียวกับใบ%' then bad := bad || ' [ไฟล์ซ้ำ: ' || e || ']'; end if; end;
+    begin perform public.admin_review_payment(p3, true, null, '2026ABC106X'); bad := bad || ' [เลขเดิมอนุมัติซ้ำได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'เลขอ้างอิงนี้ใช้กับสลิป%' then bad := bad || ' [เลขซ้ำ: ' || e || ']'; end if; end;
+    perform public.admin_review_payment(p2, false, 'สลิปซ้ำ', 'ignored999');
+    perform public.admin_review_payment(p3, true);
+    execute 'reset role';
+    if (select slip_trans_ref from public.payments where id = p1) is distinct from '2026abC106x' then bad := bad || ' [ไม่เก็บเลขอ้างอิง]'; end if;
+    if not exists (select 1 from public.payments where id = p2 and status = 'rejected' and slip_trans_ref is null) then bad := bad || ' [ปฏิเสธสลิปซ้ำไม่ได้]'; end if;
+    if (select status from public.payments where id = p3) <> 'approved' then bad := bad || ' [อนุมัติแบบไม่กรอกเลขไม่ได้]'; end if;
+    begin update public.payments set slip_trans_ref = '2026ABC106X' where id = p3; bad := bad || ' [index ไม่กันตัวพิมพ์ต่าง]';
+    exception when unique_violation then null; end;
+    execute format(as_user, s1); execute 'set local role authenticated';
+    begin perform public.admin_review_payment(p4, true, null, 'HACK106'); bad := bad || ' [ผู้ใช้ทั่วไปอนุมัติสลิปได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'เฉพาะแอดมิน%' then bad := bad || ' [' || e || ']'; end if; end;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[106] สลิปซ้ำ (แอดมินตรวจเอง): ไฟล์เดียวกันหรือเลขอ้างอิงเดียวกันอนุมัติซ้ำไม่ได้ · ปฏิเสธได้ · ปลอม slip_hash ไม่ได้ ✓' else E'\n[106] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

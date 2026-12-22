@@ -10,7 +10,8 @@ export async function GET(request: NextRequest) {
   if (code) {
     const sb = await createClient();
     const { error } = await sb.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, url.origin));
+    // คำตอบนี้มีคุกกี้ session: ห้ามแคช
+    if (!error) return NextResponse.redirect(new URL(next, url.origin), { headers: { 'Cache-Control': 'private, no-cache, no-store, max-age=0' } });
   }
   return NextResponse.redirect(new URL('/login?error=google', url.origin));
 }
