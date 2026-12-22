@@ -294,16 +294,25 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   if (tab === 'pay') {
     const { data: ps } = await sb.from('payments').select('*').eq('status', 'pending').order('created_at');
-    const pays = (ps ?? []).map((p) => ({ p }));
+    // ใบอื่นที่แนบไฟล์เดียวกัน (slip_hash) ทุกสถานะ
+    const hashes = [...new Set((ps ?? []).map((p) => p.slip_hash).filter(Boolean))] as string[];
+    const { data: same } = hashes.length
+      ? await sb.from('payments').select('id,status,created_at,payer_id,slip_hash').in('slip_hash', hashes).order('id')
+      : { data: [] };
+    const pays = (ps ?? []).map((p) => ({
+      p,
+      dups: (same ?? []).filter((d) => d.slip_hash === p.slip_hash && d.id !== p.id)
+        .map((d) => ({ id: d.id, status: d.status, when: fmtTime(d.created_at), samePayer: d.payer_id === p.payer_id })),
+    }));
     body = (
       <div className="box adm"><h2>รอตรวจสลิป ({pays.length})</h2>
         {pays.length === 0 && <p className="note">ไม่มีสลิปรอตรวจ</p>}
-        {pays.map(({ p }) => (
+        {pays.map(({ p, dups }) => (
           <div className="ord" key={p.id} style={{ display: 'block' }}>
-            <b>{baht(p.amount)} บาท</b> · {KIND_TH[p.kind]} · เลขอ้างอิง {p.ref}<br />
+            <b>{baht(p.amount)} บาท</b> · {KIND_TH[p.kind]} · รหัสในเว็บ {p.ref}<br />
             <span className="note">ส่งเมื่อ {fmtTime(p.created_at)} · ระบบตรวจสลิปอัตโนมัติไม่ได้ (SlipOK ยังไม่ตั้งค่า/ขัดข้อง) เช็กในแอปธนาคารว่ามียอดนี้เข้าจริง</span>
             <div className="imgs"><SecureFile bucket="slips" path={p.slip_path} label="สลิป" purpose={`ตรวจสลิป #${p.id}`} /></div>
-            <PaymentReview id={p.id} />
+            <PaymentReview id={p.id} dups={dups} noFile={p.slip_hash === null} />
           </div>
         ))}
       </div>

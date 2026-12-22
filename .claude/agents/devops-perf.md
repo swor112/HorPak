@@ -13,7 +13,7 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 - Vercel `sin1` (ใกล้ฐานข้อมูล Supabase ในสิงคโปร์) · `proxy.ts` ต่ออายุ session ทุก request ยกเว้น static/`demo`/`rooms/`/`hero.jpg` — อย่าเพิ่ม path ที่หนักใน matcher
 - แคช: `unstable_cache` ใน `lib/public-cache.ts` — โพสต์ 30 วินาที, ห้องที่ถูกล็อก 10 วินาที, tags `public`/`posts`/`reviews`/`locks` · ล้างด้วย `revalidateTag(tag, { expire: 0 })`
 - ข้อมูลส่วนตัว (ของฉัน, เจ้าของ, แอดมิน) **อ่านสดเสมอ ห้ามแคช**
-- security headers อยู่ใน `next.config.ts` — ห้ามลบ ถ้าเพิ่ม CSP ให้อ่าน `content-security-policy.md` ในคู่มือก่อน
+- security headers อยู่ใน `next.config.ts` · CSP อยู่ใน `lib/csp.ts` (ใส่โดย `proxy.ts`) — ห้ามลบ ถ้าเพิ่ม CSP ให้อ่าน `content-security-policy.md` ในคู่มือก่อน
 
 **ศาสตร์ performance ที่ใช้**
 - Core Web Vitals บนมือถือ: LCP (รูป hero/รูปห้อง → `next/image` + `sizes` + `priority` เฉพาะรูปแรก), CLS (กำหนดขนาดรูป/ฟอนต์), INP (ลด JS ฝั่ง client, ย้าย logic ไป server component)

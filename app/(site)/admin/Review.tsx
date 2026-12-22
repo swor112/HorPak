@@ -42,23 +42,43 @@ export function VerifyReview({ id, partner = false }: { id: number; partner?: bo
   );
 }
 
-/** ตรวจสลิป: อนุมัติแล้วระบบเลื่อนสถานะคำขอให้อัตโนมัติ */
-export function PaymentReview({ id }: { id: number }) {
+export type SlipDup = { id: number; status: string; when: string; samePayer: boolean };
+const DUP_STATUS: Record<string, string> = { approved: 'อนุมัติแล้ว', rejected: 'ไม่ผ่าน', pending: 'รอตรวจ' };
+
+/**
+ * ตรวจสลิป: อนุมัติแล้วระบบเลื่อนสถานะคำขอให้อัตโนมัติ
+ * dups = ใบอื่นที่แนบไฟล์เดียวกัน · noFile = ไม่พบไฟล์ใน Storage ตอนส่ง
+ */
+export function PaymentReview({ id, dups = [], noFile = false }: { id: number; dups?: SlipDup[]; noFile?: boolean }) {
   const router = useRouter();
   const [reason, setReason] = useState('');
+  const [tref, setTref] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const used = dups.some((d) => d.status === 'approved');
   const go = async (approve: boolean) => {
     if (!approve && !reason.trim()) return setErr('กรุณาระบุเหตุผลที่ไม่ผ่าน');
+    if (approve && !tref.trim() && !window.confirm('ยังไม่ได้กรอกเลขอ้างอิงในสลิป ระบบจะเช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง อนุมัติต่อไหม?')) return;
     setBusy(true); setErr('');
-    const { error } = await createClient().rpc('admin_review_payment', { p_id: id, p_approve: approve, p_reason: approve ? null : reason.trim() });
+    const { error } = await createClient().rpc('admin_review_payment', {
+      p_id: id, p_approve: approve, p_reason: approve ? null : reason.trim(), p_trans_ref: approve ? tref.trim() || null : null,
+    });
     setBusy(false);
     if (error) setErr(errText(error)); else router.refresh();
   };
   return (
     <div style={{ display: 'grid', gap: 8 }}>
-      <button className="btn" disabled={busy} onClick={() => go(true)}>ยอดถูกต้อง · อนุมัติ</button>
-      <input placeholder="เหตุผลถ้าไม่ผ่าน เช่น ยอดไม่ตรง / สลิปซ้ำ" value={reason} onChange={(e) => setReason(e.target.value)} />
+      {dups.length > 0 && (
+        <div className="alert red" role="alert" style={{ margin: 0 }}>
+          <b>{used ? 'สลิปซ้ำ: ไฟล์นี้เคยอนุมัติไปแล้ว' : 'ระวังสลิปซ้ำ: ไฟล์นี้เคยถูกส่งมาแล้ว'}</b>
+          {dups.map((d) => <div key={d.id}>ใบ #{d.id} · {DUP_STATUS[d.status] ?? d.status} · {d.when} · {d.samePayer ? 'ผู้ส่งคนเดียวกัน' : 'ผู้ส่งคนละคน'}</div>)}
+        </div>
+      )}
+      {noFile && <div className="alert red" role="alert" style={{ margin: 0 }}>ไม่พบไฟล์สลิปในระบบ อย่าอนุมัติจนกว่าจะเห็นยอดเข้าบัญชีจริง</div>}
+      <label htmlFor={`tr${id}`} style={{ margin: 0 }}>เลขอ้างอิง / รหัสธุรกรรมในสลิป (ใช้เช็กสลิปซ้ำ)</label>
+      <input id={`tr${id}`} placeholder="พิมพ์ตามในสลิป" autoComplete="off" autoCapitalize="off" maxLength={100} value={tref} onChange={(e) => setTref(e.target.value)} />
+      <button className="btn" disabled={busy || used} onClick={() => go(true)}>ยอดถูกต้อง · อนุมัติ</button>
+      <input aria-label="เหตุผลที่ไม่ผ่าน" placeholder="เหตุผลถ้าไม่ผ่าน เช่น ยอดไม่ตรง / สลิปซ้ำ" value={reason} onChange={(e) => setReason(e.target.value)} />
       <button className="btn sec" disabled={busy} onClick={() => go(false)}>ไม่ผ่าน</button>
       {err && <div className="err">{err}</div>}
     </div>
