@@ -1006,4 +1006,5 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .svc-dd .svc-join{margin-top:4px;color:var(--p);font-weight:600;background:color-mix(in srgb,var(--p) 10%,transparent)}
 .tbl-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ord table.kv th{width:auto;padding-right:10px;vertical-align:top}.ord table.kv td{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:410px){.bar2 .login-l span{display:none}}
+@media(max-width:410px){.nav-user .iconlink.login-l[href] span{display:none}}
+@media(max-width:350px){.bar2 .brand .name b{font-size:15.5px}}
