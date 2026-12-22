@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { REJECT_REASONS } from '@/lib/config';
 import { errText } from '@/lib/db';
+import { refreshAll } from '@/lib/refresh-cache';
 
 /** อนุมัติ / ไม่อนุมัติ ตัวตน · ผ่าน: เก็บรูปไว้ตลอดที่บัญชียังใช้งาน · ไม่ผ่าน: ระบบลบรูปอัตโนมัติใน 90 วัน */
-export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: string | null }) {
+export function VerifyReview({ id, partner = false }: { id: number; partner?: boolean }) {
   const router = useRouter();
   const [reason, setReason] = useState(REJECT_REASONS[0]);
   const [detail, setDetail] = useState('');
@@ -21,11 +22,14 @@ export function VerifyReview({ id, selfiePath }: { id: number; selfiePath: strin
     const { error } = await sb.rpc('admin_review_verification', { p_id: id, p_approve: approve, p_reason: text });
     // ผ่าน: เก็บรูปไว้เป็นหลักฐาน · ไม่ผ่าน: ระบบลบอัตโนมัติ 90 วันหลังแจ้งผล (แอดมินลบเองก่อนได้ที่หน้าผู้ใช้)
     setBusy(false);
-    if (error) setErr(errText(error)); else router.refresh();
+    if (error) return setErr(errText(error));
+    // อนุมัติพาร์ทเนอร์ = ขึ้นหน้าบริการเสริมทันที ต้องล้างแคชหน้าสาธารณะด้วย
+    if (approve && partner) await refreshAll();
+    router.refresh();
   };
   return (
     <div>
-      <button className="btn" disabled={busy} style={{ width: '100%' }} onClick={() => go(true)}>อนุมัติ</button>
+      <button className="btn" disabled={busy} style={{ width: '100%' }} onClick={() => go(true)}>{partner ? 'อนุมัติ · ขึ้นหน้าบริการเสริมทันที' : 'อนุมัติ'}</button>
       <div style={{ borderTop: '1px dashed var(--line)', marginTop: 12, paddingTop: 12 }}>
         <label htmlFor={`rj${id}`}>ไม่ผ่าน · เหตุผล</label>
         <select id={`rj${id}`} value={reason} onChange={(e) => setReason(e.target.value)}>{REJECT_REASONS.map((r) => <option key={r}>{r}</option>)}</select>

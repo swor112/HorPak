@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc: () => Promise.resolve({ data: null, error: null }) }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 
 import JoinForm from '@/app/(site)/services/join/JoinForm';
 

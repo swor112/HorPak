@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
 import { baht, errText, fmtTime, type BlockedTerm, type Settings } from '@/lib/db';
 import { getT } from '@/lib/i18n-server';
-import { REVIEW_REPORT_EN } from '@/lib/i18n';
+import { REVIEW_REPORT_EN, fmtDateL } from '@/lib/i18n';
 import { KINDS } from '@/lib/config';
 import { PaymentReview, VerifyReview } from './Review';
 import { PostModeration, ReviewToggle, SettingsForm, SupportReply, UserActions } from './AdminActions';
@@ -13,7 +13,8 @@ import SecureFile from './SecureFile';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
 import ServiceAdmin, { type PartnerAccount } from './ServiceAdmin';
-import { DEFAULT_CATEGORIES, type ServiceCategory } from '@/lib/services';
+import { DEFAULT_CATEGORIES, catName, catOf, ownerOk, type ServiceCategory } from '@/lib/services';
+import { getServiceCategoriesSafe } from '@/lib/public-cache';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, ROOM_ACTOR, hoursAfter, isRefundReason, roomLogReason, type RoomLog } from '@/lib/moderation';
@@ -104,7 +105,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'overview';
 
   // ตัวเลขแจ้งเตือนบนแท็บ
-  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }, { count: nB }, { data: openRvReports }, { lang, t }] = await Promise.all([
+  const [{ count: nV }, { count: nP }, { data: threads }, { data: openReports }, { count: nD }, { count: nB }, { data: openRvReports }, { lang, t }, { data: spAll }] = await Promise.all([
     sb.from('verifications').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.rpc('admin_support_threads'),
@@ -114,9 +115,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     // query พลาด (เช่นยังไม่ apply migration) → data เป็น null นับเป็น 0 เมนูไม่พัง · แท็บรีวิวแสดง error เอง
     sb.from('review_reports').select('review_id').eq('status', 'open'),
     getT(),
+    sb.rpc('admin_service_partner_accounts'),
   ]);
+  // ใบสมัครที่อนุมัติได้เลย (ยืนยันตัวตนแล้ว) · ที่ยังไม่ยืนยันจะไปนับที่ "ตรวจตัวตน"
+  const nS = ((spAll ?? []) as PartnerAccount[]).filter((p) => p.review_status === 'pending' && ownerOk(p)).length;
   const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread), 0);
-  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0,
+  const badge: Record<string, number> = { verify: nV ?? 0, pay: nP ?? 0, support: unread, reports: new Set((openReports ?? []).map((r) => r.post_id)).size, disputes: nD ?? 0, bookings: nB ?? 0, services: nS,
     reviews: new Set((openRvReports ?? []).map((r) => r.review_id)).size };
 
   const cur = TABS.find(([k]) => k === tab)!;
@@ -248,12 +252,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   if (tab === 'verify') {
     const { data: vs } = await sb.from('verifications').select('*').eq('status', 'pending').order('submitted_at');
-    const verifs = (vs ?? []).map((v) => ({ v }));
+    // ใบสมัครพาร์ทเนอร์ที่ส่งมาก่อนบัตร จะได้รับอนุมัติพร้อมกัน (เงื่อนไขเดียวกับ admin_review_verification)
+    const [{ data: sps }, cats] = (vs ?? []).some((v) => v.kind === 'partner')
+      ? await Promise.all([sb.rpc('admin_service_partner_accounts'), getServiceCategoriesSafe()]) : [{ data: [] }, []];
+    const verifs = (vs ?? []).map((v) => ({
+      v, apps: v.kind !== 'partner' ? [] : ((sps ?? []) as PartnerAccount[]).filter((p) =>
+        p.owner_id === v.user_id && p.review_status === 'pending' && p.consent_at && p.applied_at && Date.parse(p.applied_at) <= Date.parse(v.submitted_at)),
+    }));
     body = (
       <div className="box adm"><h2>รอตรวจตัวตน ({verifs.length})</h2>
         {verifs.length === 0 && <p className="note">ไม่มีรายการรอตรวจ</p>}
         <p className="note" style={{ marginTop: -6 }}>ทุกครั้งที่กดดูรูปบัตรหรือเอกสาร ระบบจะบันทึกว่าใครเปิดเมื่อไหร่ (ดูได้ในแท็บข้อมูลส่วนบุคคล)</p>
-        {verifs.map(({ v }) => (
+        {verifs.map(({ v, apps }) => (
           <div className="ord" key={v.id} style={{ display: 'block' }}>
             <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : v.kind === 'partner' ? 'พาร์ทเนอร์บริการเสริม' : 'เจ้าของหอพัก/บ้านเช่า'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
@@ -262,9 +272,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ตรวจตัวตน #${v.id}`} />
               {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ตรวจตัวตน #${v.id}`} />}
             </div>
+            {v.kind === 'partner' && apps.length === 0 && <div className="alert">ยังไม่มีใบสมัครบริการ อนุมัติแล้วจะยังไม่ขึ้นหน้าบริการเสริม จนกว่าผู้สมัครจะเลือกบริการที่ /services/join</div>}
+            {apps.map((p) => (
+              <div className="lock open svc-review" key={p.id} style={{ margin: '10px 0' }}>
+                <div className="row"><span>สมัครบริการ</span><b>{catName(catOf(cats, p.service), 'th', p.service)}</b></div>
+                <div className="row"><span>ชื่อร้าน</span><span>{p.name}</span></div>
+                <div className="row"><span>โซน</span><span>{(p.zones ?? []).join(', ')}</span></div>
+                <div className="row"><span>ราคา</span><span>{p.price_text ?? '-'}</span></div>
+                <div className="row"><span>เบอร์ / LINE ที่แสดง</span><span>{p.phone ?? '-'} / {p.line_id ?? '-'}</span></div>
+                <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{p.detail ?? '-'}</span></div>
+              </div>
+            ))}
             <b style={{ fontSize: 14 }}>เช็กก่อนอนุมัติ</b>
             <ul><li>รูปหน้าบัตรชัด อ่านชื่อและวันหมดอายุได้</li><li>หน้าคนในรูปคู่บัตรตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
-            <VerifyReview id={v.id} selfiePath={v.selfie_path} />
+            <VerifyReview id={v.id} partner={apps.length > 0} />
           </div>
         ))}
       </div>
@@ -481,7 +502,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     type V = { id: number; kind: string; status: string; full_name: string; phone: string; line_id: string; selfie_path: string | null; card_path: string | null; doc_path: string | null; submitted_at: string; reviewed_at: string | null; reason: string | null };
     type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; status: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; created_at: string };
     type X = { account: { id: string; email: string; created_at: string; last_sign_in_at: string | null } | null;
-      profile: { role: string; account_type: string | null; dorm_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null };
+      profile: { role: string; account_type: string | null; dorm_name: string | null; nickname: string | null; phone: string | null; line_id: string | null; verified_name: string | null; verify_status: string; banned_at: string | null; ban_reason: string | null; bill_until: string | null;
+        birth_date?: string | null; terms_accepted_at?: string | null; guardian_consent_at?: string | null };
       verifications: V[]; posts: { id: number; dorm_name: string; status: string; kind: string; created_at: string }[];
       requests_made: unknown[]; payments: Pay[]; disputes: unknown[]; reports_made: unknown[]; reviews: unknown[]; support_messages: unknown[] };
     const x = data as X | null;
@@ -498,6 +520,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ['เบอร์โทร', x.profile.phone ?? '-'],
             ['LINE ID', x.profile.line_id ?? '-'],
             ['ยืนยันตัวตน', VS[x.profile.verify_status] ?? 'ยังไม่ยืนยัน'],
+            ['วันเกิด', x.profile.birth_date ? fmtDateL('th', x.profile.birth_date) : 'ยังไม่ระบุ'],
+            ['ยอมรับเงื่อนไข', x.profile.terms_accepted_at ? `${fmtTime(x.profile.terms_accepted_at)}${x.profile.guardian_consent_at ? ' · อายุไม่ถึง 20 ปี ยืนยันว่าผู้ปกครองยินยอมแล้ว' : ''}` : 'ยังไม่ยอมรับ'],
             ['สมัครเมื่อ', x.account ? fmtTime(x.account.created_at) : '-'],
             ['เข้าใช้ล่าสุด', x.account?.last_sign_in_at ? fmtTime(x.account.last_sign_in_at) : '-'],
             ['สถานะบัญชี', x.profile.banned_at ? `ถูกระงับ (${x.profile.ban_reason})` : 'ปกติ'],

@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
-import { activeCategories, catName, catOf, type ServiceCategory, type ServiceKey } from '@/lib/services';
+import { activeCategories, catName, catOf, ownerOk, type ServiceCategory, type ServiceKey } from '@/lib/services';
 import ServiceCategoryAdmin from './ServiceCategoryAdmin';
 
 /** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
@@ -19,8 +19,7 @@ export type PartnerAccount = {
 };
 export type SignupConfig = { open: boolean; services: string[]; zones: string[] };
 
-/** เปิดแสดงได้ไหม: ต้องสมัครผ่านเว็บ ยืนยันตัวตนผ่าน และไม่ถูกระงับ (ฐานข้อมูลบังคับซ้ำ) */
-export const ownerOk = (p: Pick<PartnerAccount, 'owner_id' | 'verify_status' | 'banned'>) => !!p.owner_id && p.verify_status === 'approved' && !p.banned;
+export { ownerOk };
 export const ownerLabel = (p: Pick<PartnerAccount, 'owner_id' | 'verify_status' | 'banned' | 'verified_name'>) =>
   !p.owner_id ? 'ไม่มีบัญชี (แอดมินเพิ่มเองแบบเก่า)' : p.banned ? 'บัญชีถูกระงับ' : p.verify_status === 'approved' ? `ยืนยันตัวตนแล้ว · ${p.verified_name ?? ''}`
     : p.verify_status === 'pending' ? 'รอตรวจยืนยันตัวตน' : 'ยังไม่ยืนยันตัวตน';
@@ -105,7 +104,7 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
 
   return (
     <div>
-      <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์กรอกใบสมัครเองที่หน้า /services/join (ต้องยืนยันตัวตนก่อน) · แอดมินตรวจแล้วกดอนุมัติ ถึงจะขึ้นหน้า /services · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
+      <p className="note" style={{ marginTop: -6 }}>พาร์ทเนอร์กรอกใบสมัครเองที่หน้า /services/join เลือกบริการแล้วยืนยันตัวตน · อนุมัติที่เมนู "ตรวจตัวตน" ครั้งเดียว ขึ้นหน้า /services ทันที · คนที่เคยยืนยันตัวตนแล้ว อนุมัติใบสมัครที่ตารางด้านล่าง · เว็บไม่เก็บค่าบริการหรือเปอร์เซ็นต์</p>
 
       <ServiceCategoryAdmin cats={cats} counts={Object.fromEntries(cats.map((c) => [c.key, items.filter((p) => p.service === c.key).length]))} />
 

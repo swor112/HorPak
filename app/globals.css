@@ -945,3 +945,13 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .svc-price{display:inline-block;margin-top:2px;font-size:13px;font-weight:600;color:var(--p)}
 @media(max-width:560px){.svc-cat .svc-img{width:calc(100% + 16px);margin:0 -8px 4px}}
 .cat-thumb{width:64px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;background:var(--line)}
+
+/* หน้าต่างยอมรับเงื่อนไขและวันเกิด (ครั้งแรกที่เข้าใช้) */
+.tgate{z-index:200}.tgate .mbox{width:min(520px,100%);outline:0}.tgate h2{margin:0 0 4px}
+.tg-rules{margin:12px 0 16px;padding-left:20px;font-size:15px;line-height:1.6}.tg-rules li+li{margin-top:4px}
+.tg-dob{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px}.tg-dob legend{padding:0;margin-bottom:6px;font-weight:600;font-size:14px}.tg-dob select{min-width:0;width:100%}
+.tg-minor .chk{margin-top:8px}.tgate form>.btn{width:100%;margin-top:6px}
+.tg-out{display:inline-flex;align-items:center;gap:6px;margin:14px auto 0}
+.join-more>summary{cursor:pointer;font-weight:600;color:var(--p);padding:10px 0}
+/* .form ทับระยะขอบซ้ายขวาของ .wrap ทำให้เนื้อหาชิดขอบจอบนมือถือ */
+@media(max-width:900px){.wrap.form{padding-left:max(3vw,14px);padding-right:max(3vw,14px)}}

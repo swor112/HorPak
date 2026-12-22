@@ -23,7 +23,7 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
 }
 
 /** services = บริการที่สมัครได้ (เปิดรับ และยังไม่ได้สมัคร) · closedZones = โซนที่แอดมินปิดรับ */
-export default function JoinForm({ services, closedZones = [], phone, line, cats = DEFAULT_CATEGORIES }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string; cats?: ServiceCategory[] }) {
+export default function JoinForm({ services, closedZones = [], phone, line, cats = DEFAULT_CATEGORIES, needVerify = false }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string; cats?: ServiceCategory[]; needVerify?: boolean }) {
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
@@ -46,6 +46,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
     });
     setBusy(false);
     if (error) return setErr(errText(error, lang));
+    // ยังไม่ยืนยันตัวตน → ไปขั้นต่อไปเลย ใบสมัครรอไว้แล้ว
+    if (needVerify) return router.push('/verify?kind=partner');
     setDone(true);
     router.refresh();
   };
@@ -55,7 +57,7 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
   return (
     <div className="box">
       <h2>{t('ใบสมัคร', 'Application')}</h2>
-      <p className="note">{t('เลือกหมวดบริการที่จะสมัคร', 'Choose the service category')} <em>*</em></p>
+      <p className="note">{t('เลือกบริการที่จะสมัคร', 'Choose the service category')} <em>*</em></p>
       <div className="who" role="radiogroup" aria-label={t('หมวดบริการ', 'Service category')}>
         {free.map((k) => (
           <button key={k} type="button" role="radio" aria-checked={f.service === k} className={f.service === k ? 'on' : undefined} onClick={() => set('service', k)}>
@@ -93,7 +95,7 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
           'I agree that HorSure may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em>
       </label>
       {err && <div className="err">{err}</div>}
-      <button className="btn" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={submit}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งใบสมัคร', 'Send application')}</button>
+      <button className="btn" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={submit}>{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
       </>}
     </div>
   );

@@ -13,6 +13,9 @@ begin
   insert into auth.users (id, email, aud, role) values
     (a, 't-admin@example.test', 'authenticated', 'authenticated'), (o, 't-owner@example.test', 'authenticated', 'authenticated'),
     (s1, 't-s1@example.test', 'authenticated', 'authenticated'), (s2, 't-s2@example.test', 'authenticated', 'authenticated');
+  -- บัญชีทดสอบทุกบัญชียอมรับเงื่อนไขแล้ว (หน้าต่างครั้งแรกทดสอบแยก) · ถูก rollback พร้อมทั้งชุด
+  alter table public.profiles alter column terms_accepted_at set default now();
+  update public.profiles set terms_accepted_at = now() where id in (a, o, s1, s2);
   update public.profiles set role = 'admin' where id = a;
   -- เจ้าของหอผ่านการยืนยันตัวตนแล้ว (ขั้นตอนยืนยันตัวตนทดสอบแยก)
   update public.profiles set verify_status = 'approved', verified_name = 'สมพร ใจดี', phone = '0811111111', line_id = 'baansuan' where id = o;
