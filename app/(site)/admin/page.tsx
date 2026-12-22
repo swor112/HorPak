@@ -448,11 +448,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="box"><h2>ประวัติการเปิดดูไฟล์ส่วนบุคคล (100 ครั้งล่าสุด)</h2>
           {(logs ?? []).length === 0 && <p className="note">ยังไม่มีการเปิดดู</p>}
           {(logs ?? []).length > 0 && (
-            <table className="rooms-t"><thead><tr><th>เวลา</th><th>แอดมิน</th><th>ไฟล์</th><th>ของผู้ใช้</th><th>เพื่อ</th></tr></thead>
+            <div className="tbl-x"><table className="rooms-t"><thead><tr><th>เวลา</th><th>แอดมิน</th><th>ไฟล์</th><th>ของผู้ใช้</th><th>เพื่อ</th></tr></thead>
               <tbody>{(logs ?? []).map((l) => (
                 <tr key={l.id}><td>{fmtTime(l.at)}</td><td>{email.get(l.admin_id) ?? '-'}</td><td>{BUCKET_TH[l.bucket] ?? l.bucket}</td>
                   <td>{l.owner_id ? email.get(l.owner_id) ?? l.owner_id.slice(0, 8) : '-'}</td><td>{l.purpose}</td></tr>
-              ))}</tbody></table>
+              ))}</tbody></table></div>
           )}
         </div>
       </>
@@ -552,12 +552,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
 
         {(changes ?? []).length > 0 && <div className="box"><h2>ประวัติการแก้ข้อมูล</h2>
-          <table className="rooms-t"><thead><tr><th>เวลา</th><th>ช่อง</th><th>ค่าเดิม → ค่าใหม่</th><th>แก้โดย</th></tr></thead>
+          <div className="tbl-x"><table className="rooms-t"><thead><tr><th>เวลา</th><th>ช่อง</th><th>ค่าเดิม → ค่าใหม่</th><th>แก้โดย</th></tr></thead>
             <tbody>{(changes ?? []).map((c) => (
               <tr key={c.id}><td>{fmtTime(c.at)}</td><td>{FIELD_TH[c.field] ?? c.field}</td>
                 <td>{c.old_value ?? '-'} → <b>{c.new_value ?? '-'}</b></td>
                 <td>{c.changed_by === sp.u ? 'เจ้าของบัญชี' : c.changed_by ? 'แอดมิน' : 'ระบบ'}</td></tr>
-            ))}</tbody></table>
+            ))}</tbody></table></div>
         </div>}
 
         {x.posts.length > 0 && <div className="box"><h2>ประกาศ</h2>

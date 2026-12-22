@@ -150,7 +150,7 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
             {n} ({items.filter((p) => inFilter(p, k)).length})</button>))}
       </div>
       {err && <div className="err">{err}</div>}
-      <table className="rooms-t svc-partners"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>สมัครเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
+      <div className="tbl-x"><table className="rooms-t svc-partners"><thead><tr><th>บริการ</th><th>ชื่อ</th><th>บัญชี</th><th>โซน</th><th>สมัครเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
         <tbody>
           {shown.length === 0 && <tr><td colSpan={7} className="note">{items.length ? 'ไม่มีรายการในหมวดนี้' : 'ยังไม่มีใบสมัคร · เปิดรับสมัครแล้วส่งลิงก์ /services/join ให้พาร์ทเนอร์'}</td></tr>}
           {shown.map((p) => {
@@ -167,7 +167,7 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
             );
           })}
         </tbody>
-      </table>
+      </table></div>
 
       <div className={`modal svc-pmodal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget) setView(null); }}>
         {cur && <div className="mbox" style={{ width: 'min(520px,100%)' }}>
