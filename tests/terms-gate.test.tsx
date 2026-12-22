@@ -60,6 +60,16 @@ describe('TermsGate', () => {
     await submit();
     expect(h.rpc).toHaveBeenCalledWith('accept_terms', expect.objectContaining({ p_guardian: true }));
   });
+  it('กด ✕ ปิดได้เฉพาะหน้านั้น เปลี่ยนหน้าแล้วเด้งใหม่ และไม่ถือว่ายอมรับ', async () => {
+    await mount();
+    await act(async () => { host.querySelector<HTMLButtonElement>('.tg-x')!.click(); });
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+    expect(h.rpc).not.toHaveBeenCalled();
+    h.path = '/search'; await mount();
+    expect(host.querySelector('[role=dialog]')).not.toBeNull();
+    h.path = '/'; await mount();
+    expect(host.querySelector('[role=dialog]')).not.toBeNull();
+  });
   it('เปิดอ่านหน้าเงื่อนไขได้ ไม่ถูกหน้าต่างบัง', async () => { h.path = '/terms'; await mount(); expect(host.innerHTML).toBe(''); });
 });
 

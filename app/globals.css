@@ -947,11 +947,23 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .cat-thumb{width:64px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;background:var(--line)}
 
 /* หน้าต่างยอมรับเงื่อนไขและวันเกิด (ครั้งแรกที่เข้าใช้) */
-.tgate{z-index:200}.tgate .mbox{width:min(520px,100%);outline:0}.tgate h2{margin:0 0 4px}
-.tg-rules{margin:12px 0 16px;padding-left:20px;font-size:15px;line-height:1.6}.tg-rules li+li{margin-top:4px}
-.tg-dob{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px}.tg-dob legend{padding:0;margin-bottom:6px;font-weight:600;font-size:14px}.tg-dob select{min-width:0;width:100%}
-.tg-minor .chk{margin-top:8px}.tgate form>.btn{width:100%;margin-top:6px}
-.tg-out{display:inline-flex;align-items:center;gap:6px;margin:14px auto 0}
+.tgate{z-index:200;backdrop-filter:blur(4px)}
+.tgate .mbox{width:min(520px,100%);padding:0;outline:0;border-radius:24px;background:var(--card)}
+.tg-head{position:relative;display:flex;align-items:center;gap:14px;padding:16px 50px 14px 20px;background:linear-gradient(120deg,light-dark(#b8d6ff,#1a3767),light-dark(#f3f8ff,#171c22) 75%)}
+.tg-art{width:136px;flex:none}.tg-head>div{flex:1}.tgate h2{margin:0;font-size:25px;line-height:1.3;font-weight:700;color:light-dark(#0b2a6b,#e7ebf0)}.tg-head p{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--mute)}
+.tg-x{position:absolute;top:10px;right:10px;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:light-dark(#0b2a6b,#e7ebf0);cursor:pointer}
+.tg-body{position:relative;padding:14px 22px 20px}.tg-body>*{position:relative}.tg-body>.tg-wave{position:absolute;left:0;bottom:0;width:100%;height:92px;display:block}.tg-wave path:first-child{fill:light-dark(#dfecff,#1a2b4a)}.tg-wave path:last-child{fill:light-dark(#b9d6ff,#1e3c70)}
+.tg-info{display:flex;gap:12px;padding:16px;border-radius:18px;background:light-dark(#e3eeff,#1a2740)}.tg-info>svg{flex:none}.tg-info h3{margin:4px 0 8px;font-size:18px;font-weight:700;color:light-dark(#0b2a6b,#e7ebf0)}
+.tg-rules{margin:0;padding-left:18px;font-size:15px;line-height:1.55}.tg-rules li::marker{color:var(--p);font-size:1.3em}.tg-rules li+li{margin-top:6px}
+.tg-dob{border:0;padding:0;margin:16px 0 14px;display:grid;grid-template-columns:1fr 1.35fr 1.15fr;gap:8px}.tg-dob legend{display:flex;align-items:center;gap:8px;padding:0;margin-bottom:8px;font-weight:700;font-size:16px}.tg-dob legend svg{color:var(--p)}.tg-dob legend em,.tgate .chk em{color:#dc2626;font-style:normal}
+.tg-dob select{min-width:0;width:100%;min-height:50px;border-radius:14px;border-color:light-dark(#c9ddfb,#33415a);font-size:16px}
+.tg-minor{display:flex;gap:12px;padding:14px;margin-bottom:14px;border-radius:16px;border:1.5px solid light-dark(#f7cf5e,#7a5c1a);background:light-dark(#fff3d1,#2c2414)}.tg-minor b{font-size:16px}.tg-minor .chk{margin-top:6px}
+.tg-warn{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#fbb114;color:#fff;font-size:21px;font-weight:700;line-height:1}
+.tgate .chk{font-size:15px}.tgate .chk input{width:24px;height:24px;min-height:24px;margin-top:0;accent-color:light-dark(#1062f0,#5b9bff)}
+.tg-note{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:14px;color:var(--mute)}.tg-note svg{flex:none}
+.tgate form>.btn{position:relative;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;font-size:18px}.tg-go{position:absolute;right:20px;opacity:.75}
+.tg-out{display:flex;align-items:center;gap:8px;margin:14px auto 0;padding:9px 26px;min-height:44px;border-radius:999px;border:1px solid light-dark(#c9ddfb,#33415a);background:var(--card);color:var(--p);font:inherit;font-weight:500;cursor:pointer}
+@media(max-width:430px){.tg-head{gap:10px;padding:14px 50px 12px 12px}.tg-art{width:108px}.tgate h2{font-size:21px}.tg-head p{font-size:13px}.tg-body{padding:12px 14px 18px}.tg-info{padding:14px 12px;gap:10px}.tg-dob select{padding-left:10px}}
 .join-more>summary{cursor:pointer;font-weight:600;color:var(--p);padding:10px 0}
 /* .form ทับระยะขอบซ้ายขวาของ .wrap ทำให้เนื้อหาชิดขอบจอบนมือถือ */
 @media(max-width:900px){.wrap.form{padding-left:max(3vw,14px);padding-right:max(3vw,14px)}}
