@@ -2,7 +2,7 @@
 export default function SiteHeader() {
   return (
       <header className="top"><div className="wrap">
-        <div className="logo" id="home"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></div>
+        <div className="logo" id="home"><b>I</b>INROOM <small>มหาสารคาม</small></div>
         <nav className="menu">
           <button data-v="list" data-k="rent">หอให้เช่า</button>
           <button data-v="list" data-k="resale">ขายต่อสัญญา</button>

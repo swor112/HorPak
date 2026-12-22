@@ -100,7 +100,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         <div className="hx-bg" aria-hidden="true" />
         <div className="wrap hx-in">
           <h1 className="hx-title">
-            <span className="b1">{t('หอชัวร์', 'HorSure')}</span> <span className="b2">{t('มหาสารคาม', 'Maha Sarakham')}<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span>
+            <span className="b1">{t('INROOM', 'INROOM')}</span> <span className="b2">{t('มหาสารคาม', 'Maha Sarakham')}<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span>
             <svg className="spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 22 3 12M17 15l1-12M26 20l10-8" /></svg>
           </h1>
           {/* ข้อความหัวเว็บแอดมินตั้งเป็นภาษาไทย · โหมดอังกฤษใช้ข้อความแปลคงที่ */}

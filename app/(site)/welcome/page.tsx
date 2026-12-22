@@ -84,7 +84,7 @@ function Welcome() {
       <h2 style={{ marginBottom: 4 }}>{tx('ข้อมูลบัญชี', 'Account details')}</h2>
       <p className="note" style={{ marginTop: 0 }}>{tx(`เข้าสู่ระบบด้วย ${email} แล้ว กรอกอีกนิดก็ใช้งานได้`, `Logged in as ${email}. A few more details and you're set.`)}</p>
       <form onSubmit={save} noValidate>
-        <label>{tx('ใช้หอชัวร์เพื่อ', 'I want to')}</label>
+        <label>{tx('ใช้ INROOM เพื่อ', 'I want to')}</label>
         <div className="seg">
           {(Object.keys(TYPE_TH) as AcctType[]).map((t) => (
             <button key={t} type="button" className={type === t ? 'on' : undefined} onClick={() => setType(t)}>{lang === 'en' ? TYPE_TH[t][1] : TYPE_TH[t][0]}</button>

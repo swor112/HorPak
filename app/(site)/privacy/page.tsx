@@ -4,7 +4,7 @@ import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
 import { getLang, getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
-  return { title: (await getLang()) === 'en' ? 'Privacy policy · HorSure Maha Sarakham' : 'นโยบายความเป็นส่วนตัว · หอชัวร์ มหาสารคาม' };
+  return { title: (await getLang()) === 'en' ? 'Privacy policy · INROOM Maha Sarakham' : 'นโยบายความเป็นส่วนตัว · INROOM มหาสารคาม' };
 }
 export const dynamic = 'force-dynamic';
 

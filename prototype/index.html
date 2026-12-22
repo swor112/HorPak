@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>หอชัวร์ มหาสารคาม</title>
+<title>INROOM มหาสารคาม</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -190,7 +190,7 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div class="logo" id="home"><b>ห</b>หอชัวร์ <small>มหาสารคาม</small></div>
+  <div class="logo" id="home"><b>I</b>INROOM <small>มหาสารคาม</small></div>
   <nav class="menu">
     <button data-v="list" data-k="rent">หอให้เช่า</button>
     <button data-v="list" data-k="resale">ขายต่อสัญญา</button>
@@ -232,7 +232,7 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
     <div class="list" id="list"></div>
   </div>
   <div class="how"><div class="wrap">
-    <h2>ติดต่อหอผ่านหอชัวร์ทำงานอย่างไร</h2>
+    <h2>ติดต่อหอผ่าน INROOM ทำงานอย่างไร</h2>
     <div class="g">
       <div class="s"><i>1</i><b>เลือกห้องที่ใช่</b><p>ดูราคา ค่าน้ำ ค่าไฟ ค่าประกัน และรีวิว ได้ครบก่อนติดต่อ</p></div>
       <div class="s"><i>2</i><b>กดขอติดต่อ</b><p>ระบบแจ้งเจ้าของหอทาง LINE ทันที ขอได้พร้อมกันสูงสุด 2 ห้อง ยังไม่มีค่าใช้จ่าย</p></div>
@@ -264,7 +264,7 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
       <div class="thumbs" id="vthumbs"></div>
       <div class="howto"><b>วิธีถ่ายรูปคู่บัตรประชาชน</b><ol><li>ถือบัตรไว้ข้างหน้า ให้เห็นหน้าคุณและหน้าบัตรชัดในรูปเดียว</li><li>ถือกระดาษเขียนรหัส <b class="vcode"></b> ไว้ในรูปด้วย</li><li>ปิดช่องศาสนาบนบัตรได้</li></ol></div>
       <p class="note">ทีมงานตรวจด้วยตนเองภายใน 24 ชม. ต้องผ่านการตรวจก่อนจึงจะกรอกประกาศต่อได้ · ยืนยันครั้งเดียวต่อบัญชี · รูปบัตรถูกลบหลังตรวจเสร็จ เก็บไว้เฉพาะผลการตรวจ</p>
-      <label class="chk"><input type="checkbox" id="pidok"> ยินยอมให้หอชัวร์ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
+      <label class="chk"><input type="checkbox" id="pidok"> ยินยอมให้ INROOM ใช้รูปถ่ายคู่บัตรประชาชนเพื่อยืนยันตัวตนเท่านั้น</label>
       <div class="alert hide" id="verr"></div>
       <button type="button" class="btn" id="vsend" style="width:100%;margin-top:10px">ส่งข้อมูลให้ทีมงานตรวจ</button>
       </div>
@@ -331,7 +331,7 @@ table.ex{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}table
 <section id="v-admin" class="hide"><div class="wrap form" id="admin"></div></section>
 </main>
 
-<footer><div class="wrap"><span>© หอชัวร์ มหาสารคาม · ต้นแบบสำหรับทดสอบ ข้อมูลหอเป็นตัวอย่าง รูปภาพสร้างด้วย AI เพื่อใช้ประกอบเท่านั้น</span><span>เงื่อนไขการใช้งาน · นโยบายความเป็นส่วนตัว · ติดต่อเรา · <a href="#" id="adminLink">หน้าแอดมิน</a></span></div></footer>
+<footer><div class="wrap"><span>© INROOM มหาสารคาม · ต้นแบบสำหรับทดสอบ ข้อมูลหอเป็นตัวอย่าง รูปภาพสร้างด้วย AI เพื่อใช้ประกอบเท่านั้น</span><span>เงื่อนไขการใช้งาน · นโยบายความเป็นส่วนตัว · ติดต่อเรา · <a href="#" id="adminLink">หน้าแอดมิน</a></span></div></footer>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -468,7 +468,7 @@ function renderDetail(){
     <button class="btn sec" id="cancel" style="width:100%;margin-top:8px">ยกเลิกคำขอ</button>`;
   }else if(open){
     act=`<ol class="steps">${step(1,'ส่งคำขอแล้ว','done')}${step(2,'หอยืนยันแล้ว','done')}${step(3,'ชำระค่าบริการแล้ว','done')}${step(4,'ติดต่อกันได้เลย','done')}</ol>
-    ${l.kind==='rent'?`<div class="perk"><div style="font-weight:600">รหัสส่วนลดจากหอชัวร์</div><code>${esc(r.code)}</code><div class="note" style="margin:4px 0 0">ยื่นรหัสนี้ตอนทำสัญญา รับ <b style="color:var(--ink)">${esc(l.perk||'ลดค่าห้องเดือนแรก 100 บาท')}</b> ใช้ได้เฉพาะคนที่ติดต่อผ่านเว็บ</div></div>`:''}`;
+    ${l.kind==='rent'?`<div class="perk"><div style="font-weight:600">รหัสส่วนลดจาก INROOM</div><code>${esc(r.code)}</code><div class="note" style="margin:4px 0 0">ยื่นรหัสนี้ตอนทำสัญญา รับ <b style="color:var(--ink)">${esc(l.perk||'ลดค่าห้องเดือนแรก 100 บาท')}</b> ใช้ได้เฉพาะคนที่ติดต่อผ่านเว็บ</div></div>`:''}`;
   }else if(lk){
     act=`<div class="alert lock-a">${IC.lock} <b>มีผู้สนใจกำลังติดต่อห้องนี้</b><br>ล็อกไว้ชั่วคราวถึง ${fmtTime(lk.dl)} ถ้าไม่ได้ข้อสรุป ห้องจะกลับมาให้ขอได้อีกครั้ง</div>
     <button class="btn" style="width:100%" disabled>ยังขอติดต่อห้องนี้ไม่ได้</button>${nearby(l)}`;
@@ -587,7 +587,7 @@ function qrSvg(seed){
 function payModal(amount,label,onDone){
   const ref='HS'+Date.now().toString().slice(-6);
   $('#mbox').innerHTML=`<h3>${esc(label)}</h3><div class="amt">${baht(amount)} บาท</div>${qrSvg(ref+amount)}
-  <p class="note" style="text-align:center">พร้อมเพย์ · หอชัวร์ · เลขอ้างอิง ${ref}<br>QR ตัวอย่าง ยังไม่สามารถชำระเงินจริงได้</p>
+  <p class="note" style="text-align:center">พร้อมเพย์ · INROOM · เลขอ้างอิง ${ref}<br>QR ตัวอย่าง ยังไม่สามารถชำระเงินจริงได้</p>
   <label for="slip" style="margin-top:12px">แนบสลิปการโอนเงิน</label><input type="file" id="slip" accept="image/*">
   <p class="note" id="sst"></p>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn sec" id="mx" style="flex:1">ยกเลิก</button><button class="btn" id="mok" style="flex:2" disabled>ยืนยันการชำระเงิน</button></div>`;

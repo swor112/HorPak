@@ -25,7 +25,7 @@ export function renderDetail(){
     <button class="btn sec" id="cancel" style="width:100%;margin-top:8px">ยกเลิกคำขอ</button>`;
   }else if(open){
     act=`<ol class="steps">${step(1,'ส่งคำขอแล้ว','done')}${step(2,'หอยืนยันแล้ว','done')}${step(3,'ชำระค่าบริการแล้ว','done')}${step(4,'ติดต่อกันได้เลย','done')}</ol>
-    ${l.kind==='rent'?`<div class="perk"><div style="font-weight:600">รหัสส่วนลดจากหอชัวร์</div><code>${esc(r.code)}</code><div class="note" style="margin:4px 0 0">ยื่นรหัสนี้ตอนทำสัญญา รับ <b style="color:var(--ink)">${esc(l.perk||'ลดค่าห้องเดือนแรก 100 บาท')}</b> ใช้ได้เฉพาะคนที่ติดต่อผ่านเว็บ</div></div>`:''}`;
+    ${l.kind==='rent'?`<div class="perk"><div style="font-weight:600">รหัสส่วนลดจาก INROOM</div><code>${esc(r.code)}</code><div class="note" style="margin:4px 0 0">ยื่นรหัสนี้ตอนทำสัญญา รับ <b style="color:var(--ink)">${esc(l.perk||'ลดค่าห้องเดือนแรก 100 บาท')}</b> ใช้ได้เฉพาะคนที่ติดต่อผ่านเว็บ</div></div>`:''}`;
   }else if(lk){
     act=`<div class="alert lock-a">${IC.lock} <b>มีผู้สนใจกำลังติดต่อห้องนี้</b><br>ล็อกไว้ชั่วคราวถึง ${fmtTime(lk.dl)} ถ้าไม่ได้ข้อสรุป ห้องจะกลับมาให้ขอได้อีกครั้ง</div>
     <button class="btn" style="width:100%" disabled>ยังขอติดต่อห้องนี้ไม่ได้</button>${nearby(l)}`;

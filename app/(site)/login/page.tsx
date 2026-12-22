@@ -20,7 +20,7 @@ function Shell({ title, sub, children }: { title: string; sub: string; children:
       <div className="hx hx-sm">
         <div className="hx-bg" aria-hidden="true" />
         <div className="wrap hx-in">
-          <h1 className="hx-title sm"><span className="b1">{t('หอชัวร์', 'HorSure')}</span> <span className="b2">{t('มหาสารคาม', 'Maha Sarakham')}<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span></h1>
+          <h1 className="hx-title sm"><span className="b1">{t('INROOM', 'INROOM')}</span> <span className="b2">{t('มหาสารคาม', 'Maha Sarakham')}<svg className="swoosh" viewBox="0 0 300 18" aria-hidden="true"><path d="M3 13C80 4 190 2 297 8" /></svg></span></h1>
           <p className="hx-tag">{title}</p>
           <p className="hx-sub">{sub}</p>
         </div>

@@ -43,7 +43,7 @@ const cut = (s: string, n: number) => {
 /** ข้อความตัวอย่างลิงก์ของประกาศ (ชื่อ คำอธิบาย รูปปก) ตอนแชร์หรือขึ้นผลค้นหา */
 export function postMeta(p: Post, lang: Lang) {
   const t = (th: string, en: string) => (lang === 'en' ? en : th);
-  const site = t('หอชัวร์ มหาสารคาม', 'HorSure Maha Sarakham');
+  const site = t('INROOM มหาสารคาม', 'INROOM Maha Sarakham');
   const kind = pick(lang, KIND_L[p.kind]);
   const zone = place(lang, p.zone);
   const open = p.rooms.filter((r) => r.status === 'available');

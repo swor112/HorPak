@@ -146,7 +146,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
         : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you can request a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you can request a full refund.')}</div>}
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>
-        {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> ({t('หอชัวร์', 'HorSure')})</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
+        {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> ({t('INROOM', 'INROOM')})</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
         <br />{t('โอนยอด', 'Transfer exactly')} <b style={{ color: 'var(--ink)' }}>{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</b> {t('พอดี ไม่ปัดเศษ', 'with no rounding')}
       </p>
       <BookingTerms amount={amount} resale={resale} house={house} />

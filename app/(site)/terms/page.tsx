@@ -4,7 +4,7 @@ import { TERMS_DEFAULT } from '@/lib/terms-default';
 import { getLang, getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
-  return { title: (await getLang()) === 'en' ? 'Terms of use · HorSure Maha Sarakham' : 'เงื่อนไขการใช้งาน · หอชัวร์ มหาสารคาม' };
+  return { title: (await getLang()) === 'en' ? 'Terms of use · INROOM Maha Sarakham' : 'เงื่อนไขการใช้งาน · INROOM มหาสารคาม' };
 }
 export const dynamic = 'force-dynamic';
 

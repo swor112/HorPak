@@ -68,7 +68,7 @@ export default function AccountPage() {
       <p className="note" style={{ marginBottom: 14 }}>{tx('เข้าสู่ระบบด้วย', 'Logged in as')} {email}</p>
 
       <form className="box" onSubmit={save} noValidate>
-        <label>{tx('ใช้หอชัวร์เพื่อ', 'I want to')}</label>
+        <label>{tx('ใช้ INROOM เพื่อ', 'I want to')}</label>
         <div className="seg">
           {(Object.keys(TYPE_TH) as AcctType[]).map((t) => (
             <button key={t} type="button" className={f.type === t ? 'on' : undefined} onClick={() => { setF({ ...f, type: t }); setOk(false); }}>{lang === 'en' ? TYPE_TH[t][1] : TYPE_TH[t][0]}</button>

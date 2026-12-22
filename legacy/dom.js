@@ -22,7 +22,7 @@ export function qrSvg(seed){
 export function payModal(amount,label,onDone){
   const ref='HS'+Date.now().toString().slice(-6);
   $('#mbox').innerHTML=`<h3>${esc(label)}</h3><div class="amt">${baht(amount)} บาท</div>${qrSvg(ref+amount)}
-  <p class="note" style="text-align:center">พร้อมเพย์ · หอชัวร์ · เลขอ้างอิง ${ref}<br>QR ตัวอย่าง ยังไม่สามารถชำระเงินจริงได้</p>
+  <p class="note" style="text-align:center">พร้อมเพย์ · INROOM · เลขอ้างอิง ${ref}<br>QR ตัวอย่าง ยังไม่สามารถชำระเงินจริงได้</p>
   <label for="slip" style="margin-top:12px">แนบสลิปการโอนเงิน</label><input type="file" id="slip" accept="image/*">
   <p class="note" id="sst"></p>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn sec" id="mx" style="flex:1">ยกเลิก</button><button class="btn" id="mok" style="flex:2" disabled>ยืนยันการชำระเงิน</button></div>`;

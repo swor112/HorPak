@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const [{ id }, { t }] = await Promise.all([params, getT()]);
   const pf = UUID.test(id) ? await getPublicProfile(id).catch(() => null) : null;
   const nm = pf?.name?.trim() || t('ผู้ลงประกาศ', 'Poster');
-  return { title: pf ? t(`${nm} · รีวิวผู้ลงประกาศ · หอชัวร์`, `${nm} · Poster reviews · HorSure`) : t('ไม่พบผู้ลงประกาศ · หอชัวร์', 'Poster not found · HorSure') };
+  return { title: pf ? t(`${nm} · รีวิวผู้ลงประกาศ · INROOM`, `${nm} · Poster reviews · INROOM`) : t('ไม่พบผู้ลงประกาศ · INROOM', 'Poster not found · INROOM') };
 }
 
 /**
