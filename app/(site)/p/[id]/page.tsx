@@ -12,7 +12,7 @@ import { amenityLabel, isGoogleMapsUrl } from '@/lib/amenities';
 import { getLang, getT } from '@/lib/i18n-server';
 import { GENDER_L, KIND_L, amenEn, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
-import { REVIEW_COLS, getLockedRoomIds, getPublicPost, getSettings, getUserReviews, type PublicReview } from '@/lib/public-cache';
+import { getLockedRoomIds, getPublicPost, getSettings, getUserReviews, type PublicReview } from '@/lib/public-cache';
 import { postMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
@@ -66,7 +66,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const viewerIsOwner = user?.id === p.owner_id;
   const [reviews, { data: myRv }, { data: canRv }] = await Promise.all([
     getUserReviews(p.owner_id).catch(() => [] as PublicReview[]),
-    user && !viewerIsOwner ? sb.from('reviews').select(REVIEW_COLS).eq('subject_id', p.owner_id).eq('author_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    user && !viewerIsOwner ? sb.rpc('my_review', { p_subject: p.owner_id }) : Promise.resolve({ data: null }),
     user && !viewerIsOwner ? sb.rpc('can_review_user', { p_subject: p.owner_id }) : Promise.resolve({ data: false }),
   ]);
   const myReview = (myRv as PublicReview | null) ?? null;

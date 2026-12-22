@@ -6,7 +6,7 @@ import UserReviews from '@/components/site/review/UserReviews';
 import { getAmenities } from '@/lib/amenities-server';
 import { getT } from '@/lib/i18n-server';
 import {
-  REVIEW_COLS, getActivePosts, getLockedRoomIds, getPublicProfile, getUserRatings, getUserReviews,
+  getActivePosts, getLockedRoomIds, getPublicProfile, getUserRatings, getUserReviews,
   type PublicReview, type Rating,
 } from '@/lib/public-cache';
 import type { Post } from '@/lib/db';
@@ -43,7 +43,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const isSubject = user?.id === id;
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
   const [{ data: myRv }, { data: canRv }, { data: favs }] = await Promise.all([
-    user && !isSubject ? sb.from('reviews').select(REVIEW_COLS).eq('subject_id', id).eq('author_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    user && !isSubject ? sb.rpc('my_review', { p_subject: id }) : Promise.resolve({ data: null }),
     user && !isSubject ? sb.rpc('can_review_user', { p_subject: id }) : Promise.resolve({ data: false }),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id) : Promise.resolve({ data: [] as { post_id: number }[] }),
   ]);
