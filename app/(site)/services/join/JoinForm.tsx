@@ -6,10 +6,14 @@ import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
 import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/site/Icon';
 import { useT } from '@/components/site/LangProvider';
 import { DEFAULT_CATEGORIES, activeCategories, catName, catOf, catSub, type ServiceCategory, type ServiceKey } from '@/lib/services';
 
 export type JoinIn = { service: ServiceKey | ''; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; consent: boolean };
+
+const Bar = ({ icon, children }: { icon: IconName; children: React.ReactNode }) => <h3 className="jf-bar"><Icon name={icon} size={20} />{children}</h3>;
+const In = ({ icon, children }: { icon: IconName; children: React.ReactNode }) => <div className="jf-in"><Icon name={icon} size={18} />{children}</div>;
 
 /** ช่องที่ยังขาดในใบสมัคร (ฐานข้อมูลตรวจซ้ำใน apply_service_partner) */
 export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): string[] {
@@ -55,47 +59,54 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
   if (done) return <div className="alert ok">{t('ส่งใบสมัครแล้ว ทีมงานจะตรวจแล้วเปิดแสดงที่หน้าบริการเสริม ดูสถานะได้ที่หน้านี้', 'Application sent. Our team will review it and list you on the services page. Check the status on this page.')}</div>;
 
   return (
-    <div className="box">
-      <h2>{t('ใบสมัคร', 'Application')}</h2>
-      <p className="note">{t('เลือกบริการที่จะสมัคร', 'Choose the service category')} <em>*</em></p>
-      <div className="who" role="radiogroup" aria-label={t('หมวดบริการ', 'Service category')}>
+    <div className="box jf">
+      <div className="jf-head">
+        <span className="jf-ic"><Icon name="store" size={34} /></span>
+        <div><h2>{t('ใบสมัคร', 'Application')}</h2><p className="note">{t('กรอกข้อมูลให้ครบถ้วน เพื่อสมัครเป็นพาร์ทเนอร์กับเรา', 'Fill in your details to become our partner')}</p></div>
+      </div>
+      <Bar icon="list">{t('เลือกบริการที่จะสมัคร', 'Choose the service category')} <em>*</em></Bar>
+      <div className="who jf-who" role="radiogroup" aria-label={t('หมวดบริการ', 'Service category')}>
         {free.map((k) => (
           <button key={k} type="button" role="radio" aria-checked={f.service === k} className={f.service === k ? 'on' : undefined} onClick={() => set('service', k)}>
-            <b>{svc(k)}</b><span>{catSub(catOf(cats, k), lang)}</span>
+            <i><Icon name={(catOf(cats, k)?.icon ?? 'sparkles') as IconName} size={22} /></i><b>{svc(k)}</b><span>{catSub(catOf(cats, k), lang)}</span>
           </button>
         ))}
       </div>
-      {!f.service ? null : <>
+      {!f.service ? <p className="note">{t('เลือกบริการก่อน แล้วกรอกข้อมูลต่อได้เลย', 'Pick a service to continue.')}</p> : <>
+      <Bar icon="user">{t('ข้อมูลผู้สมัคร', 'Your details')}</Bar>
       <div className="grid2">
         <div><label htmlFor="jN">{t('ชื่อร้าน/ชื่อที่ใช้รับงาน', 'Business name')} <em>*</em></label>
-          <input id="jN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('เช่น ขนย้ายพี่โอ๊ต', 'e.g. Oat Moving')} /></div>
+          <In icon="store"><input id="jN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('เช่น ขนย้ายพี่โอ๊ต', 'e.g. Oat Moving')} /></In></div>
         <div><label htmlFor="jT">{t('เบอร์โทร', 'Phone')}</label>
-          <input id="jT" maxLength={20} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="08x-xxx-xxxx" /></div>
+          <In icon="phone"><input id="jT" maxLength={20} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="08x-xxx-xxxx" /></In></div>
         <div><label htmlFor="jL">LINE ID</label>
-          <input id="jL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder={t('@ร้าน หรือ ไอดีส่วนตัว', '@shop or personal ID')} /></div>
+          <In icon="chat"><input id="jL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder={t('@ร้าน หรือ ไอดีส่วนตัว', '@shop or personal ID')} /></In></div>
         <div><label htmlFor="jP">{t('ราคา (ไม่บังคับ)', 'Price (optional)')}</label>
-          <input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น เริ่ม 500 บาท/เที่ยว', 'e.g. from ฿500 per trip')} /></div>
+          <In icon="tag"><input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น เริ่ม 500 บาท/เที่ยว', 'e.g. from ฿500 per trip')} /></In></div>
       </div>
-      <label style={{ marginTop: 10 }}>{t('โซนที่ให้บริการ', 'Zones you serve')} <em>*</em> <span className="note">{t('(เลือกได้หลายโซน)', '(pick any)')}</span></label>
+      <p className="note jf-hint">{t('กรอกเบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'Give a phone number or LINE ID, or both.')}</p>
+      <Bar icon="news">{t('ข้อมูลเพิ่มเติม', 'More details')}</Bar>
+      <div className="jf-lb"><Icon name="pin" size={18} />{t('โซนที่ให้บริการ', 'Zones you serve')} <em>*</em> <span className="note">{t('(เลือกได้หลายโซน)', '(pick any)')}</span></div>
       {areas.map(([k, a]) => (
-        <div key={k} style={{ marginBottom: 6 }}>
+        <div key={k} style={{ marginBottom: 8 }}>
           <div className="note" style={{ margin: '4px 0' }}>{place(lang, a.n)}</div>
-          <div className="amen-pick">{a.z.map((z) => (
+          <div className="amen-pick jf-zones">{a.z.map((z) => (
             <label key={z} className={`chk amen ${f.zones.includes(z) ? 'on' : ''}`}>
               <input type="checkbox" checked={f.zones.includes(z)} onChange={(e) => set('zones', e.target.checked ? [...f.zones, z] : f.zones.filter((x) => x !== z))} /> {place(lang, z)}
             </label>))}</div>
         </div>
       ))}
-      <label htmlFor="jD" style={{ marginTop: 10 }}>{t('รายละเอียด (ไม่บังคับ)', 'Details (optional)')}</label>
+      <label htmlFor="jD" className="jf-lb"><Icon name="chat" size={18} />{t('รายละเอียด (ไม่บังคับ)', 'Details (optional)')}</label>
       <textarea id="jD" maxLength={500} rows={3} value={f.detail} onChange={(e) => set('detail', e.target.value)}
         placeholder={t('เช่น มีรถกระบะ 2 คัน ช่วยยกของ ห่อของให้', 'e.g. 2 pickup trucks, we help carry and wrap')} />
+      <div className="note jf-count">{f.detail.length} / 500</div>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        {t('ยินยอมให้หอชัวร์แสดงชื่อร้าน เบอร์โทร และ LINE นี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that HorSure may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em>
+        <span>{t('ยินยอมให้หอชัวร์แสดงชื่อร้าน เบอร์โทร และ LINE นี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that HorSure may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       {err && <div className="err">{err}</div>}
-      <button className="btn" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={submit}>{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
+      <button className="btn jf-go" disabled={busy} onClick={submit}><Icon name="send" size={22} />{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
       </>}
     </div>
   );

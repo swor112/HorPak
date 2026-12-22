@@ -4,6 +4,7 @@ import { getT } from '@/lib/i18n-server';
 import { getServiceCategoriesSafe, getSettings } from '@/lib/public-cache';
 import { fmtTimeL, place } from '@/lib/i18n';
 import { catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
+import Icon, { type IconName } from '@/components/site/Icon';
 import JoinForm from './JoinForm';
 
 export const dynamic = 'force-dynamic';
@@ -40,22 +41,38 @@ export default async function JoinPage() {
     : m.review_status === 'rejected' ? { cls: 'red', l: t('ไม่ผ่าน', 'Not approved') }
       : m.active ? { cls: 'ok', l: t('แสดงบนเว็บแล้ว', 'Listed') } : { cls: '', l: t('ทีมงานซ่อนไว้ชั่วคราว', 'Hidden by our team') };
 
+  const steps: [IconName, 'done' | 'now' | '', string, string?][] = [
+    ['user', user ? 'done' : 'now', t('เข้าสู่ระบบ', 'Log in')],
+    ['edit', applied ? 'done' : user ? 'now' : '', t('เลือกบริการและกรอกใบสมัคร', 'Choose a service and fill in the application')],
+    ['shield', status === 'approved' ? 'done' : applied ? 'now' : '', t('ยืนยันตัวตน', 'Verify identity'), t('(บัตรประชาชน + รูปคู่บัตร)', '(ID card + selfie)')],
+    ['send', mine.some((m) => m.active) ? 'done' : waiting && status === 'approved' ? 'now' : '', t('ทีมงานตรวจสอบ', 'Team review'), t('แล้วเปิดแสดงที่หน้าบริการเสริม', 'then listed on the services page')],
+  ];
+
   const form = <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} needVerify={needVerify} />;
 
   return (
-    <div className="wrap form" style={{ maxWidth: 640 }}>
-      <h1>{t('สมัครเป็นพาร์ทเนอร์บริการเสริม', 'Become a service partner')}</h1>
-      <p className="note" style={{ marginBottom: 14 }}>
+    <div className="wrap form jp">
+      <div className="jp-hero">
+        <div>
+          <h1>{lang === 'en' ? 'Become a service partner' : <><span>สมัครเป็นพาร์ทเนอร์</span><span>บริการเสริม</span></>}</h1>
+          <p>{t('ร่วมเป็นพาร์ทเนอร์กับเรา เพื่อขยายโอกาสในการให้บริการและเติบโตไปด้วยกัน', 'Partner with us, reach more customers and grow together.')}</p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/partner-hero.webp" alt="" width={500} height={248} />
+      </div>
+
+      <ol className="jp-steps">
+        {steps.map(([icon, st, label, sub], i) => (
+          <li key={i} className={st} aria-current={st === 'now' ? 'step' : undefined}>
+            <span className="jp-dot"><Icon name={st === 'done' ? 'check' : icon} size={20} /></span>
+            <b>{i + 1}</b><span>{label}{sub && <small>{sub}</small>}</span>{st === 'done' && <span className="sr">{t('เสร็จแล้ว', 'done')}</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="note jp-note">
         {t(`${cats.map((c) => c.th).join(' ')} ในมหาสารคาม · หอชัวร์ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
           `${cats.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. HorSure charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
       </p>
-
-      <ol className="join-steps">
-        <li className={user ? 'done' : 'now'}>{t('เข้าสู่ระบบ', 'Log in')}</li>
-        <li className={applied ? 'done' : user ? 'now' : ''}>{t('เลือกบริการและกรอกใบสมัคร', 'Choose a service and fill in the application')}</li>
-        <li className={status === 'approved' ? 'done' : applied ? 'now' : ''}>{t('ยืนยันตัวตน (บัตรประชาชน + รูปคู่บัตร)', 'Verify your identity (ID card + selfie)')}</li>
-        <li className={mine.some((m) => m.active) ? 'done' : waiting && status === 'approved' ? 'now' : ''}>{t('ทีมงานตรวจแล้วเปิดแสดงที่หน้าบริการเสริม', 'Our team reviews it and lists you on the services page')}</li>
-      </ol>
 
       {mine.length > 0 && (
         <div className="box">
