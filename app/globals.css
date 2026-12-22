@@ -991,3 +991,15 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 @media(max-width:600px){.jp-hero{display:block;min-height:0}.jp-hero>div{width:auto}.jp-hero img{position:static;display:block;width:100%;margin-top:6px;-webkit-mask-image:linear-gradient(#0000,#000 12%);mask-image:linear-gradient(#0000,#000 12%)}
   .jp-steps{padding:12px 2px;border-radius:18px}.jp-steps li{font-size:12.5px;padding:0 2px}.jp-steps small{font-size:12px}.jp-dot{width:38px;height:38px}.jp-steps li+li::before{top:18px;right:calc(50% + 23px);width:calc(100% - 46px)}
   .jf-who{grid-template-columns:minmax(0,1fr)}.jf-go{font-size:16px;padding-inline:12px}.jf-head h2{font-size:22px}.jf-ic{width:54px;height:54px}.jf-who button{display:grid;grid-template-columns:auto 1fr;column-gap:12px;padding:12px}.jf-who i{grid-row:span 2;margin:0}.jf-who span{grid-column:2}.jf-who b{align-self:end}.jf-zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* จอกว้างมีเมนู "บริการเสริม" บนแถบแล้ว ซ่อนไอคอนรถที่ซ้ำ */
+@media(min-width:1121px){.svc-menu{display:none}}
+/* ประเภทประกาศ: จำนวนบนแท็บ และหมวดในแท็บ "ทั้งหมด" · ป้ายประเภทอยู่มุมล่างของรูป ไม่ให้ปุ่มหัวใจทับ */
+.tab-n{font-size:.85em;font-weight:500;opacity:.75}
+.item-w .photo .lbl{top:auto;bottom:10px;left:10px;padding:2px 10px;border-radius:8px}
+.kgroup{display:grid;gap:12px}.kgroup+.kgroup{margin-top:16px}
+.kg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.kg-head h3{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.kg-head h3 .ic{color:var(--p)}.kg-head small{font-size:14px;font-weight:500;color:var(--mute)}
+.kg-head a{display:inline-flex;align-items:center;gap:4px;min-height:40px;font-weight:600;font-size:14px;text-decoration:none}
+@media(max-width:560px){.tab-n{display:block;line-height:1.2}}
+/* ล็อกอินแล้วไอคอนขวาเยอะ ตัดไอคอนหน้าชื่อเมนูออกไม่ให้แถบล้น */
+.bar2:has(.acct) .nav-main{gap:0}.bar2:has(.acct) .nav-main a{padding:10px 9px}.bar2:has(.acct) .nav-main a .ic{display:none}.bar2:has(.acct) .nav-main a::after{left:9px;right:9px}

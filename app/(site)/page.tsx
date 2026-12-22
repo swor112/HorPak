@@ -5,6 +5,7 @@ import Icon from '@/components/site/Icon';
 import { AREAS, KINDS } from '@/lib/config';
 import type { Post } from '@/lib/db';
 import { getActivePosts, getLockedRoomIds, getUserRatings, type Rating } from '@/lib/public-cache';
+import { LISTING_KINDS, asKind, filterListings } from '@/lib/listing-filter';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
@@ -52,12 +53,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const g = !isHouse && (f.g === 'female' || f.g === 'male') ? f.g : '';
   const bed = isHouse && BEDS.some((x) => x.k === f.bed) ? Number(f.bed) : 0;
   const am = (Array.isArray(f.am) ? f.am : f.am ? [f.am] : []).filter((a) => amen.all.some((x) => x.key === a));
-  const data = all.filter((p) =>
-    (f.area !== 'city' && f.area !== 'mu' || p.area === f.area)
-    && (!f.zone || p.zone === f.zone)
-    && (f.kind !== 'rent' && f.kind !== 'house' && f.kind !== 'resale' || p.kind === f.kind)
-    && (!g || p.gender === g || p.gender === 'mixed')
-    && am.every((a) => (p.amenities ?? []).includes(a)));
   const lockedSet = new Set<number>(locked);
   const liked = new Set<number>((favs ?? []).map((x) => x.post_id));
 
@@ -65,15 +60,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const bud = BUDGETS.find((x) => x.k === f.b);
   const min = bud?.min ?? 0;
   const max = bud ? bud.max : Number(f.max) || 0; // f.max = ลิงก์แบบเก่า
-  const posts = data
-    .map((p) => ({
-      p,
-      rooms: p.rooms.filter((r) => r.status === 'available'
-        && (f.ac !== 'air' || r.is_air) && (f.ac !== 'fan' || !r.is_air)
-        && r.month_price >= min && (!max || r.month_price <= max)
-        && (!bed || (bed >= 4 ? (r.bedrooms ?? 0) >= 4 : r.bedrooms === bed))),
-    }))
-    .filter((x) => x.rooms.length > 0);
+  const kind = asKind(f.kind);
+  const cond = { area: f.area, zone: f.zone, ac: f.ac, min, max, g, bed, am };
+  const posts = filterListings(all, kind, cond);
+  // จำนวนประกาศบนแต่ละแท็บ ตามตัวกรองที่เลือกไว้ (โซน งบ ฯลฯ) = จำนวนที่จะเจอเมื่อกดแท็บนั้น
+  const count: Record<string, number> = { all: filterListings(all, null, cond).length };
+  for (const k of LISTING_KINDS) count[k] = filterListings(all, k, cond).length;
   const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => r.month_price)); // งบ/เรียงราคา ใช้ค่าห้องต่อเดือน ตรงกับราคาบนการ์ด
   if (f.sort === 'lo') posts.sort((a, b) => minPrice(a) - minPrice(b));
   else if (f.sort === 'hi') posts.sort((a, b) => minPrice(b) - minPrice(a));
@@ -98,6 +90,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   };
   const kindIcon = { all: 'home', rent: 'bed', house: 'house', resale: 'swap' } as const;
 
+  const card = ({ p, rooms }: (typeof posts)[number]) => (
+    <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} rating={ratings[p.owner_id]} />
+  );
+
   return (
     <section className="home2">
       <div className="hx">
@@ -121,8 +117,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         <form className="sx" action="/">
           <div className="sx-tabs" role="tablist" aria-label={t('ประเภทประกาศ', 'Listing type')}>
             {Object.keys(KINDS).map((k) => {
-              const on = (f.kind ?? 'all') === k;
-              return <Link key={k} href={kindTab(k)} role="tab" aria-selected={on} className={on ? 'on' : undefined}><Icon name={kindIcon[k as keyof typeof kindIcon]} size={19} />{pick(lang, KIND_L[k as keyof typeof KIND_L])}</Link>;
+              const on = (kind ?? 'all') === k;
+              return <Link key={k} href={kindTab(k)} role="tab" aria-selected={on} className={on ? 'on' : undefined}><Icon name={kindIcon[k as keyof typeof kindIcon]} size={19} /><span>{pick(lang, KIND_L[k as keyof typeof KIND_L])}{!error && <small className="tab-n"> {count[k]}</small>}</span></Link>;
             })}
           </div>
           {f.kind && <input type="hidden" name="kind" value={f.kind} />}
@@ -161,7 +157,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       </div>
       <div className="wrap">
         <div className="rhead" id="results">
-          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>{t('พบ', 'Found')} <b>{posts.length}</b> {t('ประกาศ', posts.length === 1 ? 'listing' : 'listings')}{f.kind === 'rent' || f.kind === 'house' || f.kind === 'resale' ? <small> · {pick(lang, KIND_L[f.kind])}</small> : null}</h2>
+          <h2><span className="ri"><Icon name="megaphone" size={22} /></span>{t('พบ', 'Found')} <b>{posts.length}</b> {t('ประกาศ', posts.length === 1 ? 'listing' : 'listings')}{kind ? <small> · {pick(lang, KIND_L[kind])}</small> : null}</h2>
           {posts.length > 1 ? (
             <nav className="sortbar" aria-label={t('เรียงผลค้นหา', 'Sort results')}>
               <span className="sb-l"><Icon name="filter" size={16} />{t('เรียง', 'Sort')}</span>
@@ -198,9 +194,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               </>}
             </div>
           )}
-          {posts.map(({ p, rooms }) => (
-            <PostCard key={p.id} p={p} rooms={rooms} lockedSet={lockedSet} liked={liked.has(p.id)} uid={user?.id ?? null} amenityLabels={amen.labels} lang={lang} rating={ratings[p.owner_id]} />
-          ))}
+          {/* แท็บ "ทั้งหมด" แยกเป็นหมวดตามประเภท · แท็บอื่นมีประเภทเดียว */}
+          {kind ? posts.map(card) : LISTING_KINDS.map((k) => {
+            const list = posts.filter((x) => x.p.kind === k);
+            return list.length > 0 && (
+              <section className="kgroup" key={k} aria-labelledby={`kg-${k}`}>
+                <div className="kg-head">
+                  <h3 id={`kg-${k}`}><Icon name={kindIcon[k]} size={20} />{pick(lang, KIND_L[k])} <small>{list.length} {t('ประกาศ', list.length === 1 ? 'listing' : 'listings')}</small></h3>
+                  <Link href={kindTab(k)}>{t(`ดูเฉพาะ${KIND_L[k][0]}`, 'Show only these')}<Icon name="right" size={16} /></Link>
+                </div>
+                {list.map(card)}
+              </section>
+            );
+          })}
         </div>
       </div>
     </section>
