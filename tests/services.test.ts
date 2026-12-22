@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES, activeCategories, catIcon, catName, catPriceText, catPhotoUrl, isServiceKey, lineUrl, telUrl } from '@/lib/services';
 
 describe('บริการเสริม', () => {
-  it('หมวดตั้งต้น 3 หมวด: ย้ายหอ ทำความสะอาด ซักผ้า (ตรงกับ migration)', () => {
-    expect(DEFAULT_CATEGORIES.map((c) => c.key)).toEqual(['move', 'clean', 'laundry']);
+  it('หมวดตั้งต้น 4 หมวด: ย้ายหอ ทำความสะอาด ซักผ้า ช่างซ่อมรถจักรยานยนต์ (ตรงกับ migration)', () => {
+    expect(DEFAULT_CATEGORIES.map((c) => c.key)).toEqual(['move', 'clean', 'laundry', 'moto_repair']);
   });
   it('isServiceKey กันค่าแปลก และรู้จักหมวดที่แอดมินเพิ่ม', () => {
     expect(isServiceKey('clean')).toBe(true);

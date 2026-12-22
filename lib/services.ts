@@ -10,14 +10,15 @@ export interface ServiceCategory {
   key: ServiceKey; th: string; en: string; sub_th: string | null; sub_en: string | null;
   icon: string; photo_path: string | null; price_from: number | null; sort: number; active: boolean;
 }
-/** 3 หมวดตั้งต้น (ตรงกับที่ migration ใส่ไว้) ใช้เมื่อโหลดจากฐานข้อมูลไม่ได้ */
+/** หมวดตั้งต้น (ตรงกับที่ migration ใส่ไว้) ใช้เมื่อโหลดจากฐานข้อมูลไม่ได้ */
 export const DEFAULT_CATEGORIES: ServiceCategory[] = [
   { key: 'move', th: 'รับย้ายหอ', en: 'Moving', sub_th: 'ขนของย้ายหอ ย้ายบ้าน', sub_en: 'Move your stuff between dorms or houses', icon: 'truck', photo_path: null, price_from: null, sort: 10, active: true },
   { key: 'clean', th: 'ทำความสะอาดห้อง', en: 'Room cleaning', sub_th: 'ทำความสะอาดก่อนเข้าอยู่ หรือก่อนย้ายออก', sub_en: 'Clean before moving in or out', icon: 'sparkles', photo_path: null, price_from: null, sort: 20, active: true },
   { key: 'laundry', th: 'รับซักผ้า', en: 'Laundry', sub_th: 'ซัก อบ พับ รับส่งถึงที่พัก', sub_en: 'Wash, dry, fold, pickup & delivery', icon: 'shirt', photo_path: null, price_from: null, sort: 30, active: true },
+  { key: 'moto_repair', th: 'ช่างซ่อมรถจักรยานยนต์นอกสถานที่', en: 'On-site motorcycle repair', sub_th: 'รถเสีย ยางรั่ว สตาร์ทไม่ติด ช่างไปซ่อมให้ถึงที่', sub_en: "Breakdown, flat tyre or won't start: a mechanic comes to you", icon: 'wrench', photo_path: null, price_from: null, sort: 40, active: true },
 ];
 /** ไอคอนที่แอดมินเลือกให้หมวดได้ */
-export const SERVICE_ICONS = ['truck', 'sparkles', 'shirt', 'home', 'bolt', 'tag', 'bed', 'phone', 'shield', 'swap', 'heart', 'chat'] as const satisfies readonly IconName[];
+export const SERVICE_ICONS = ['truck', 'sparkles', 'shirt', 'wrench', 'home', 'bolt', 'tag', 'bed', 'phone', 'shield', 'swap', 'heart', 'chat'] as const satisfies readonly IconName[];
 export const catIcon = (c: Pick<ServiceCategory, 'icon'> | undefined): IconName =>
   (SERVICE_ICONS as readonly string[]).includes(c?.icon ?? '') ? (c!.icon as IconName) : 'sparkles';
 export const catName = (c: Pick<ServiceCategory, 'th' | 'en'> | undefined, lang: 'th' | 'en', fallback = '') =>
