@@ -9,6 +9,7 @@ import { AREAS } from '@/lib/config';
 import { activeCategories, catName, catOf, ownerOk, type ServiceCategory, type ServiceKey } from '@/lib/services';
 import PartnerPhotos from '@/components/site/PartnerPhotos';
 import ServiceCategoryAdmin from './ServiceCategoryAdmin';
+import SecureFile from './SecureFile';
 
 /** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
 export type PartnerAccount = {
@@ -19,6 +20,8 @@ export type PartnerAccount = {
   owner_phone: string | null; owner_line: string | null; verified_at: string | null;
   shop_photo: string | null; work_photos: string[] | null;
 };
+/** หลักฐานยืนยันตัวตนล่าสุดของเจ้าของร้าน (ตาราง verifications) */
+export type IdProof = { id: number; status: string; full_name: string; card_path: string | null; selfie_path: string | null; submitted_at: string };
 export type SignupConfig = { open: boolean; services: string[]; zones: string[] };
 
 export { ownerOk };
@@ -27,7 +30,7 @@ export const ownerLabel = (p: Pick<PartnerAccount, 'owner_id' | 'verify_status' 
     : p.verify_status === 'pending' ? 'รอตรวจยืนยันตัวตน' : 'ยังไม่ยืนยันตัวตน';
 /** สถานะที่แอดมินเห็นในตาราง */
 export const partnerState = (p: PartnerAccount): { label: string; cls: string } =>
-  p.review_status === 'pending' ? { label: 'รอตรวจใบสมัคร', cls: 'resv' }
+  p.review_status === 'pending' ? { label: ownerOk(p) ? 'รอตรวจใบสมัคร' : p.banned ? 'บัญชีถูกระงับ' : p.verify_status === 'pending' ? 'รอตรวจบัตร' : 'รอผู้สมัครส่งบัตร', cls: 'resv' }
     : p.review_status === 'rejected' ? { label: 'ไม่อนุมัติ', cls: 'red' }
       : p.active ? { label: 'แสดงอยู่', cls: 'ok' } : { label: 'ซ่อนอยู่', cls: '' };
 
@@ -44,7 +47,7 @@ const sm = { padding: '6px 12px', minHeight: 36 } as const;
  *  2) ใบสมัคร/พาร์ทเนอร์: ตรวจสอบข้อมูล → อนุมัติ (ขึ้นหน้าเว็บ) / ไม่อนุมัติ (มีเหตุผล) · ซ่อน/แสดง · ลบ
  * เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
-export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAccount[]; signup: SignupConfig; cats: ServiceCategory[] }) {
+export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items: PartnerAccount[]; signup: SignupConfig; cats: ServiceCategory[]; ids?: Record<string, IdProof> }) {
   const SERVICE_KEYS = activeCategories(cats).map((c) => c.key);
   const svcTh = (k: string) => catName(catOf(cats, k), 'th', k);
   const router = useRouter();
@@ -64,6 +67,8 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
   const pending = items.filter((p) => p.review_status === 'pending').length;
   const shown = items.filter((p) => inFilter(p, filter));
   const cur = view === null ? null : items.find((p) => p.id === view) ?? null;
+
+  const proof = cur?.owner_id ? ids[cur.owner_id] : undefined;
 
   const done = async () => { await refreshAll(); router.refresh(); };
   const saveCfg = async () => {
@@ -208,7 +213,16 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
             <div className="row"><span>เบอร์ในบัญชี</span><span>{cur.owner_phone ?? '-'}{cur.owner_phone && cur.phone && cur.owner_phone.replace(/\D/g, '') !== cur.phone.replace(/\D/g, '') ? <span className="pill resv" style={{ marginLeft: 6 }}>ไม่ตรงกับเบอร์ที่แสดง</span> : null}</span></div>
             <div className="row"><span>LINE ในบัญชี</span><span>{cur.owner_line ?? '-'}</span></div>
           </div>
-          {cur.owner_id && cur.verify_status !== 'approved' && <p className="note">ดูรูปบัตรและรูปคู่บัตรได้ที่แท็บ <a href="/admin?tab=verify">ยืนยันตัวตน</a></p>}
+          <h4 style={{ margin: '12px 0 4px' }}>บัตรประชาชนและรูปคู่บัตร</h4>
+          {proof ? <div className="adm" key={proof.id}>
+            <p className="note" style={{ margin: 0 }}>{proof.full_name} · ส่งเมื่อ {fmtTime(proof.submitted_at)} · ทุกครั้งที่เปิดดูจะถูกบันทึก</p>
+            <div className="imgs">
+              <SecureFile bucket="id-verification" path={proof.card_path} label="รูปหน้าบัตร" purpose={`ตรวจพาร์ทเนอร์ #${cur.id}`} />
+              <SecureFile bucket="id-verification" path={proof.selfie_path} label="รูปคู่บัตร" purpose={`ตรวจพาร์ทเนอร์ #${cur.id}`} />
+            </div>
+          </div> : <p className="note">ผู้สมัครยังไม่ได้ส่งบัตร จึงยังอนุมัติไม่ได้</p>}
+          {cur.verify_status === 'pending' && <p className="note">อนุมัติหรือไม่อนุมัติบัตรได้ที่เมนู <a href="/admin?tab=verify">ตรวจตัวตน</a></p>}
+          {cur.verify_status === 'rejected' && <p className="note">บัตรรอบล่าสุดไม่ผ่าน รอผู้สมัครส่งใหม่</p>}
           {cur.review_status === 'rejected' && cur.reject_reason && <div className="alert red">เหตุผลที่ไม่อนุมัติ: {cur.reject_reason}</div>}
           {cur.review_status !== 'rejected' && <>
             <label htmlFor="svR" style={{ marginTop: 10 }}>เหตุผลถ้าไม่อนุมัติ <span className="note">(พาร์ทเนอร์จะเห็น)</span></label>

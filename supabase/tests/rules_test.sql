@@ -1446,6 +1446,15 @@ begin
         if h <> 'P0001' or e !~ '[ก-๛]' then bad := bad || format(' [%s → %s %s]', left(tx, 30), h, e); end if;
       end;
     end loop;
+    -- รูปต้องอัปโหลดจริง และเป็นคนละรูป (20261223000003)
+    foreach tx in array array['/selfie-1.jpg|รูปยังไม่ได้อัปโหลด%', '/card-1.jpg|รูปหน้าบัตรกับ%'] loop
+      begin perform public.submit_verification('rent', 'สมชาย ทดสอบ', '081-234-5678', 'line88', code88, u88 || split_part(tx, '|', 1), u88 || '/card-1.jpg', null);
+        bad := bad || ' [ไฟล์ไม่ครบแต่ผ่าน]';
+      exception when others then get stacked diagnostics e = message_text; if e not like split_part(tx, '|', 2) then bad := bad || ' [ไฟล์ไม่ครบ: ' || e || ']'; end if; end;
+    end loop;
+    execute 'reset role';
+    insert into storage.objects (bucket_id, name, owner) values ('id-verification', u88 || '/selfie-1.jpg', u88), ('id-verification', u88 || '/card-1.jpg', u88);
+    execute 'set local role authenticated';
     begin
       v88 := public.submit_verification('rent', 'สมชาย ทดสอบ', '081-234-5678', 'line88', code88, u88 || '/selfie-1.jpg', u88 || '/card-1.jpg', null);
     exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ค่าปกติล้ม: ' || e || ']'; end;
