@@ -14,16 +14,25 @@ const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync
 const flip = (v: string) => act(async () => { vis = v; document.dispatchEvent(new Event('visibilitychange')); });
 const show = async () => { await act(async () => root.render(<OnlineNow />)); await wait(0); };
 const pill = () => host.querySelector('.onl-p')?.textContent;
-beforeEach(() => { vi.useFakeTimers(); vis = 'visible'; localStorage.clear(); rpc.mockReset().mockResolvedValue({ data: 12, error: null }); host = document.createElement('div'); root = createRoot(host); });
+beforeEach(() => { vi.useFakeTimers(); vis = 'visible'; localStorage.clear(); rpc.mockReset().mockResolvedValue({ data: 120, error: null }); host = document.createElement('div'); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); vi.useRealTimers(); });
 
 it('แสดงจำนวน และอัปเดตทุกนาที', async () => {
   await show();
-  expect(pill()).toBe('ออนไลน์ 12 คน');
-  rpc.mockResolvedValue({ data: 0, error: null });
+  expect(pill()).toBe('ออนไลน์ 120 คน');
+  rpc.mockResolvedValue({ data: 135, error: null });
   await wait(ONLINE_MS);
   expect(rpc).toHaveBeenCalledTimes(2);
-  expect(pill()).toBe('ออนไลน์ 1 คน');
+  expect(pill()).toBe('ออนไลน์ 135 คน');
+});
+it('ต่ำกว่า 100 ไม่โชว์อะไรเลย · ครบ 100 โชว์ · ลดลงแล้วซ่อน', async () => {
+  rpc.mockResolvedValue({ data: 99, error: null });
+  await show();
+  expect(host.innerHTML).toBe('');
+  rpc.mockResolvedValue({ data: 100, error: null }); await wait(ONLINE_MS);
+  expect(pill()).toBe('ออนไลน์ 100 คน');
+  rpc.mockResolvedValue({ data: 99, error: null }); await wait(ONLINE_MS);
+  expect(host.innerHTML).toBe('');
 });
 it('แท็บซ่อนไม่ส่ง · สลับแท็บถี่ๆ ไม่ยิงรัว', async () => {
   await show();
@@ -36,12 +45,12 @@ it('ระบบล่ม: พลาด 1-2 ครั้งยังโชว์
   await show();
   rpc.mockRejectedValueOnce(new Error('net')).mockResolvedValue({ data: null, error: { message: 'x' } });
   await wait(ONLINE_MS * 2);
-  expect(pill()).toBe('ออนไลน์ 12 คน');
+  expect(pill()).toBe('ออนไลน์ 120 คน');
   await wait(ONLINE_MS);
   expect(pill()).toBeUndefined();
-  rpc.mockResolvedValue({ data: 3, error: null });
+  rpc.mockResolvedValue({ data: 103, error: null });
   await wait(ONLINE_MS);
-  expect(pill()).toBe('ออนไลน์ 3 คน');
+  expect(pill()).toBe('ออนไลน์ 103 คน');
 });
 it('ปิดหน้าแล้วหยุดส่ง', async () => {
   await show(); await act(async () => root.render(null)); await wait(ONLINE_MS * 2);

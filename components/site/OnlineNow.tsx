@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useT } from './LangProvider';
 
 export const ONLINE_MS = 60_000;
+/** โชว์ป้ายเมื่อมีคนออนไลน์ตั้งแต่เท่านี้ขึ้นไป */
+export const SHOW_FROM = 100;
 const KEY = 'inroom-online';
 const DAY = 86_400_000;
 const FAILS_TO_HIDE = 3;
@@ -44,7 +46,7 @@ export default function OnlineNow() {
       } catch { /* เน็ตหลุด: ลองใหม่รอบหน้า */ }
       busy = false;
       if (gone) return;
-      if (typeof got === 'number') { fails = 0; setN(Math.max(1, got)); }
+      if (typeof got === 'number') { fails = 0; setN(got); }
       else if (++fails >= FAILS_TO_HIDE) setN(null);
     };
     ping(0);
@@ -53,10 +55,10 @@ export default function OnlineNow() {
     document.addEventListener('visibilitychange', seen);
     return () => { gone = true; clearInterval(tick); document.removeEventListener('visibilitychange', seen); };
   }, [sb]);
-  // จองความสูงไว้เสมอ หน้าเว็บไม่กระโดดตอนตัวเลขมา
+  if (n === null || n < SHOW_FROM) return null;
   return (
     <div className="wrap onl">
-      {n !== null && <span className="onl-p" title={t('จำนวนคนที่กำลังเปิดเว็บนี้โดยประมาณ', 'Approximate number of people on this site right now')}><i aria-hidden="true" />{t(`ออนไลน์ ${shortCount(n)} คน`, `${shortCount(n)} online`)}</span>}
+      <span className="onl-p" title={t('จำนวนคนที่กำลังเปิดเว็บนี้โดยประมาณ', 'Approximate number of people on this site right now')}><i aria-hidden="true" />{t(`ออนไลน์ ${shortCount(n)} คน`, `${shortCount(n)} online`)}</span>
     </div>
   );
 }
