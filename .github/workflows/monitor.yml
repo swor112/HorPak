@@ -1,0 +1,62 @@
+# เฝ้าเว็บ: เช็กหน้าแรกและฐานข้อมูลทุก ~30 นาที (GitHub อาจช้ากว่านี้ได้)
+# ล่ม → เปิด issue ใน repo นี้และแท็กเจ้าของ (GitHub ส่งอีเมลให้) · กลับมาใช้ได้ → ปิด issue เอง
+# 30 นาทีพอดีกับโควตา Actions ฟรีถ้าเปลี่ยน repo เป็น private · ไม่ใช้ค่าลับใดๆ
+# GitHub ปิดตารางเวลาเองถ้า repo ไม่มีความเคลื่อนไหว 60 วัน (มีอีเมลเตือนก่อน) → กด Enable ในแท็บ Actions
+name: Monitor
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: monitor
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://horpak-beta.vercel.app # เปลี่ยนโดเมนแล้วแก้ตรงนี้
+      TITLE: เว็บ INROOM มีปัญหา
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check site
+        id: site
+        run: |
+          for try in 1 2 3; do
+            home=$(curl -sL -m 20 -o home.html -w '%{http_code}' "$SITE/" || true)
+            db=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$SITE/api/health" || true)
+            grep -q INROOM home.html 2>/dev/null || home="$home (เนื้อหาไม่ครบ)"
+            echo "ครั้งที่ $try: หน้าแรก $home · ฐานข้อมูล $db"
+            if [ "$home" = 200 ] && [ "$db" = 200 ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            [ "$try" = 3 ] || sleep 30
+          done
+          { echo "ok=0"; echo "detail=หน้าแรก: $home · เว็บอ่านฐานข้อมูล: $db (ปกติคือ 200)"; } >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the alert
+        env:
+          OK: ${{ steps.site.outputs.ok }}
+          DETAIL: ${{ steps.site.outputs.detail }}
+          OWNER: ${{ github.repository_owner }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # เฉพาะ issue ที่บอตเปิดเอง (repo สาธารณะ ใครก็เปิด issue ชื่อซ้ำได้)
+          open=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[]|select(.title==\"$TITLE\")][0].number // empty")
+          if [ "$OK" = 1 ]; then
+            if [ -n "$open" ]; then
+              gh api "repos/$GH_REPO/issues/$open/comments" -f body="เว็บกลับมาใช้ได้แล้ว · $RUN" --silent
+              gh api -X PATCH "repos/$GH_REPO/issues/$open" -f state=closed --silent
+            fi
+          elif [ -z "$open" ]; then
+            gh api "repos/$GH_REPO/issues" -f title="$TITLE" -f "assignees[]=$OWNER" --silent -f body="@$OWNER เช็ก 3 ครั้งแล้วยังไม่ผ่าน
+
+          $DETAIL
+
+          ดูสถานะที่ Vercel (Logs) และ Supabase · ผลตรวจ: $RUN
+          issue นี้จะปิดเองเมื่อเว็บกลับมาใช้ได้"
+          fi
