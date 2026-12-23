@@ -2021,5 +2021,32 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[107] รูปพาร์ทเนอร์: อัปโหลดก่อนยืนยันตัวตนได้เฉพาะ partner-* ของตัวเอง ≤ 32 · ผลงาน ≤ 3 · ใช้รูปคนอื่น/รูปที่ไม่มีไม่ได้ · รูปที่ใช้อยู่เจ้าของลบไม่ได้ · แอดมินเอาออกได้ ✓' else E'\n[107] FAIL รูปพาร์ทเนอร์' || bad end;
 
+  -- [108] จำนวนคนออนไลน์
+  bad := '';
+  begin
+    delete from public.online_visitors;
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    perform set_config('request.headers', '{"cf-connecting-ip":"203.0.113.7"}', true);
+    execute 'set local role anon';
+    if public.online_ping(gen_random_uuid()) <> 1 then bad := bad || ' [คนแรกไม่ใช่ 1]'; end if;
+    if public.online_ping('00000000-0000-4000-8000-000000000001') <> 2 or public.online_ping('00000000-0000-4000-8000-000000000001') <> 2 then bad := bad || ' [คนเดิมนับซ้ำ]'; end if;
+    if public.online_ping(null) <> 2 then bad := bad || ' [null ถูกนับ]'; end if;
+    begin perform 1 from public.online_visitors; bad := bad || ' [อ่านตารางตรงได้]'; exception when insufficient_privilege then null; end;
+    perform public.online_ping(gen_random_uuid()) from generate_series(1, 150);
+    if public.online_ping(null) <> 100 then bad := bad || ' [ปั่นตัวเลขจาก IP เดียวเกิน 100 ได้]'; end if;
+    perform set_config('request.headers', '{"cf-connecting-ip":"2001:db8::1"}', true);
+    if public.online_ping(gen_random_uuid()) <> 101 then bad := bad || ' [IP อื่นถูกกันไปด้วย]'; end if;
+    perform set_config('request.headers', '{"cf-connecting-ip":"xx"}', true);
+    if public.online_ping(gen_random_uuid()) <> 102 then bad := bad || ' [IP อ่านไม่ได้แล้วพัง]'; end if;
+    execute 'reset role';
+    update public.online_visitors set seen_at = now() - interval '3 minutes' where id <> '00000000-0000-4000-8000-000000000001';
+    if public.online_ping(null) <> 1 then bad := bad || ' [คนที่ออกไปแล้วยังนับ]'; end if;
+    update public.online_visitors set seen_at = now() - interval '3 minutes';
+    if public.online_ping('00000000-0000-4000-8000-000000000001') <> 1 then bad := bad || ' [คนกลับมาไม่ถูกนับ]'; end if;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  perform set_config('request.headers', '', true);
+  msg := msg || case when bad = '' then E'\n[108] จำนวนคนออนไลน์: นับถูก ไม่ซ้ำ ปั่นไม่ได้ อ่านตารางตรงไม่ได้ ✓' else E'\n[108] FAIL คนออนไลน์:' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
