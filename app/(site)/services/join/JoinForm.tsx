@@ -27,9 +27,13 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
   return miss;
 }
 
+/** สถานะยืนยันตัวตนของบัญชี (profiles.verify_status) */
+export type IdStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
 /** services = บริการที่สมัครได้ (เปิดรับ และยังไม่ได้สมัคร) · closedZones = โซนที่แอดมินปิดรับ */
-export default function JoinForm({ services, closedZones = [], phone, line, cats = DEFAULT_CATEGORIES, needVerify = false }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string; cats?: ServiceCategory[]; needVerify?: boolean }) {
+export default function JoinForm({ services, closedZones = [], phone, line, cats = DEFAULT_CATEGORIES, idStatus = 'approved' }: { services: ServiceKey[]; closedZones?: string[]; phone: string; line: string; cats?: ServiceCategory[]; idStatus?: IdStatus }) {
   const router = useRouter();
+  const needVerify = idStatus === 'none' || idStatus === 'rejected';
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
   const free = activeCategories(cats).map((c) => c.key).filter((k) => services.includes(k));
@@ -132,6 +136,14 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
         <span>{t('ยินยอมให้ INROOM แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
           'I agree that INROOM may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
+      <Bar icon="shield">{t('ยืนยันตัวตนด้วยบัตรประชาชน', 'Verify with your ID card')} {needVerify && <em>*</em>}</Bar>
+      {idStatus === 'approved' ? <div className="alert ok">{t('บัญชีนี้ยืนยันบัตรประชาชนและรูปคู่บัตรผ่านแล้ว ไม่ต้องส่งซ้ำ', 'Your ID card and selfie are already approved. No need to send them again.')}</div>
+        : idStatus === 'pending' ? <div className="alert lock-a">{t('ส่งบัตรประชาชนและรูปคู่บัตรแล้ว ทีมงานกำลังตรวจ', 'Your ID card and selfie are being reviewed.')}</div>
+          : <div className="jf-id">
+            <p>{t('พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนเหมือนเจ้าของหอ กดส่งใบสมัครแล้วระบบพาไปส่ง 2 รูปนี้ทันที', 'Every partner verifies their identity, just like dorm owners. After you send this form we take you straight to upload these 2 photos.')}</p>
+            <ol><li>{t('รูปหน้าบัตรประชาชน', 'Photo of your ID card')}</li><li>{t('รูปถ่ายคู่บัตรประชาชน พร้อมกระดาษเขียนรหัสที่ระบบให้', 'Selfie holding your ID card and a paper with the code we give you')}</li></ol>
+            <p className="note">{t('ร้านจะยังไม่ขึ้นหน้าเว็บจนกว่าทีมงานจะตรวจบัตรผ่าน · รูปบัตรเห็นได้เฉพาะทีมงาน ลูกค้าไม่เห็น', 'Your business stays off the site until our team approves your ID. Only our team can see the ID photos, never customers.')}</p>
+          </div>}
       {err && <div className="err">{err}</div>}
       <button className="btn jf-go" disabled={busy || shrinking > 0} onClick={submit}><Icon name="send" size={22} />{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
       </>}

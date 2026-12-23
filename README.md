@@ -68,6 +68,7 @@ legacy/, prototype/    โค้ดต้นแบบเดิม ใช้แ�
 | การ์ดร้านพาร์ทเนอร์ที่ลูกค้าเห็น (ข้อมูล ลำดับ ปุ่มโทร/LINE) | `app/(site)/services/PartnerCard.tsx` · สี/แอนิเมชัน: `app/partner.css` |
 | ใบสมัครพาร์ทเนอร์ | `app/(site)/services/join/JoinForm.tsx` · ช่องเลือกรูปและการย่อ: `components/site/PhotoPick.tsx` |
 | รูปพาร์ทเนอร์ + ดูเต็มจอ | `components/site/PartnerPhotos.tsx`, `components/site/PhotoGallery.tsx` · สิทธิ์อัปโหลด/ลบ: `supabase/migrations/20261223000001_partner_photos.sql` |
+| ยืนยันตัวตนพาร์ทเนอร์ (บัตร + รูปคู่บัตร) | ผู้สมัคร: `app/(site)/services/join/`, `app/(site)/verify/page.tsx` · แอดมิน: เมนูตรวจตัวตน (`admin/page.tsx`), บริการเสริม (`admin/ServiceAdmin.tsx`) |
 | ป้ายจำนวนคนออนไลน์ (เริ่มโชว์ที่กี่คน = `SHOW_FROM`) | `components/site/OnlineNow.tsx` · วิธีนับ: `supabase/migrations/20261223000002_online_now.sql` |
 
 ## หน้าเว็บจริง (`app/(site)/`)

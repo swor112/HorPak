@@ -12,7 +12,7 @@ import AutoRefresh from './AutoRefresh';
 import SecureFile from './SecureFile';
 import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
-import ServiceAdmin, { type PartnerAccount } from './ServiceAdmin';
+import ServiceAdmin, { type IdProof, type PartnerAccount } from './ServiceAdmin';
 import { DEFAULT_CATEGORIES, catName, catOf, ownerOk, type ServiceCategory } from '@/lib/services';
 import { getServiceCategoriesSafe } from '@/lib/public-cache';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
@@ -206,10 +206,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       sb.from('app_settings').select('partner_signup_open,partner_services_closed,partner_zones_closed').single(),
       sb.from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active').order('sort').order('key'),
     ]);
+    // หลักฐานบัตรของเจ้าของร้าน: ใช้ใบล่าสุด ให้แอดมินดูได้จากหน้านี้เลย
+    const owners = [...new Set(((sv ?? []) as PartnerAccount[]).map((p) => p.owner_id).filter((x): x is string => !!x))];
+    const { data: proofs, error: idErr } = owners.length
+      ? await sb.from('verifications').select('id,user_id,status,full_name,card_path,selfie_path,submitted_at').in('user_id', owners).order('submitted_at')
+      : { data: [], error: null };
+    const ids = Object.fromEntries((proofs ?? []).map((v) => [v.user_id, v])) as Record<string, IdProof>;
     body = (
       <div className="box"><h2>บริการเสริม</h2>
+        {idErr && <div className="err">โหลดข้อมูลบัตรไม่สำเร็จ: {idErr.message}</div>}
         {svErr && <div className="err">โหลดรายการพาร์ทเนอร์ไม่สำเร็จ: {svErr.message}</div>}
-        <ServiceAdmin items={(sv ?? []) as PartnerAccount[]} cats={(sc?.length ? sc : DEFAULT_CATEGORIES) as ServiceCategory[]}
+        <ServiceAdmin ids={ids} items={(sv ?? []) as PartnerAccount[]} cats={(sc?.length ? sc : DEFAULT_CATEGORIES) as ServiceCategory[]}
           signup={{ open: !!st?.partner_signup_open, services: (st?.partner_services_closed ?? []) as string[], zones: (st?.partner_zones_closed ?? []) as string[] }} />
       </div>
     );
@@ -254,17 +261,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'verify') {
     const { data: vs } = await sb.from('verifications').select('*').eq('status', 'pending').order('submitted_at');
     // ใบสมัครพาร์ทเนอร์ที่ส่งมาก่อนบัตร จะได้รับอนุมัติพร้อมกัน (เงื่อนไขเดียวกับ admin_review_verification)
-    const [{ data: sps }, cats] = (vs ?? []).some((v) => v.kind === 'partner')
-      ? await Promise.all([sb.rpc('admin_service_partner_accounts'), getServiceCategoriesSafe()]) : [{ data: [] }, []];
-    const verifs = (vs ?? []).map((v) => ({
-      v, apps: v.kind !== 'partner' ? [] : ((sps ?? []) as PartnerAccount[]).filter((p) =>
-        p.owner_id === v.user_id && p.review_status === 'pending' && p.consent_at && p.applied_at && Date.parse(p.applied_at) <= Date.parse(v.submitted_at)),
-    }));
+    const cats = await getServiceCategoriesSafe();
+    const verifs = (vs ?? []).map((v) => {
+      const mine = ((spAll ?? []) as PartnerAccount[]).filter((p) => p.owner_id === v.user_id && p.review_status === 'pending');
+      const apps = v.kind !== 'partner' ? [] : mine.filter((p) => p.consent_at && p.applied_at && Date.parse(p.applied_at) <= Date.parse(v.submitted_at));
+      // later = ใบสมัครที่ไม่ได้อนุมัติพร้อมบัตร ต้องไปกดต่อที่แท็บบริการเสริม
+      return { v, apps, later: mine.filter((p) => !apps.includes(p)) };
+    });
     body = (
       <div className="box adm"><h2>รอตรวจตัวตน ({verifs.length})</h2>
         {verifs.length === 0 && <p className="note">ไม่มีรายการรอตรวจ</p>}
         <p className="note" style={{ marginTop: -6 }}>ทุกครั้งที่กดดูรูปบัตรหรือเอกสาร ระบบจะบันทึกว่าใครเปิดเมื่อไหร่ (ดูได้ในแท็บข้อมูลส่วนบุคคล)</p>
-        {verifs.map(({ v, apps }) => (
+        {verifs.map(({ v, apps, later }) => (
           <div className="ord" key={v.id} style={{ display: 'block' }}>
             <b>{v.full_name}</b> · {v.kind === 'resale' ? 'ปล่อยต่อสัญญา' : v.kind === 'partner' ? 'พาร์ทเนอร์บริการเสริม' : 'เจ้าของหอพัก/บ้านเช่า'}<br />
             <span className="note">โทร {v.phone} · LINE {v.line_id} · ส่งเมื่อ {fmtTime(v.submitted_at)}</span>
@@ -273,7 +281,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <SecureFile bucket="id-verification" path={v.selfie_path} label="รูปคู่บัตร" purpose={`ตรวจตัวตน #${v.id}`} />
               {v.doc_path && <SecureFile bucket="id-verification" path={v.doc_path} label="เอกสารแนบ" purpose={`ตรวจตัวตน #${v.id}`} />}
             </div>
-            {v.kind === 'partner' && apps.length === 0 && <div className="alert">ยังไม่มีใบสมัครบริการ อนุมัติแล้วจะยังไม่ขึ้นหน้าบริการเสริม จนกว่าผู้สมัครจะเลือกบริการที่ /services/join</div>}
+            {v.kind === 'partner' && apps.length + later.length === 0 && <div className="alert">ยังไม่มีใบสมัครบริการ อนุมัติแล้วจะยังไม่ขึ้นหน้าบริการเสริม จนกว่าผู้สมัครจะเลือกบริการที่ /services/join</div>}
             {apps.map((p) => (
               <div className="lock open svc-review" key={p.id} style={{ margin: '10px 0' }}>
                 <div className="row"><span>สมัครบริการ</span><b>{catName(catOf(cats, p.service), 'th', p.service)}</b></div>
@@ -286,6 +294,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {p.shop_photo || p.work_photos?.length ? <><PartnerPhotos name={p.name} shop={p.shop_photo} work={p.work_photos} /><p className="note" style={{ margin: 0 }}>เอารูปที่ไม่เหมาะออกได้ที่ <a href="/admin?tab=services">แท็บบริการเสริม</a></p></> : <p className="note" style={{ margin: 0 }}>ไม่ได้แนบรูป</p>}</div>
               </div>
             ))}
+            {later.length > 0 && <div className="alert">คนนี้มีใบสมัครพาร์ทเนอร์รออยู่: {later.map((p) => p.name).join(', ')} · ตรวจบัตรผ่านแล้ว ไปอนุมัติร้านต่อที่ <a href="/admin?tab=services">แท็บบริการเสริม</a></div>}
             <b style={{ fontSize: 14 }}>เช็กก่อนอนุมัติ</b>
             <ul><li>รูปหน้าบัตรชัด อ่านชื่อและวันหมดอายุได้</li><li>หน้าคนในรูปคู่บัตรตรงกับรูปบนบัตร</li><li>เห็นรหัส <b>{v.code}</b> ในรูป</li><li>ชื่อบนบัตรตรงกับ &quot;{v.full_name}&quot;</li><li>บัตรยังไม่หมดอายุ</li></ul>
             <VerifyReview id={v.id} partner={apps.length > 0} />

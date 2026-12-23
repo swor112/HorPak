@@ -187,6 +187,8 @@ describe('ServiceAdmin: helper', () => {
   });
   it('partnerState', () => {
     expect(partnerState(row()).label).toBe('รอตรวจใบสมัคร');
+    expect(partnerState(row({ verify_status: 'pending' })).label).toBe('รอตรวจบัตร');
+    expect(partnerState(row({ verify_status: 'none' })).label).toBe('รอผู้สมัครส่งบัตร');
     expect(partnerState(row({ review_status: 'rejected' })).label).toBe('ไม่อนุมัติ');
     expect(partnerState(row({ review_status: 'approved', active: true })).label).toBe('แสดงอยู่');
     expect(partnerState(row({ review_status: 'approved', active: false })).label).toBe('ซ่อนอยู่');

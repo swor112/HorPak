@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n-server';
 import { getServiceCategoriesSafe, getSettings } from '@/lib/public-cache';
-import { fmtTimeL, place } from '@/lib/i18n';
+import { fixed, fmtTimeL, place } from '@/lib/i18n';
 import { catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
 import Icon, { type IconName } from '@/components/site/Icon';
-import JoinForm from './JoinForm';
+import JoinForm, { type IdStatus } from './JoinForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +48,7 @@ export default async function JoinPage() {
     ['send', mine.some((m) => m.active) ? 'done' : waiting && status === 'approved' ? 'now' : '', t('ทีมงานตรวจสอบ', 'Team review'), t('แล้วเปิดแสดงที่หน้าบริการเสริม', 'then listed on the services page')],
   ];
 
-  const form = <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} needVerify={needVerify} />;
+  const form = <JoinForm services={canApply} cats={cats} closedZones={closedZones} phone={profile?.phone ?? ''} line={profile?.line_id ?? ''} idStatus={status as IdStatus} />;
 
   return (
     <div className="wrap form jp">
@@ -93,6 +93,7 @@ export default async function JoinPage() {
       {waiting && !banned && needVerify && (
         <div className="box">
           <h2>{t('ขั้นต่อไป: ยืนยันตัวตน', 'Next: verify your identity')}</h2>
+          {status === 'rejected' && <div className="alert red">{t('รอบที่แล้วไม่ผ่าน เพราะ', 'Last attempt was rejected because:')} {fixed(lang, profile?.verify_reason)}</div>}
           <p>{t('ใช้รูปหน้าบัตรประชาชน และรูปถ่ายคู่บัตรพร้อมรหัสที่ระบบให้ ทีมงานอนุมัติแล้วร้านของคุณขึ้นหน้าบริการเสริมทันที', 'Send a photo of your ID card and a selfie holding it with the code we give you. Once approved, you appear on the services page right away.')}</p>
           <Link className="btn" href="/verify?kind=partner" style={{ display: 'flex', justifyContent: 'center' }}>{t('ไปยืนยันตัวตน', 'Verify my identity')}</Link>
         </div>
