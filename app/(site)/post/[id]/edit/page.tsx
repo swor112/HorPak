@@ -12,6 +12,7 @@ import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } 
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import ConfirmNotice from '@/components/site/ConfirmNotice';
+import NoContactNotice from '@/components/site/NoContactNotice';
 import { useT } from '@/components/site/LangProvider';
 import { cleanRoomPhotos } from '@/lib/image';
 
@@ -36,6 +37,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const [notFound, setNotFound] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [confirmDays, setConfirmDays] = useState<number | undefined>(undefined);
+  const [holdH, setHoldH] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     (async () => {
@@ -48,7 +50,8 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       const { data: admin } = await sb.rpc('is_admin');
       const { data: am } = await sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key');
       setAmenities((am as Amenity[] | null) ?? []);
-      const { data: st } = await sb.from('app_settings').select('status_confirm_days').maybeSingle();
+      const { data: st } = await sb.from('app_settings').select('status_confirm_days,reserve_hold_h').maybeSingle();
+      if (st) setHoldH(Number(st.reserve_hold_h) || undefined);
       setConfirmDays((st as { status_confirm_days?: number } | null)?.status_confirm_days);
       // เจ้าของแก้ได้ · แอดมิน (ยืนยัน 2 ชั้นแล้ว) แก้ได้ทุกโพสต์ · ฐานข้อมูลตรวจสิทธิ์ซ้ำตอนบันทึก
       if (!data || (data.owner_id !== user.id && !admin)) return setNotFound(true);
@@ -175,6 +178,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
           </>}
         </div></div>
         <ConfirmNotice days={confirmDays} lang={lang} />
+        <NoContactNotice holdH={holdH} lang={lang} />
         {err && <div className="alert red">{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
           <Link className="btn sec" href="/seller" style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>{tx('ยกเลิก', 'Cancel')}</Link>

@@ -28,6 +28,7 @@ export function RefundWindowNotice({ holdH, house = false }: { holdH: number; ho
         <li>{t(`นับจากเวลาที่จองสำเร็จ (ชำระค่าจองแล้ว ${u}ขึ้น "ติดจอง")`, `Counted from when your booking succeeds (fee paid, the ${u} shows "Reserved")`)}</li>
         <li>{t(`ขอคืนเงินได้ภายใน ${holdH} ชม. นี้เท่านั้น · `, `Refunds can only be requested within these ${holdH} h. `)}<b>{t('เกินเวลาแล้วขอคืนเงินไม่ได้', 'After that, no refund.')}</b>{t(` ระบบถือว่าตกลงเช่าและเปลี่ยน${u}เป็น "เต็ม"`, ` We treat it as accepted and mark the ${u} "Taken".`)}</li>
         <li>{t(`ยกเว้น: ${u}เต็มหรือไม่ว่างแล้ว หรือเจ้าของยกเลิกการจอง → ขอคืนเงินเต็มจำนวนได้ภายใน 60 วัน`, `Except: the ${u} was taken or unavailable, or the owner cancelled your booking → full refund within 60 days`)}</li>
+        <li>{t(`รับสายหรือตอบ LINE เจ้าของภายใน ${holdH} ชม. · ถ้าเจ้าของติดต่อคุณไม่ได้เลยและคุณไม่ได้ขอคืนเงิน ค่าจองจะมอบให้เจ้าของเป็นค่าเสียเวลา`, `Answer the owner's call or LINE within ${holdH} h. If they can't reach you at all and you haven't requested a refund, the fee goes to the owner for their time`)}</li>
         <li>{t('ขอคืนเงิน: กดปุ่ม "ขอคืนเงิน / แจ้งปัญหา" ที่หน้าการจองของฉันด้วยตัวเอง', 'To get a refund, tap "Request refund / report a problem" on My bookings yourself')}</li>
       </ul>
     </div>

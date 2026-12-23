@@ -10,6 +10,7 @@ import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from 
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import ConfirmNotice from '@/components/site/ConfirmNotice';
+import NoContactNotice from '@/components/site/NoContactNotice';
 import { useT } from '@/components/site/LangProvider';
 import { cleanRoomPhotos } from '@/lib/image';
 import { DEFAULT_CATEGORIES, catName, catOf, openPartnerServices, type ServiceCategory } from '@/lib/services';
@@ -165,6 +166,7 @@ function PostForm() {
         </div></div>
 
         <ConfirmNotice days={s.status_confirm_days} lang={lang} />
+        <NoContactNotice holdH={s.reserve_hold_h} lang={lang} />
         {err && <div className="alert red">{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? tx('กำลังลงประกาศ...', 'Posting...') : tx('ลงประกาศ', 'Post listing')}</button>
       </form>
