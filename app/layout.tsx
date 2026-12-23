@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import './globals.css';
+import './partner.css'; // ต้องโหลดหลัง globals.css
 import { getTheme } from '@/lib/theme-server';
 import { themeCss } from '@/lib/theme';
 import { getLang } from '@/lib/i18n-server';

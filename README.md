@@ -29,7 +29,8 @@ app/
   auth/                รับ callback ตอนล็อกอิน Google/LINE
   demo/                ต้นแบบเดิม (ข้อมูลจำลอง ไม่ต่อฐานข้อมูล ไม่ให้ Google เก็บ)
   layout.tsx           โครง HTML, ฟอนต์, SEO
-  globals.css          หน้าตาทั้งหมด (สี, ฟอนต์, layout, dark mode)
+  globals.css          หน้าตาทั้งเว็บ (สี, ฟอนต์, layout, dark mode) มีสารบัญอยู่บนสุดของไฟล์
+  partner.css          หน้าตาหน้าบริการเสริม + สมัครพาร์ทเนอร์ (โหลดต่อจาก globals.css)
   robots.ts, sitemap.ts
 components/
   site/                ชิ้นส่วนที่หน้าเว็บจริงใช้ร่วมกัน (หัวเว็บ, การ์ดประกาศ, กล่องจอง, QR, แจ้งเตือน …)
@@ -64,6 +65,10 @@ legacy/, prototype/    โค้ดต้นแบบเดิม ใช้แ�
 | เปิด/ปิดรับสมัครบริการเสริม | หน้าแอดมิน → "บริการเสริม" |
 | รายชื่อโซน, เหตุผลยกเลิก/คืนเงิน | `lib/config.ts` |
 | สี ฟอนต์ ระยะห่าง | `app/globals.css` (ตัวแปรสีอยู่บนสุดใน `:root`) |
+| การ์ดร้านพาร์ทเนอร์ที่ลูกค้าเห็น (ข้อมูล ลำดับ ปุ่มโทร/LINE) | `app/(site)/services/PartnerCard.tsx` · สี/แอนิเมชัน: `app/partner.css` |
+| ใบสมัครพาร์ทเนอร์ | `app/(site)/services/join/JoinForm.tsx` · ช่องเลือกรูปและการย่อ: `components/site/PhotoPick.tsx` |
+| รูปพาร์ทเนอร์ + ดูเต็มจอ | `components/site/PartnerPhotos.tsx`, `components/site/PhotoGallery.tsx` · สิทธิ์อัปโหลด/ลบ: `supabase/migrations/20261223000001_partner_photos.sql` |
+| ป้ายจำนวนคนออนไลน์ (เริ่มโชว์ที่กี่คน = `SHOW_FROM`) | `components/site/OnlineNow.tsx` · วิธีนับ: `supabase/migrations/20261223000002_online_now.sql` |
 
 ## หน้าเว็บจริง (`app/(site)/`)
 
