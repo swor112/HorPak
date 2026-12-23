@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { errText } from '@/lib/db';
+import PhotoPick from '@/components/site/PhotoPick';
 import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/site/Icon';
@@ -34,6 +35,10 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
   const free = activeCategories(cats).map((c) => c.key).filter((k) => services.includes(k));
   const areas = Object.entries(AREAS).map(([k, a]) => [k, { n: a.n, z: (a.z as readonly string[]).filter((z) => !closedZones.includes(z)) }] as const).filter(([, a]) => a.z.length > 0);
   const [f, setF] = useState<JoinIn>({ service: free.length === 1 ? free[0] : '', name: '', detail: '', price: '', zones: [], phone, line, consent: false });
+  const [shop, setShop] = useState<File[]>([]);
+  const [work, setWork] = useState<File[]>([]);
+  const [shrinking, setShrinking] = useState(0);
+  const picking = (b: boolean) => setShrinking((n) => n + (b ? 1 : -1));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
@@ -44,10 +49,26 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
     const miss = joinMissing(f, t);
     if (miss.length) return setErr(t('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true); setErr('');
+    // อัปโหลดรูปก่อน แล้วส่งใบสมัคร · ถ้าส่งไม่ผ่าน ลบรูปที่เพิ่งอัปโหลดทิ้ง
+    const paths: string[] = [];
+    const drop = async () => { if (paths.length) await sb.storage.from('room-photos').remove(paths); };
+    if (shop.length || work.length) {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) { setBusy(false); return setErr(t('กรุณาเข้าสู่ระบบใหม่', 'Please log in again')); }
+      const at = Date.now();
+      for (const [i, file] of [...shop, ...work].entries()) {
+        const path = `${user.id}/partner-${at}-${i}.jpg`;
+        const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
+        if (up.error) { await drop(); setBusy(false); return setErr(t('อัปโหลดรูปไม่สำเร็จ ลองใหม่ หรือเอารูปออกแล้วส่งใบสมัครก่อนได้', 'Photo upload failed. Try again, or remove the photos and send without them.')); }
+        paths.push(path);
+      }
+    }
     const { error } = await sb.rpc('apply_service_partner', {
       p_service: f.service, p_name: f.name, p_detail: f.detail, p_price: f.price, p_zones: f.zones,
       p_phone: f.phone, p_line: f.line, p_consent: f.consent,
+      p_shop_photo: shop.length ? paths[0] : null, p_work_photos: paths.slice(shop.length),
     });
+    if (error) await drop();
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     // ยังไม่ยืนยันตัวตน → ไปขั้นต่อไปเลย ใบสมัครรอไว้แล้ว
@@ -100,13 +121,19 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
       <textarea id="jD" maxLength={500} rows={3} value={f.detail} onChange={(e) => set('detail', e.target.value)}
         placeholder={t('เช่น มีรถกระบะ 2 คัน ช่วยยกของ ห่อของให้', 'e.g. 2 pickup trucks, we help carry and wrap')} />
       <div className="note jf-count">{f.detail.length} / 500</div>
+      <Bar icon="store">{t('รูปให้ลูกค้าดู (ไม่บังคับ)', 'Photos for customers (optional)')}</Bar>
+      <label htmlFor="jShop" className="jf-lb">{t('รูปหน้าร้าน (1 รูป)', 'Storefront photo (1)')}</label>
+      <PhotoPick id="jShop" max={1} files={shop} onFiles={setShop} onBusy={picking} />
+      <label htmlFor="jWork" className="jf-lb">{t('รูปผลงาน (ไม่เกิน 3 รูป)', 'Past work (up to 3)')}</label>
+      <PhotoPick id="jWork" max={3} files={work} onFiles={setWork} onBusy={picking} />
+      <p className="note jf-hint">{t('รูปเหล่านี้จะแสดงให้ทุกคนเห็นหลังทีมงานอนุมัติ ห้ามใส่รูปบัตรประชาชน รูปใบหน้าลูกค้า เบอร์โทร หรือ QR · รูปบัตรส่งในขั้นยืนยันตัวตน ซึ่งไม่แสดงต่อสาธารณะ', 'Everyone sees these photos once approved. No ID cards, customer faces, phone numbers or QR codes. ID photos go in the identity step and stay private.')}</p>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        <span>{t('ยินยอมให้ INROOM แสดงชื่อร้าน เบอร์โทร และ LINE นี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that INROOM may show this name, phone and LINE on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
+        <span>{t('ยินยอมให้ INROOM แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that INROOM may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       {err && <div className="err">{err}</div>}
-      <button className="btn jf-go" disabled={busy} onClick={submit}><Icon name="send" size={22} />{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
+      <button className="btn jf-go" disabled={busy || shrinking > 0} onClick={submit}><Icon name="send" size={22} />{busy ? t('กำลังส่ง...', 'Sending...') : needVerify ? t('ส่งใบสมัคร แล้วไปยืนยันตัวตน', 'Send and verify identity') : t('ส่งใบสมัคร', 'Send application')}</button>
       </>}
     </div>
   );

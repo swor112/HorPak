@@ -73,9 +73,9 @@ export const getServiceCategoriesSafe = () => getServiceCategories().catch(() =>
 
 /** พาร์ทเนอร์บริการเสริมที่เปิดแสดง · 60 วินาที */
 export const getServicePartners = unstable_cache(
-  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active')
+  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,shop_photo,work_photos')
     .eq('active', true).order('sort').order('id')) as ServicePartner[] | null) ?? [],
-  ['public-service-partners'],
+  ['public-service-partners-v2'],
   { revalidate: 60, tags: ['public', 'services'] },
 );
 

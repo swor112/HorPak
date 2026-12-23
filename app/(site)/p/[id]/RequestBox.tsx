@@ -15,6 +15,8 @@ type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean; house?: boolean;
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
   fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
+  /** การจองก่อนหน้าสิ้นสุดแล้วแต่เคยโอนเงิน: ต้องขอคืน / คืนแล้ว */
+  ended?: 'claim' | 'refunded' | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
 };
 
@@ -148,9 +150,12 @@ export default function RequestBox(p: Props) {
     </div>
   );
 
-  const expiredNote = r?.status === 'expired' && (
+  const expiredNote = r?.status === 'expired' && (p.ended === 'claim' ? (
+    <div className="alert red"><b>{hx('ได้รับค่าจองแล้ว แต่ห้องนี้ไม่ว่างแล้ว', 'We received your fee, but this room is no longer available', 'ได้รับค่าจองแล้ว แต่บ้านหลังนี้ไม่ว่างแล้ว', 'We received your fee, but this house is no longer available')}</b><br />
+      <Link href={`/support?pay=${p.paidId}#refund`}>{t('กดขอคืนเงินเต็มจำนวน', 'Request a full refund')}</Link></div>
+  ) : p.ended === 'refunded' ? <div className="alert ok">{t('การจองก่อนหน้าสิ้นสุดแล้ว และคืนค่าจองให้แล้ว', 'Your previous booking ended and the fee was refunded.')}</div> : (
     <div className="alert">{r.expire_reason === 'student' ? t('การจองก่อนหน้าหมดเวลาเพราะยังไม่ได้ชำระค่าจอง จองใหม่ได้', 'Your previous booking expired because the fee was not paid. You can book again.') : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจองแล้ว กดจองใหม่ได้เลย', 'The booking method changed. You can book again.') : t('การจองก่อนหน้าสิ้นสุดแล้ว', 'Your previous booking has ended.')}</div>
-  );
+  ));
   if (!p.roomAvailable || booked) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>{takenLabel}</button>{othersList}</>;
   if (p.locked) return <>{expiredNote}{lockedNote}{othersList}</>;
   if (p.banned) return <>{expiredNote}<div className="alert red">{t('บัญชีถูกระงับ จองไม่ได้', 'Account suspended, booking unavailable.')} <Link href="/support">{t('คุยกับทีมงาน', 'Talk to our team')}</Link></div></>;

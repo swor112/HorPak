@@ -100,6 +100,12 @@ export const refundClosed = (reqStatus: string | null | undefined, paidAt: strin
   return d !== null && now > d;
 };
 
+/** การจองที่สิ้นสุด (expired) แต่ผู้จองโอนเงินแล้ว: 'claim' = ยังไม่ได้เงินคืน ต้องกดขอคืน · 'refunded' = คืนครบแล้ว · null = ไม่เคยจ่าย
+ *  เช่น โอนช้าแล้วห้องถูกคนอื่นจองไป (expire_reason ยังเป็น 'student') ห้ามบอกว่า "ไม่ได้ชำระ" */
+export type PaidInfo = { amount: number; refunded_amount: number | null };
+export const endedPaid = (reqStatus: string | null | undefined, pay: PaidInfo | null | undefined): 'claim' | 'refunded' | null =>
+  reqStatus !== 'expired' || !pay ? null : (pay.refunded_amount ?? 0) >= pay.amount ? 'refunded' : 'claim';
+
 /** แถวประวัติสถานะห้อง (room_status_log) */
 export type RoomLog = {
   id: number; room_id: number | null; post_id: number | null; room_no: string | null; old_status: string; new_status: string;

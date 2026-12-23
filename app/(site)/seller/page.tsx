@@ -82,8 +82,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
           ? `Bookers pay the site a ${pct(s.booking_rate)}% booking fee of the ${tab === 'resale' ? 'lease price' : 'deposit'}, and the room shows "Reserved" right away. The booker sees your phone and LINE, and you see theirs.`
           : `ผู้จองชำระค่าจอง ${pct(s.booking_rate)}% ของ${tab === 'resale' ? 'มูลค่าสัญญา' : 'เงินประกัน'}ให้เว็บ แล้วห้องขึ้น "ติดจอง" ทันที ผู้จองเห็นเบอร์และ LINE ของคุณเพื่อติดต่อ และคุณเห็นของผู้จองเช่นกัน`}</p>
         <p className="note">{lang === 'en'
-          ? `After ${s.reserve_hold_h} h reserved with no refund request, the room switches to "Taken" automatically · you can change room status any time (Available / Reserved / Taken) · bookers are told the fee comes off the ${tab === 'resale' ? 'lease price' : 'rent'}; check their booking code when you get paid · if the room fills while someone has booked, you tell the customer and the fee is refunded in full`
-          : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · เปลี่ยนสถานะห้องเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ห้องเต็มขณะมีผู้จอง ระบบให้คุณแจ้งลูกค้าแล้วคืนค่าจองให้ลูกค้าเต็มจำนวน`}</p>
+          ? `After ${s.reserve_hold_h} h reserved with no refund request, the room switches to "Taken" automatically · rooms without a booking can change status any time (Available / Reserved / Taken); booked rooms can change after ${s.reserve_hold_h} h · bookers are told the fee comes off the ${tab === 'resale' ? 'lease price' : 'rent'}; check their booking code when you get paid · if a booked room is not actually available, tell the customer to request a full refund on their bookings page`
+          : `ติดจองครบ ${s.reserve_hold_h} ชม. โดยผู้จองไม่ขอคืนเงิน ระบบเปลี่ยนห้องเป็น "เต็ม" ให้เอง · ห้องที่ไม่มีผู้จองเปลี่ยนสถานะเองได้ทุกเมื่อ (ว่าง / ติดจอง / เต็ม) ห้องที่มีผู้จองเปลี่ยนได้หลังครบ ${s.reserve_hold_h} ชม. · ผู้จองได้รับแจ้งว่ายอดค่าจองใช้ลด${tab === 'resale' ? 'ค่าสัญญา' : 'ค่าห้อง'}ได้ ดูรหัสการจองตอนรับเงิน · ถ้าห้องที่มีผู้จองไม่ว่างจริง แจ้งลูกค้าให้กดขอคืนเงินเต็มจำนวนที่หน้าการจองของฉัน`}</p>
       </div>
 
       <div className="box"><h2>{tab === 'resale' ? t('ประกาศขายต่อ', 'Lease listings') : t('ประกาศหอพัก/บ้านเช่า', 'Dorm & house listings')} ({posts.length})</h2>
@@ -98,14 +98,14 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <RpcButton fn="close_post" args={{ p_post_id: p.id }} label={p.kind === 'resale' ? t('มีคนรับช่วงแล้ว', 'Lease taken over') : t('ปิดประกาศ', 'Close listing')} confirm={t('ปิดประกาศนี้? การจองที่ยังไม่ชำระจะหมดอายุ', 'Close this listing? Unpaid bookings will expire.')} />
               </div>
             </div>
-            <table className="rooms-t" style={{ marginTop: 8 }}><tbody>
+            <div className="tscroll"><table className="rooms-t" style={{ marginTop: 8 }}><tbody>
               {p.rooms.map((r) => (
                 <tr key={r.id}><td>{p.kind === 'house' ? t('หลัง', 'House') : t('ห้อง', 'Room')} {r.room_no}</td><td>{ac(r.is_air)} {p.kind === 'house' ? t(`${r.floor} ชั้น`, `${r.floor} storey${r.floor === 1 ? '' : 's'}`) : <>{t('ชั้น', 'floor')} {r.floor}</>}</td><td>{baht(roomPrice(p, r))} {t('บ.', '฿')}</td>
                   <td>{openBy.has(r.id) ? <span className="note">{t('จองโดย', 'Booked by')} {khun(openBy.get(r.id)!.nickname)}</span> : lockedSet.has(r.id) ? <span className="pill lockp">{t('มีคนกำลังชำระค่าจอง', 'Someone is paying the fee')}</span> : null}</td>
                   <td><RoomStatusControl roomId={r.id} roomNo={r.room_no} status={r.status} holdH={s.reserve_hold_h} house={p.kind === 'house'} reservedAt={r.reserved_at}
                     booking={openBy.has(r.id) ? { id: openBy.get(r.id)!.id, nickname: openBy.get(r.id)!.nickname, fee: openBy.get(r.id)!.student_fee } : null} /></td></tr>
               ))}
-            </tbody></table>
+            </tbody></table></div>
           </div>
         ))}
       </div>

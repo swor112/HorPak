@@ -30,7 +30,7 @@ export default function BookingBar({ items }: { items: HoldItem[] }) {
           <b>{t('ส่งสลิปแล้ว รอทีมงานตรวจ', 'Slip sent, our team is checking it')}</b>
           <span>{it.label} · {t('ห้องยังล็อกไว้ให้คุณ', 'the room stays held for you')}</span>
         </> : left > 0 ? <>
-          <b>{t('กำลังจอง', 'Booking in progress')} · {t('เหลือเวลาชำระ', 'time left to pay')} <span className="hold-clock">{mmss(left)}</span> {t('นาที', 'min')}</b>
+          <b>{t('กำลังจอง', 'Booking in progress')} · {t('เหลือเวลาชำระ', 'time left to pay')} <span className="hold-clock" suppressHydrationWarning>{mmss(left)}</span> {t('นาที', 'min')}</b>
           <span>{it.label}</span>
         </> : <>
           <b>{t('หมดเวลาล็อกห้องแล้ว', 'The room hold has expired')}</b>

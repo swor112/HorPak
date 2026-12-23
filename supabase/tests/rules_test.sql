@@ -1972,5 +1972,81 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[106] สลิปซ้ำ (แอดมินตรวจเอง): ไฟล์เดียวกันหรือเลขอ้างอิงเดียวกันอนุมัติซ้ำไม่ได้ · ปฏิเสธได้ · ปลอม slip_hash ไม่ได้ ✓' else E'\n[106] FAIL' || bad end;
 
+  -- [107] รูปพาร์ทเนอร์ (20261223000001): อัปโหลดก่อนยืนยันตัวตนได้เฉพาะชื่อ partner-* ของตัวเอง ไม่เกิน 32 · รูปที่ใช้อยู่ลบเองไม่ได้ · แอดมินเอาออกได้
+  bad := '';
+  declare u7 uuid := gen_random_uuid(); u8 uuid := gen_random_uuid(); pp bigint; f text[]; k int;
+  begin
+    insert into auth.users (id, email) values (u7, 'pp107@example.test'), (u8, 'pq107@example.test');
+    update public.profiles set terms_accepted_at = now(), birth_date = '2000-01-01' where id in (u7, u8);
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    f := array(select u7 || '/partner-1734567890123-' || g || '.jpg' from generate_series(0, 4) g);
+    execute format(as_user, u7); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) select 'room-photos', x, u7 from unnest(f) x;
+    foreach tx in array array[u7 || '/12-1734567890123-0.jpg', u8 || '/partner-1734567890123-0.jpg', u7 || '/partner-1734567890123-0.svg', u7 || '/partner-x-0.jpg'] loop
+      begin insert into storage.objects (bucket_id, name, owner) values ('room-photos', tx, u7); bad := bad || ' [อัปโหลดได้: ' || tx || ']';
+      exception when others then null; end;
+    end loop;
+    begin perform public.apply_service_partner('clean', 'รูปเกิน', null, null, array['ขามเรียง'], '0811111111', null, true, null, f[1:4]); bad := bad || ' [ผลงาน 4 รูปได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'ใส่รูปผลงานได้ไม่เกิน 3%' then bad := bad || ' [4 รูป: ' || e || ']'; end if; end;
+    begin perform public.apply_service_partner('clean', 'รูปซ้ำ', null, null, array['ขามเรียง'], '0811111111', null, true, f[1], f[1:2]); bad := bad || ' [รูปซ้ำได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'รูปไม่ถูกต้อง%' then bad := bad || ' [ซ้ำ: ' || e || ']'; end if; end;
+    begin perform public.apply_service_partner('clean', 'ไม่มีไฟล์', null, null, array['ขามเรียง'], '0811111111', null, true, u7 || '/partner-1734567899999-0.jpg'); bad := bad || ' [ไฟล์ไม่มีจริงได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'รูปไม่ถูกต้อง%' then bad := bad || ' [ไม่มีไฟล์: ' || e || ']'; end if; end;
+    pp := public.apply_service_partner('clean', 'มีรูป', null, null, array['ขามเรียง'], '0811111111', null, true, f[1], f[2:4]);
+    if public.apply_service_partner('laundry', 'ไม่มีรูป', null, null, array['ขามเรียง'], '0811111111', null, true) is null then bad := bad || ' [แบบไม่มีรูปสมัครไม่ได้]'; end if;
+    delete from storage.objects where bucket_id = 'room-photos' and name = f[1]; get diagnostics k = row_count;
+    if k <> 0 then bad := bad || ' [เจ้าของลบรูปที่ใช้อยู่ได้]'; end if;
+    delete from storage.objects where bucket_id = 'room-photos' and name = f[5]; get diagnostics k = row_count;
+    if k <> 1 then bad := bad || ' [ลบรูปที่ไม่ได้ใช้ไม่ได้]'; end if;
+    insert into storage.objects (bucket_id, name, owner) select 'room-photos', u7 || '/partner-' || (1834567890123 + g) || '-0.jpg', u7 from generate_series(1, 28) g;
+    begin insert into storage.objects (bucket_id, name, owner) values ('room-photos', u7 || '/partner-1934567890123-0.jpg', u7); bad := bad || ' [เกิน 32 รูปได้]';
+    exception when others then null; end;
+    begin perform public.admin_remove_partner_photo(pp, f[1]); bad := bad || ' [ผู้ใช้เรียกเอารูปออกแบบแอดมินได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'เฉพาะแอดมิน%' then bad := bad || ' [' || e || ']'; end if; end;
+    execute 'reset role'; execute format(as_user, u8); execute 'set local role authenticated';
+    begin perform public.apply_service_partner('clean', 'ขโมยรูป', null, null, array['ขามเรียง'], '0811111111', null, true, f[1]); bad := bad || ' [ใช้รูปคนอื่นได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'รูปไม่ถูกต้อง%' then bad := bad || ' [รูปคนอื่น: ' || e || ']'; end if; end;
+    if exists (select 1 from public.service_partners where id = pp) then bad := bad || ' [เห็นใบสมัครที่รอตรวจ]'; end if;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    execute 'set local role authenticated';
+    if (select cardinality(q.work_photos) from public.admin_service_partner_accounts() q where q.id = pp) <> 3 then bad := bad || ' [แอดมินไม่เห็นรูป]'; end if;
+    if public.admin_export_user(u7) #>> '{service_partners,0,shop_photo}' is distinct from f[1] then bad := bad || ' [ไฟล์ PDPA ไม่มีข้อมูลพาร์ทเนอร์]'; end if;
+    perform public.admin_remove_partner_photo(pp, f[1]); perform public.admin_remove_partner_photo(pp, f[2]);
+    delete from storage.objects where bucket_id = 'room-photos' and name = f[1]; get diagnostics k = row_count;
+    if k <> 1 then bad := bad || ' [แอดมินลบไฟล์รูปไม่ได้]'; end if;
+    execute 'reset role';
+    if not exists (select 1 from public.service_partners where id = pp and shop_photo is null and work_photos = f[3:4]) then bad := bad || ' [เอารูปออกไม่ถูก]'; end if;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  msg := msg || case when bad = '' then E'\n[107] รูปพาร์ทเนอร์: อัปโหลดก่อนยืนยันตัวตนได้เฉพาะ partner-* ของตัวเอง ≤ 32 · ผลงาน ≤ 3 · ใช้รูปคนอื่น/รูปที่ไม่มีไม่ได้ · รูปที่ใช้อยู่เจ้าของลบไม่ได้ · แอดมินเอาออกได้ ✓' else E'\n[107] FAIL รูปพาร์ทเนอร์' || bad end;
+
+  -- [108] จำนวนคนออนไลน์
+  bad := '';
+  begin
+    delete from public.online_visitors;
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    perform set_config('request.headers', '{"cf-connecting-ip":"203.0.113.7"}', true);
+    execute 'set local role anon';
+    if public.online_ping(gen_random_uuid()) <> 1 then bad := bad || ' [คนแรกไม่ใช่ 1]'; end if;
+    if public.online_ping('00000000-0000-4000-8000-000000000001') <> 2 or public.online_ping('00000000-0000-4000-8000-000000000001') <> 2 then bad := bad || ' [คนเดิมนับซ้ำ]'; end if;
+    if public.online_ping(null) <> 2 then bad := bad || ' [null ถูกนับ]'; end if;
+    begin perform 1 from public.online_visitors; bad := bad || ' [อ่านตารางตรงได้]'; exception when insufficient_privilege then null; end;
+    perform public.online_ping(gen_random_uuid()) from generate_series(1, 150);
+    if public.online_ping(null) <> 100 then bad := bad || ' [ปั่นตัวเลขจาก IP เดียวเกิน 100 ได้]'; end if;
+    perform set_config('request.headers', '{"cf-connecting-ip":"2001:db8::1"}', true);
+    if public.online_ping(gen_random_uuid()) <> 101 then bad := bad || ' [IP อื่นถูกกันไปด้วย]'; end if;
+    perform set_config('request.headers', '{"cf-connecting-ip":"xx"}', true);
+    if public.online_ping(gen_random_uuid()) <> 102 then bad := bad || ' [IP อ่านไม่ได้แล้วพัง]'; end if;
+    execute 'reset role';
+    update public.online_visitors set seen_at = now() - interval '3 minutes' where id <> '00000000-0000-4000-8000-000000000001';
+    if public.online_ping(null) <> 1 then bad := bad || ' [คนที่ออกไปแล้วยังนับ]'; end if;
+    update public.online_visitors set seen_at = now() - interval '3 minutes';
+    if public.online_ping('00000000-0000-4000-8000-000000000001') <> 1 then bad := bad || ' [คนกลับมาไม่ถูกนับ]'; end if;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
+  end;
+  perform set_config('request.headers', '', true);
+  msg := msg || case when bad = '' then E'\n[108] จำนวนคนออนไลน์: นับถูก ไม่ซ้ำ ปั่นไม่ได้ อ่านตารางตรงไม่ได้ ✓' else E'\n[108] FAIL คนออนไลน์:' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

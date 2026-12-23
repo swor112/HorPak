@@ -116,9 +116,10 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
   const [del, setDel] = useState(false);
   const [confirm, setConfirm] = useState('');
   const [done, setDone] = useState('');
+  const [deleted, setDeleted] = useState(false);
 
   const exportData = async () => {
-    setWorking(true); setErr('');
+    setWorking(true); setErr(''); setDone('');
     const { data, error } = await sb.rpc('admin_export_user', { p_user: userId });
     setWorking(false);
     if (error) return setErr(errText(error));
@@ -140,13 +141,16 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
       try { msg = (await (error as { context?: Response }).context?.json())?.error ?? msg; } catch { /* ใช้ข้อความเดิม */ }
       return setErr(errText({ message: msg }));
     }
+    setDeleted(true);
     setDone(`ลบแล้ว: ไฟล์ ${data.files} ไฟล์, ประกาศ ${data.posts}, คำขอ ${data.requests} · รายการเงิน ${data.payments_kept_anonymous} รายการเก็บไว้ทำบัญชีโดยไม่ระบุตัวตน`);
     await refreshAll(); router.refresh();
   };
 
-  if (done) return <div className="okmsg">{done}</div>;
+  // ลบบัญชีแล้วไม่มีอะไรให้ทำต่อ · ส่งออกแล้วยังต้องกดลบต่อได้
+  if (deleted) return <div className="okmsg">{done}</div>;
   return (
     <div className="case-act">
+      {done && <div className="okmsg" role="status">{done}</div>}
       <div className="adm-act">
         <button className="btn sec" disabled={busy || working} onClick={exportData}>{working && !del ? 'กำลังเตรียมไฟล์...' : 'ส่งออกข้อมูล (JSON)'}</button>
         {!isAdmin && !isSelf && <button className="btn sec" onClick={() => setDel(!del)}>ลบข้อมูลทั้งหมด</button>}

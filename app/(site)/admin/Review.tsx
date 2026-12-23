@@ -64,7 +64,9 @@ export function PaymentReview({ id, dups = [], noFile = false }: { id: number; d
       p_id: id, p_approve: approve, p_reason: approve ? null : reason.trim(), p_trans_ref: approve ? tref.trim() || null : null,
     });
     setBusy(false);
-    if (error) setErr(errText(error)); else router.refresh();
+    if (error) return setErr(errText(error));
+    // อนุมัติ = ห้องขึ้น "ติดจอง" ต้องล้างแคชให้ทุกคนเห็นทันที
+    await refreshAll(); router.refresh();
   };
   return (
     <div style={{ display: 'grid', gap: 8 }}>

@@ -5,7 +5,7 @@ import { baht, bookingFee, pct, type Post, type RequestRow, type Room, type Sett
 import BookingPay from '@/components/site/BookingPay';
 import { getT } from '@/lib/i18n-server';
 import { fixed, fmtTimeL } from '@/lib/i18n';
-import { refundClosed, refundDeadline } from '@/lib/moderation';
+import { endedPaid, refundClosed, refundDeadline, type PaidInfo } from '@/lib/moderation';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export default async function MinePage() {
   const [{ data }, { data: st }, { data: pays }] = await Promise.all([
     sb.from('requests').select('*,rooms(*,posts(id,kind,dorm_name,owner_id,poster_name))').eq('student_id', user.id).order('created_at', { ascending: false }),
     sb.from('app_settings').select('*').single(),
-    sb.from('payments').select('id,request_id,status,reviewed_at').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
+    sb.from('payments').select('id,request_id,status,reviewed_at,amount,refunded_amount').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
   ]);
   const s = st as Settings;
   const rows = (data ?? []) as unknown as Row[];
@@ -27,7 +27,8 @@ export default async function MinePage() {
   // รายการชำระที่สำเร็จของแต่ละการจอง → ปุ่มขอคืนเงินเปิดฟอร์มพร้อมเลือกรายการนี้ไว้ให้
   const paidOf = new Map<number, number>();
   const paidAt = new Map<number, string>();
-  for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) { paidOf.set(x.request_id, x.id); if (x.reviewed_at) paidAt.set(x.request_id, x.reviewed_at); }
+  const payOf = new Map<number, PaidInfo>();
+  for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) { paidOf.set(x.request_id, x.id); payOf.set(x.request_id, x); if (x.reviewed_at) paidAt.set(x.request_id, x.reviewed_at); }
   const hold = Number(s.reserve_hold_h) || 72;
   const active = rows.filter((r) => r.status === 'stpay').length;
 
@@ -35,7 +36,9 @@ export default async function MinePage() {
     wait: <span className="pill">{t('วิธีจองแบบเก่า ปิดแล้ว จองใหม่ได้', 'Old booking method closed. You can book again.')}</span>,
     stpay: <span className="pill lockp">{t('ล็อกห้องไว้ให้ ชำระค่าจองภายใน', 'Room held for you. Pay the booking fee by')} {r.student_deadline && fmtTime(r.student_deadline)}</span>,
     open: <span className="pill resv">{t('ติดจอง · กด "ดูห้อง" เพื่อดูเบอร์และ LINE เจ้าของโพสต์', 'Reserved · tap "View room" for the poster\'s phone and LINE')}</span>,
-    expired: <span className="pill">{r.discount_code ? t('ห้องไม่ว่างแล้ว · กดขอคืนค่าจองเต็มจำนวนได้', 'Room no longer available · request your full refund') : r.expire_reason === 'student' ? t('ไม่ได้ชำระค่าจองทันเวลา', 'Booking fee not paid in time') : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจอง จองใหม่ได้', 'Booking method changed. You can book again.') : t('ประกาศปิดแล้ว', 'Listing closed')}</span>,
+    expired: endedPaid(r.status, payOf.get(r.id)) === 'refunded'
+      ? <span className="pill ok">{t(`คืนค่าจองแล้ว ${baht(payOf.get(r.id)!.amount)} บาท`, `฿${baht(payOf.get(r.id)!.amount)} booking fee refunded`)}</span>
+      : <span className="pill">{r.discount_code || endedPaid(r.status, payOf.get(r.id)) ? t('ห้องไม่ว่างแล้ว · กดขอคืนค่าจองเต็มจำนวนได้', 'Room no longer available · request your full refund') : r.expire_reason === 'student' ? t('ไม่ได้ชำระค่าจองทันเวลา', 'Booking fee not paid in time') : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจอง จองใหม่ได้', 'Booking method changed. You can book again.') : t('ประกาศปิดแล้ว', 'Listing closed')}</span>,
     done: <span className="pill ok">{t('ได้ห้องแล้ว · การจองสำเร็จ', 'Got the room · booking completed')}</span>,
     cancelled: <span className="pill">{t('ยกเลิกแล้ว', 'Cancelled')} ({fixed(lang, r.cancel_reason)})</span>,
   })[r.status];
@@ -67,7 +70,7 @@ export default async function MinePage() {
                 <Link className={r.status === 'open' ? 'btn' : 'btn sec'} href={`/p/${post.id}?room=${r.room_id}`}>{r.status === 'open' ? t('ดูเบอร์และ LINE เจ้าของโพสต์', 'Poster phone & LINE') : hs ? t('ดูบ้าน', 'View house') : t('ดูห้อง', 'View room')}</Link>
                 {/* รีวิวติดตัวผู้ลงประกาศ ไปรีวิวที่หน้าโปรไฟล์ (ประกาศปิดไปแล้วก็ยังรีวิวได้) */}
                 {r.discount_code && <Link className="btn sec" href={`/u/${post.owner_id}#reviews`}>★ {t(`รีวิว${post.poster_name}`, `Review ${post.poster_name}`)}</Link>}
-                {paidOf.has(r.id) && (refundClosed(r.status, paidAt.get(r.id), hold)
+                {paidOf.has(r.id) && (refundClosed(r.status, paidAt.get(r.id), hold) || endedPaid(r.status, payOf.get(r.id)) === 'refunded'
                   ? <Link className="btn sec" href={`/support?pay=${paidOf.get(r.id)}#refund`}>{t('แจ้งปัญหา', 'Report a problem')}</Link>
                   : <Link className="btn sec refund-b" href={`/support?pay=${paidOf.get(r.id)}#refund`}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>)}
               </div>
