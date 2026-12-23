@@ -353,6 +353,9 @@ a.btn{text-decoration:none}
 .rstat button.on.available{background:var(--okbg);color:var(--ok);font-weight:600}
 .rstat button.on.reserved{background:var(--warnbg);color:var(--warn);font-weight:600}
 .rstat button.on.rented{background:light-dark(#fdecec,#3a1717);color:light-dark(#c62828,#ff8a80);font-weight:600}
+/* ตารางห้องในหน้า "ประกาศของฉัน": จอแคบลดระยะห่าง ถ้ายังไม่พอให้เลื่อนในตาราง ไม่ดันทั้งหน้าให้ล้น */
+.tscroll{overflow-x:auto}
+@media (max-width:480px){.tscroll .rooms-t td{padding:10px 4px}.tscroll .rstat button{padding:5px 6px}}
 .pill.resv{background:var(--warnbg);color:var(--warn)}
 
 /* ---------- แอนิเมชันเล็กๆ (ปิดเองเมื่อผู้ใช้ตั้งค่าลดการเคลื่อนไหว ดู prefers-reduced-motion ด้านบน) ---------- */

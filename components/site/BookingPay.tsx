@@ -141,9 +141,9 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
     <div className="box paybox" style={{ marginTop: 8 }}>
       <h3 style={{ margin: 0 }}>{t('ชำระค่าจอง', 'Pay booking fee')}</h3>
       <div className="amt">{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</div>
-      <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{resale ? t('3% ของมูลค่าสัญญา', '3% of the lease price') : t('3% ของเงินประกัน', '3% of the deposit')} · {t('ยอดล็อกไว้แล้ว', 'amount locked')}</p>
+      <p className="note" style={{ textAlign: 'center', marginTop: 0 }}>{resale ? t('คิดจากมูลค่าสัญญา', 'Based on the lease price') : t('คิดจากเงินประกัน', 'Based on the deposit')} · {t('ยอดล็อกไว้แล้ว', 'amount locked')}</p>
       {left > 0
-        ? <div className="alert lock-a" style={{ textAlign: 'center' }}>{house ? t('ล็อกบ้านไว้ให้คุณ ชำระภายใน', 'House held for you. Pay within') : t('ล็อกห้องไว้ให้คุณ ชำระภายใน', 'Room held for you. Pay within')} <b>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
+        ? <div className="alert lock-a" style={{ textAlign: 'center' }}>{house ? t('ล็อกบ้านไว้ให้คุณ ชำระภายใน', 'House held for you. Pay within') : t('ล็อกห้องไว้ให้คุณ ชำระภายใน', 'Room held for you. Pay within')} <b suppressHydrationWarning>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
         : <div className="alert red" style={{ textAlign: 'center' }}>{house ? t('หมดเวลาล็อกบ้านแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย บ้านยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the house if it is still free, otherwise you can request a full refund.') : t('หมดเวลาล็อกห้องแล้ว ถ้าโอนไปแล้วแนบสลิปได้เลย ห้องยังว่างระบบจะจองให้ ถ้าไม่ว่างกดขอคืนเงินเต็มจำนวนได้', 'The hold has expired. If you already paid, attach your slip: we book the room if it is still free, otherwise you can request a full refund.')}</div>}
       <PromptPayQR amount={amount} />
       <p className="note" style={{ textAlign: 'center' }}>

@@ -121,7 +121,7 @@ export default function Overview({ d, active }: { d: Dash; active?: Active | nul
         <div className="box"><h2>รายได้รายวัน</h2><DailyBars rows={d.daily} field="revenue" unit="บาท" money /></div>
         <div className="box"><h2>รายได้แยกตามประเภท</h2>
           <Rows rows={[
-            ['ค่าจองห้อง 3%', `${baht(d.revenue.booking_fee)} บาท`],
+            ['ค่าจองห้อง', `${baht(d.revenue.booking_fee)} บาท`],
             ...(d.revenue.legacy ? [['ค่าบริการแบบเก่า (ยกเลิกแล้ว)', `${baht(d.revenue.legacy)} บาท`] as [string, string]] : []),
             ['สลิปที่อนุมัติในช่วงนี้', `${d.revenue.count} ใบ (ระบบตรวจอัตโนมัติ ${d.revenue.auto} ใบ)`],
             ['สลิปที่ไม่อนุมัติในช่วงนี้', `${d.payments.rejected} ใบ`],

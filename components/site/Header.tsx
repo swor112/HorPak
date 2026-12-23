@@ -58,7 +58,7 @@ export default async function Header() {
           {user && <Link href="/saved" className="iconlink fav-l" title={t('ที่ถูกใจ', 'Saved')}><Icon name="heart" /><span>{t('ที่ถูกใจ', 'Saved')}</span></Link>}
           {user && <Link href="/mine" className="iconlink" title={t('การจองของฉัน', 'My bookings')}><Icon name="calendar" /><span>{t('การจองของฉัน', 'My bookings')}</span></Link>}
           {seller && <Link href="/seller" className="iconlink" title={t('ประกาศของฉัน', 'My listings')}><Icon name="list" /><span>{t('ประกาศของฉัน', 'My listings')}</span></Link>}
-          {!banned && <Link href="/post/new" className="cta2"><Icon name="plus" size={16} /><span>{t('ลงประกาศ', 'Post')}</span></Link>}
+          {!banned && <Link href="/post/new" className="cta2" aria-label={t('ลงประกาศ', 'Post')}><Icon name="plus" size={16} /><span>{t('ลงประกาศ', 'Post')}</span></Link>}
           {user ? (
             <details className="acct">
               <summary aria-label={t('เมนูบัญชี', 'Account menu')}><span className="ava"><Icon name="user" size={17} /></span><span className="acct-t">{t('บัญชี', 'Account')}</span></summary>
