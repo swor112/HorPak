@@ -15,13 +15,18 @@ type Msg = { id: number; from_admin: boolean; body: string; created_at: string }
 /** ขอความช่วยเหลือ: แชทกับแอดมิน · บัญชีที่ถูกระงับก็ใช้ได้ */
 function SupportInner() {
   const router = useRouter();
-  const payParam = Number(useSearchParams().get('pay')) || null;
+  const params = useSearchParams();
+  const payParam = Number(params.get('pay')) || null;
+  // มาจากปุ่ม "ขอค่าเสียเวลา" ในประกาศของฉัน: ร่างข้อความพร้อมรหัสการจองไว้ให้ ผู้ใช้กดส่งเอง
+  const claim = (params.get('nocontact') ?? '').replace(/[^\w-]/g, '').slice(0, 30);
   const sb = useMemo(() => createClient(), []);
   const { lang, t } = useT();
   const [uid, setUid] = useState<string | null>(null);
   const [banned, setBanned] = useState<{ reason: string | null } | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (claim ? t(
+    `ขอรับค่าเสียเวลา ติดต่อลูกค้าไม่ได้\nรหัสการจอง: ${claim}\nวันเวลาที่โทร/ทัก LINE: \nพร้อมเพย์หรือเลขบัญชีรับเงิน (ชื่อบัญชี): `,
+    `Claim: could not reach the booker\nBooking code: ${claim}\nWhen I called/messaged: \nPromptPay or bank account (name): `) : ''));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -62,7 +67,7 @@ function SupportInner() {
       <p className="note" style={{ marginBottom: 12 }}>{t('เรื่องจ่ายเงิน ขอเงินคืน เจอประกาศปลอม หรือบัญชีโดนระงับ พิมพ์บอกได้เลย ทีมงานตอบภายใน 24 ชม.', 'Payments, refunds, fake listings or a suspended account: just write to us. We reply within 24 hours.')}<br />{t('หรือส่งอีเมลถึงทีมงาน', 'Or email our team at')} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       {banned && <div className="alert red"><b>{t('บัญชีถูกระงับ', 'Account suspended')}</b> ({banned.reason})<br />{t('ถ้าคิดว่าเข้าใจผิด เล่าให้ทีมงานฟังตรงนี้ได้', 'If you think this is a mistake, tell us here.')}</div>}
       <Disputes uid={uid} preselect={payParam} />
-      <div className="box">
+      <div className="box" id="msg">
         <h2>{t('ข้อความ', 'Messages')}</h2>
         <div className="chat">
           {msgs.length === 0 && <p className="note">{t('ยังไม่มีข้อความ', 'No messages yet')}</p>}

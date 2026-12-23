@@ -5,8 +5,10 @@ import { POST_SELECT, baht, pct, roomPrice, type Post, type RequestRow, type Set
 import RpcButton from '@/components/site/RpcButton';
 import ContactReveal from '@/components/site/ContactReveal';
 import RoomStatusControl from '@/components/site/RoomStatusControl';
+import NoContactNotice from '@/components/site/NoContactNotice';
 import ConfirmStatusBox from '@/components/site/ConfirmStatusBox';
 import { CONFIRM_DAYS_DEFAULT, confirmState } from '@/lib/confirm';
+import { claimOpen } from '@/lib/no-contact';
 import { getT } from '@/lib/i18n-server';
 import { fixed, fmtTimeL } from '@/lib/i18n';
 
@@ -108,6 +110,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
         ))}
       </div>
 
+      <NoContactNotice holdH={s.reserve_hold_h} lang={lang} />
+
       <div className="box"><h2>{t('การจอง', 'Bookings')}</h2>
         <p className="note" style={{ marginTop: -6 }}>{t('ผู้จองชำระค่าจองแล้ว ห้องขึ้นติดจอง ทั้งสองฝ่ายเห็นเบอร์และ LINE ของกัน', 'Once the booker pays, the room is reserved and you both see each other\'s phone and LINE.')}</p>
         {reqs.length === 0 && <p className="note">{t('ยังไม่มีการจอง', 'No bookings yet')}</p>}
@@ -126,6 +130,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 {q.status === 'done' && <span className="pill ok">{t('การจองสำเร็จ · ผู้จองได้ห้องแล้ว', 'Completed · booker got the room')}</span>}
                 {q.status === 'cancelled' && <span className="pill">{t('ผู้จองยกเลิก', 'Cancelled by booker')} · {fixed(lang, q.cancel_reason)}</span>}
               </div>
+              {q.status === 'done' && q.discount_code && claimOpen(q.created_at, s.reserve_hold_h) && (
+                <Link className="btn sec" style={{ marginTop: 8 }} href={`/support?nocontact=${encodeURIComponent(q.discount_code)}#msg`}>{t('ติดต่อลูกค้าไม่ได้ · ขอค่าเสียเวลา', "Couldn't reach the booker · claim compensation")}</Link>
+              )}
               {q.status === 'open' && <>
                 <div className="perk" style={{ margin: '8px 0' }}>{t('รหัสการจอง', 'Booking code')} <b>{q.discount_code}</b> · {t(`ผู้จองชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว ใช้ลด${item}ให้ผู้จองตอนรับเงิน`, `the booker paid a ฿${baht(q.student_fee)} fee; deduct it from the ${item} when you get paid`)}</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
