@@ -7,6 +7,7 @@ import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
 import { activeCategories, catName, catOf, ownerOk, type ServiceCategory, type ServiceKey } from '@/lib/services';
+import PartnerPhotos from '@/components/site/PartnerPhotos';
 import ServiceCategoryAdmin from './ServiceCategoryAdmin';
 
 /** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
@@ -16,6 +17,7 @@ export type PartnerAccount = {
   review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; reviewed_at: string | null;
   owner_id: string | null; verified_name: string | null; verify_status: string | null; banned: boolean | null;
   owner_phone: string | null; owner_line: string | null; verified_at: string | null;
+  shop_photo: string | null; work_photos: string[] | null;
 };
 export type SignupConfig = { open: boolean; services: string[]; zones: string[] };
 
@@ -88,10 +90,22 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
     if (!window.confirm(`ลบ "${p.name}" ออกถาวร? (พาร์ทเนอร์สมัครใหม่ได้)`)) return;
     setBusy(true); setErr('');
     const { error } = await sb.rpc('admin_delete_service_partner', { p_id: p.id });
+    const pics = [p.shop_photo, ...(p.work_photos ?? [])].filter((x): x is string => !!x);
+    if (!error && pics.length) await sb.storage.from('room-photos').remove(pics);
     setBusy(false);
     if (error) return setErr(errText(error));
     setView(null);
     await done();
+  };
+  const delPhoto = async (p: PartnerAccount, path: string) => {
+    if (!window.confirm('เอารูปนี้ออกถาวร?')) return;
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc('admin_remove_partner_photo', { p_id: p.id, p_path: path });
+    const gone = error ? null : await sb.storage.from('room-photos').remove([path]);
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    await done();
+    if (gone && (gone.error || !gone.data?.length)) setErr('เอารูปออกจากหน้าเว็บแล้ว แต่ลบไฟล์ไม่สำเร็จ แจ้งผู้ดูแลระบบ');
   };
   const savePrice = async (p: PartnerAccount) => {
     setBusy(true); setErr('');
@@ -184,6 +198,8 @@ export default function ServiceAdmin({ items, signup, cats }: { items: PartnerAc
             <div className="row"><span>ยินยอมแสดงข้อมูล</span><span>{cur.consent_at ? fmtTime(cur.consent_at) : 'ยังไม่ยินยอม'}</span></div>
             <div className="row"><span>สมัครเมื่อ</span><span>{cur.applied_at ? fmtTime(cur.applied_at) : '-'}</span></div>
           </div>
+          <h4 style={{ margin: '12px 0 4px' }}>รูปที่ลูกค้าจะเห็น</h4>
+          {cur.shop_photo || cur.work_photos?.length ? <PartnerPhotos name={cur.name} shop={cur.shop_photo} work={cur.work_photos} busy={busy} onRemove={(x) => delPhoto(cur, x)} /> : <p className="note">ไม่ได้แนบรูป</p>}
           <h4 style={{ margin: '12px 0 4px' }}>บัญชีผู้สมัคร</h4>
           <div className="lock open svc-review">
             <div className="row"><span>ยืนยันตัวตน</span><span className={`pill ${ownerOk(cur) ? 'ok' : 'red'}`}>{ownerLabel(cur)}</span></div>

@@ -22,6 +22,7 @@ import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
 import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
+import PartnerPhotos from '@/components/site/PartnerPhotos';
 import { TERMS_DEFAULT } from '@/lib/terms-default';
 import Overview, { PERIODS, type Active, type Dash } from './Overview';
 import { DEFAULT_THEME, type SiteTheme } from '@/lib/theme';
@@ -281,6 +282,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <div className="row"><span>ราคา</span><span>{p.price_text ?? '-'}</span></div>
                 <div className="row"><span>เบอร์ / LINE ที่แสดง</span><span>{p.phone ?? '-'} / {p.line_id ?? '-'}</span></div>
                 <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{p.detail ?? '-'}</span></div>
+                <div style={{ marginTop: 8 }}><b style={{ fontSize: 14 }}>รูปหน้าร้าน/ผลงานที่ลูกค้าจะเห็น</b>
+                  {p.shop_photo || p.work_photos?.length ? <><PartnerPhotos name={p.name} shop={p.shop_photo} work={p.work_photos} /><p className="note" style={{ margin: 0 }}>เอารูปที่ไม่เหมาะออกได้ที่ <a href="/admin?tab=services">แท็บบริการเสริม</a></p></> : <p className="note" style={{ margin: 0 }}>ไม่ได้แนบรูป</p>}</div>
               </div>
             ))}
             <b style={{ fontSize: 14 }}>เช็กก่อนอนุมัติ</b>

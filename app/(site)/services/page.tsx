@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PartnerPhotos from '@/components/site/PartnerPhotos';
 import Icon from '@/components/site/Icon';
 import { getT } from '@/lib/i18n-server';
 import { AREAS } from '@/lib/config';
@@ -77,6 +78,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
               <div><h3>{p.name}</h3><span className="pill">{name(p.service)}</span><span className="svc-ok"><Icon name="shield" size={14} />{t('ยืนยันตัวตนแล้ว', 'ID verified')}</span></div>
             </div>
             {p.detail && <p className="svc-d">{p.detail}</p>}
+            <PartnerPhotos name={p.name} shop={p.shop_photo} work={p.work_photos} />
             <div className="facts">
               {(p.price_text || catPriceText(catOf(cats, p.service), lang)) && <span><i>{t('ราคา', 'Price')}</i> {p.price_text || catPriceText(catOf(cats, p.service), lang)}</span>}
               <span><i>{t('โซนที่ให้บริการ', 'Serves')}</i> {(p.zones ?? []).map((z) => place(lang, z)).join(', ')}</span>

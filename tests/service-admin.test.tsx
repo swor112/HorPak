@@ -51,7 +51,7 @@ const row = (o: Partial<PartnerAccount> = {}): PartnerAccount => ({
   id: 7, service: 'clean', name: 'แม่บ้านพี่นุ่น', detail: 'ทำความสะอาด', price_text: '300 บาท', zones: ['ท่าขอนยาง', 'หน้าป้าย'],
   phone: '0812345678', line_id: '@nun', sort: 100, active: false, consent_at: '2026-12-01T03:00:00Z', applied_at: '2026-12-01T03:00:00Z',
   review_status: 'pending', reject_reason: null, reviewed_at: null,
-  owner_id: 'u-1', verified_name: 'นุ่น ใจดี', verify_status: 'approved', banned: false, owner_phone: '0812345678', owner_line: '@nun', verified_at: '2026-11-30T03:00:00Z',
+  owner_id: 'u-1', verified_name: 'นุ่น ใจดี', verify_status: 'approved', banned: false, owner_phone: '0812345678', owner_line: '@nun', verified_at: '2026-11-30T03:00:00Z', shop_photo: null, work_photos: [],
   ...o,
 });
 

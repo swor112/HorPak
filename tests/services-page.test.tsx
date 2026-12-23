@@ -28,7 +28,7 @@ import ServicesPage from '@/app/(site)/services/page';
 import { DEFAULT_CATEGORIES } from '@/lib/services';
 
 const P = (id: number, service: ServicePartner['service'], name: string, zones: string[]): ServicePartner => ({
-  id, service, name, detail: null, price_text: null, zones, phone: '0812345678', line_id: null, sort: id, active: true,
+  id, service, name, detail: null, price_text: null, zones, phone: '0812345678', line_id: null, sort: id, active: true, shop_photo: null, work_photos: [],
 });
 
 const render = async (q: { type?: string; zone?: string } = {}) => {
