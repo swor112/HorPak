@@ -2057,5 +2057,16 @@ begin
   perform set_config('request.headers', '', true);
   msg := msg || case when bad = '' then E'\n[108] จำนวนคนออนไลน์: นับถูก ไม่ซ้ำ ปั่นไม่ได้ อ่านตารางตรงไม่ได้ ✓' else E'\n[108] FAIL คนออนไลน์:' || bad end;
 
+  -- [109] กดพร้อมกัน: คำสั่งที่มีเพดานต้องเข้าคิวต่อผู้ใช้ และตารางกันแถวรอตรวจซ้ำ
+  bad := '';
+  select coalesce(string_agg(' [' || x || ' ไม่เข้าคิว]', ''), '') into bad
+  from unnest(array['create_request', 'submit_payment', 'submit_verification', 'apply_service_partner', 'open_dispute',
+    'report_post', 'guard_support_rate', 'guard_favorites_limit', 'guard_photo_insert']) x
+  where not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = x
+    and prosrc ~ '^\s*(declare.*?)?\nbegin\n  perform pg_advisory_xact_lock\(hashtextextended\(''horpak:user:');
+  if (select count(*) from pg_indexes where schemaname = 'public' and indexname in ('payments_one_pending', 'verifications_one_pending') and indexdef like '%UNIQUE%') <> 2 then
+    bad := bad || ' [ไม่มีตัวกันแถวซ้ำ]'; end if;
+  msg := msg || case when bad = '' then E'\n[109] กดพร้อมกัน: เข้าคิวต่อผู้ใช้ครบ กันแถวรอตรวจซ้ำ ✓' else E'\n[109] FAIL กดพร้อมกัน:' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
