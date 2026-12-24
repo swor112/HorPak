@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { timeoutFetch } from './timeout-fetch';
 
 /**
@@ -29,8 +30,8 @@ export async function createClient() {
   });
 }
 
-/** ผู้ใช้ปัจจุบัน + profile (null ถ้ายังไม่ล็อกอิน) */
-export async function getMe() {
+/** ผู้ใช้ปัจจุบัน + profile (null ถ้ายังไม่ล็อกอิน) · cache: Header กับหน้าเว็บใช้คำตอบเดียวกันต่อ 1 การเปิดหน้า */
+export const getMe = cache(async () => {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return { sb, user: null, profile: null, aal: null };
@@ -39,4 +40,4 @@ export async function getMe() {
     sb.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
   return { sb, user, profile, aal: aal?.currentLevel ?? 'aal1' };
-}
+});
