@@ -69,8 +69,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const minPrice = (x: (typeof posts)[number]) => Math.min(...x.rooms.map((r) => r.month_price)); // งบ/เรียงราคา ใช้ค่าห้องต่อเดือน ตรงกับราคาบนการ์ด
   if (f.sort === 'lo') posts.sort((a, b) => minPrice(a) - minPrice(b));
   else if (f.sort === 'hi') posts.sort((a, b) => minPrice(b) - minPrice(a));
-  // เรียงตามรีวิว = จำนวนรีวิวของผู้ลงประกาศ (เท่ากันดูคะแนนเฉลี่ย)
-  else if (f.sort === 'rev') posts.sort((a, b) => (ratings[b.p.owner_id]?.count ?? 0) - (ratings[a.p.owner_id]?.count ?? 0) || (ratings[b.p.owner_id]?.avg ?? 0) - (ratings[a.p.owner_id]?.avg ?? 0));
   else posts.sort((a, b) => +new Date(b.p.created_at) - +new Date(a.p.created_at));
 
   const kindTab = (k: string) => {

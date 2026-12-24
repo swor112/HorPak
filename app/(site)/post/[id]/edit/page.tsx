@@ -1,11 +1,12 @@
 'use client';
 
-import { use, useEffect, useMemo, useState } from 'react';
+import { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { currentUser } from '@/lib/supabase/current-user';
 import { refreshListings } from '@/lib/refresh-cache';
-import { errText, photoUrl, type Post } from '@/lib/db';
+import { errText, must, photoUrl, rowId, type Post, type Room } from '@/lib/db';
 import type { AreaKey } from '@/lib/config';
 import type { Gender } from '@/lib/amenities';
 import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } from '@/components/site/PostFields';
@@ -14,14 +15,16 @@ import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/sit
 import ConfirmNotice from '@/components/site/ConfirmNotice';
 import NoContactNotice from '@/components/site/NoContactNotice';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { cleanRoomPhotos } from '@/lib/image';
 
 const MAX_PHOTOS = 8;
+const ROOM_COLS = 'id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms';
 
 /** แก้ไขประกาศ: รายละเอียด สิ่งอำนวยความสะดวก ราคา (ถ้าไม่มีผู้สนใจค้าง) เพิ่มห้อง เพิ่ม/ลบรูป */
 export default function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const postId = Number(id);
+  const postId = rowId(id);
   const router = useRouter();
   const sb = useMemo(() => createClient(), []);
   const { lang, t: tx } = useT();
@@ -39,53 +42,54 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const [confirmDays, setConfirmDays] = useState<number | undefined>(undefined);
   const [holdH, setHoldH] = useState<number | undefined>(undefined);
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace(`/login?next=/post/${postId}/edit`);
-      setUid(user.id);
-      const { data } = await sb.from('posts')
-        .select('*,rooms(id,post_id,room_no,floor,is_air,month_price,term_price,deposit,extra_cost,ask_price,status,bedrooms),post_photos(path,sort)')
-        .eq('id', postId).maybeSingle();
-      const { data: admin } = await sb.rpc('is_admin');
-      const { data: am } = await sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key');
-      setAmenities((am as Amenity[] | null) ?? []);
-      const { data: st } = await sb.from('app_settings').select('status_confirm_days,reserve_hold_h').maybeSingle();
-      if (st) setHoldH(Number(st.reserve_hold_h) || undefined);
-      setConfirmDays((st as { status_confirm_days?: number } | null)?.status_confirm_days);
-      // เจ้าของแก้ได้ · แอดมิน (ยืนยัน 2 ชั้นแล้ว) แก้ได้ทุกโพสต์ · ฐานข้อมูลตรวจสิทธิ์ซ้ำตอนบันทึก
-      if (!data || (data.owner_id !== user.id && !admin)) return setNotFound(true);
-      setIsAdmin(!!admin && data.owner_id !== user.id);
-      const p = data as unknown as Post;
-      const roomIds = p.rooms.map((r) => r.id);
-      const { data: reqs } = roomIds.length
-        ? await sb.from('requests').select('room_id,status').in('room_id', roomIds).in('status', ['stpay', 'open'])
-        : { data: [] };
-      const locked = new Set((reqs ?? []).map((r) => r.room_id));
-      setPost(p);
-      setF({
-        area: p.area as AreaKey, zone: p.zone, dorm: p.dorm_name, mapUrl: p.map_url ?? '', dist: p.distance_text ?? '',
-        water: String(p.water_rate), elec: String(p.elec_rate), perk: p.perk ?? '', gender: (p.gender ?? 'mixed') as Gender,
-        amenities: p.amenities ?? [], amenitiesNo: p.amenities_no ?? [], description: p.description ?? '',
-      });
-      setRooms([...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true })).map((r) => ({
-        id: r.id, locked: locked.has(r.id),
-        room_no: r.room_no, floor: String(r.floor), is_air: r.is_air, month_price: String(r.month_price),
-        term_price: r.term_price ? String(r.term_price) : '', deposit: String(r.deposit), ask_price: r.ask_price ? String(r.ask_price) : '',
-        bedrooms: r.bedrooms ? String(r.bedrooms) : '',
-      })));
-      setPhotos([...p.post_photos].sort((a, b) => a.sort - b.sort));
-    })();
+  const first = useFirstLoad(async () => {
+    if (!postId) return setNotFound(true);
+    const user = await currentUser(sb);
+    if (!user) return router.replace(`/login?next=/post/${postId}/edit`);
+    const [data, admin, am, { data: st }] = await Promise.all([
+      sb.from('posts').select(`*,rooms(${ROOM_COLS}),post_photos(path,sort)`).eq('id', postId).maybeSingle(),
+      sb.rpc('is_admin'),
+      sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key'),
+      sb.from('app_settings').select('status_confirm_days,reserve_hold_h').maybeSingle(),
+    ]);
+    const p = must(data) as unknown as Post | null;
+    // เจ้าของแก้ได้ · แอดมิน (ยืนยัน 2 ชั้นแล้ว) แก้ได้ทุกโพสต์ · ฐานข้อมูลตรวจสิทธิ์ซ้ำตอนบันทึก
+    if (!p || (p.owner_id !== user.id && !must(admin))) return setNotFound(true);
+    const roomIds = p.rooms.map((r) => r.id);
+    const reqs = roomIds.length
+      ? must(await sb.from('requests').select('room_id,status').in('room_id', roomIds).in('status', ['stpay', 'open']))
+      : [];
+    const locked = new Set((reqs ?? []).map((r) => r.room_id));
+    setAmenities((must(am) as Amenity[] | null) ?? []);
+    if (st) setHoldH(Number(st.reserve_hold_h) || undefined);
+    setConfirmDays((st as { status_confirm_days?: number } | null)?.status_confirm_days);
+    setIsAdmin(p.owner_id !== user.id);
+    setPost(p);
+    setF({
+      area: p.area as AreaKey, zone: p.zone, dorm: p.dorm_name, mapUrl: p.map_url ?? '', dist: p.distance_text ?? '',
+      water: String(p.water_rate), elec: String(p.elec_rate), perk: p.perk ?? '', gender: (p.gender ?? 'mixed') as Gender,
+      amenities: p.amenities ?? [], amenitiesNo: p.amenities_no ?? [], description: p.description ?? '',
+    });
+    setRooms([...p.rooms].sort((a, b) => a.room_no.localeCompare(b.room_no, 'th', { numeric: true })).map((r) => ({
+      id: r.id, locked: locked.has(r.id),
+      room_no: r.room_no, floor: String(r.floor), is_air: r.is_air, month_price: String(r.month_price),
+      term_price: r.term_price ? String(r.term_price) : '', deposit: String(r.deposit), ask_price: r.ask_price ? String(r.ask_price) : '',
+      bedrooms: r.bedrooms ? String(r.bedrooms) : '',
+    })));
+    setPhotos([...p.post_photos].sort((a, b) => a.sort - b.sort));
+    setUid(user.id);
   }, [sb, router, postId]);
 
   if (notFound) return <div className="wrap form"><div className="alert red">{tx('ไม่พบประกาศนี้ หรือคุณไม่ใช่เจ้าของประกาศ', 'Listing not found, or you are not its owner')}</div><Link href="/seller">{tx('กลับไปประกาศของฉัน', 'Back to my listings')}</Link></div>;
-  if (!post || !f || !uid) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!post || !f || !uid) return <Loading {...first} />;
   const rs = post.kind === 'resale';
+  const back = isAdmin ? '/admin?tab=posts' : '/seller';
 
   const removePhoto = async (path: string) => {
-    if (photos.length + newPhotos.length <= 1) return setErr(tx('ต้องมีรูปอย่างน้อย 1 รูป', 'At least 1 photo is required'));
+    // รูปที่เพิ่งเลือกยังไม่ได้บันทึก จึงไม่นับ (ไม่งั้นประกาศจะไม่มีรูปเลยจนกว่าจะกดบันทึก)
+    if (photos.length <= 1) return setErr(tx('ประกาศต้องมีรูปอย่างน้อย 1 รูป ถ้าจะเปลี่ยนรูป ให้เพิ่มรูปใหม่แล้วกดบันทึกก่อน', 'A listing needs at least 1 photo. To replace it, add the new photo and save first.'));
     if (!window.confirm(tx('ลบรูปนี้?', 'Delete this photo?'))) return;
-    const { error } = await sb.from('post_photos').delete().eq('post_id', postId).eq('path', path);
+    const { error } = await sb.from('post_photos').delete().eq('post_id', post.id).eq('path', path);
     if (error) return setErr(errText(error, lang));
     await sb.storage.from('room-photos').remove([path]);
     setPhotos(photos.filter((p) => p.path !== path));
@@ -101,8 +105,9 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนบันทึกอะไร
     let clean: File[];
     try { clean = await cleanRoomPhotos(newPhotos, lang); } catch (e) { setBusy(false); return setErr(errText(e, lang)); }
+    const uploaded: string[] = [];
     try {
-      const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', postId);
+      const { error } = await sb.from('posts').update(postFieldsToRow(f, rs)).eq('id', post.id);
       if (error) throw error;
       const orig = new Map(post.rooms.map((r) => [r.id, r]));
       for (const r of rooms) {
@@ -125,8 +130,11 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             if (re) throw re;
           }
         } else {
-          const { error: ie } = await sb.from('rooms').insert({ post_id: postId, ...row });
+          const { data: added, error: ie } = await sb.from('rooms').insert({ post_id: post.id, ...row }).select(ROOM_COLS).single();
           if (ie) throw ie;
+          // จำไว้ว่าเพิ่มห้องนี้แล้ว: ถ้าขั้นต่อไปไม่สำเร็จแล้วกดบันทึกใหม่ จะได้ไม่เพิ่มซ้ำ
+          setPost((x) => x && { ...x, rooms: [...x.rooms, added as unknown as Room] });
+          setRooms((v) => v.map((x) => (!x.id && x.room_no === r.room_no ? { ...x, id: (added as unknown as Room).id } : x)));
         }
       }
       if (newPhotos.length) {
@@ -134,17 +142,19 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         const start = photos.reduce((m, p) => Math.max(m, p.sort + 1), 0);
         const rows: { post_id: number; path: string; sort: number }[] = [];
         for (const [i, file] of clean.entries()) {
-          const path = `${uid}/${postId}-${t}-${i}.jpg`;
+          const path = `${uid}/${post.id}-${t}-${i}.jpg`;
           const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
           if (up.error) throw up.error;
-          rows.push({ post_id: postId, path, sort: start + i });
+          uploaded.push(path);
+          rows.push({ post_id: post.id, path, sort: start + i });
         }
         const { error: pe } = await sb.from('post_photos').insert(rows);
         if (pe) throw pe;
       }
-      await refreshListings(); router.push(isAdmin ? '/admin?tab=posts' : '/seller?saved=1');
+      await refreshListings().catch(() => {}); router.push(isAdmin ? back : '/seller?saved=1');
       router.refresh();
     } catch (e2) {
+      if (uploaded.length) await sb.storage.from('room-photos').remove(uploaded); // รูปยังไม่เข้าประกาศ ไม่ทิ้งไฟล์ค้างไว้
       setErr(errText(e2, lang));
       setBusy(false);
     }
@@ -153,7 +163,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const room = MAX_PHOTOS - photos.length;
   return (
     <div className="wrap form">
-      <div className="crumb"><Link href="/seller">{tx('ประกาศของฉัน', 'My listings')}</Link> › {tx('แก้ไข', 'Edit')}</div>
+      <div className="crumb"><Link href={back}>{isAdmin ? tx('แอดมิน', 'Admin') : tx('ประกาศของฉัน', 'My listings')}</Link> › {tx('แก้ไข', 'Edit')}</div>
       <h1>{post.dorm_name}</h1>
       {isAdmin && <div className="alert lock-a">{tx('กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที', 'Editing someone else\'s listing as admin. Changes apply as soon as you save.')}</div>}
       <form onSubmit={save} noValidate>
@@ -181,7 +191,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         <NoContactNotice holdH={holdH} lang={lang} />
         {err && <div className="alert red">{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
-          <Link className="btn sec" href="/seller" style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>{tx('ยกเลิก', 'Cancel')}</Link>
+          <Link className="btn sec" href={back} style={{ flex: 1, justifyContent: 'center', display: 'flex' }}>{tx('ยกเลิก', 'Cancel')}</Link>
           <button className="btn" disabled={busy} style={{ flex: 2 }}>{busy ? tx('กำลังบันทึก...', 'Saving...') : tx('บันทึก', 'Save')}</button>
         </div>
       </form>

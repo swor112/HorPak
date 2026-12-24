@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { errText } from '@/lib/db';
+import { currentUser } from '@/lib/supabase/current-user';
+import { errText, must } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
 type P = {
@@ -27,20 +29,17 @@ export default function AccountPage() {
   const [err, setErr] = useState('');
   const [ok, setOk] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace('/login?next=/account');
-      setEmail(user.email ?? '');
-      const { data } = await sb.from('profiles')
-        .select('id,account_type,nickname,phone,line_id,dorm_name,verified_name,verify_status').eq('id', user.id).single();
-      const p = data as P;
-      setMe(p);
-      setF({ type: p.account_type ?? 'seeker', name: p.nickname ?? '', phone: p.phone ?? '', line: p.line_id ?? '', dorm: p.dorm_name ?? '' });
-    })();
+  const first = useFirstLoad(async () => {
+    const user = await currentUser(sb);
+    if (!user) return router.replace('/login?next=/account');
+    setEmail(user.email ?? '');
+    const p = must(await sb.from('profiles')
+      .select('id,account_type,nickname,phone,line_id,dorm_name,verified_name,verify_status').eq('id', user.id).single()) as P;
+    setMe(p);
+    setF({ type: p.account_type ?? 'seeker', name: p.nickname ?? '', phone: p.phone ?? '', line: p.line_id ?? '', dorm: p.dorm_name ?? '' });
   }, [sb, router]);
 
-  if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!me) return <Loading {...first} />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => { setF({ ...f, [k]: e.target.value }); setOk(false); setErr(''); };
   const seller = f.type === 'owner' || f.type === 'resale';
 
@@ -86,7 +85,7 @@ export default function AccountPage() {
           <label htmlFor="adorm" style={{ marginTop: 10 }}>{tx('ชื่อหอพัก/บ้านเช่า', 'Dorm or house name')}</label>
           <input id="adorm" maxLength={120} value={f.dorm} onChange={set('dorm')} />
         </>}
-        <p className="note">{seller ? tx('เบอร์และ LINE นี้คือช่องทางที่ลูกค้าจะติดต่อคุณหลังชำระค่าบริการครบ', 'Customers contact you on this phone and LINE after they pay') : tx('เบอร์และ LINE นี้ส่งให้ผู้ลงประกาศเฉพาะห้องที่คุณขอติดต่อ', 'This phone and LINE go only to posters of rooms you contact')} · {tx('ทุกการแก้ไขถูกบันทึกไว้', 'all edits are logged')}</p>
+        <p className="note">{seller ? tx('ลูกค้าติดต่อคุณทางเบอร์และ LINE นี้ หลังชำระค่าจองแล้ว', 'Customers contact you on this phone and LINE after they pay the booking fee') : tx('เบอร์และ LINE นี้ส่งให้ผู้ลงประกาศเฉพาะห้องที่คุณจองและชำระค่าจองแล้ว', 'This phone and LINE go only to posters of rooms you booked and paid for')} · {tx('ทุกการแก้ไขถูกบันทึกไว้', 'all edits are logged')}</p>
         {err && <div className="err">{err}</div>}
         {ok && <div className="okmsg">{tx('บันทึกแล้ว', 'Saved')}</div>}
         <button className="btn" disabled={busy} style={{ marginTop: 8 }}>{busy ? tx('กำลังบันทึก...', 'Saving...') : tx('บันทึก', 'Save')}</button>

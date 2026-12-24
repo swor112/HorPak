@@ -31,7 +31,7 @@ export default function ReviewReply({ reviewId, reply, replyAt, isOwner }: Props
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setEdit(false);
-    void refreshListings().finally(() => router.refresh());
+    void refreshListings().catch(() => {}).finally(() => router.refresh());
   };
 
   if (edit) return (

@@ -12,6 +12,7 @@ import { getT } from '@/lib/i18n-server';
 import TermsGate from './TermsGate';
 import BookingBar, { type HoldItem } from './BookingBar';
 import { getServiceCategoriesSafe } from '@/lib/public-cache';
+import { myBookings, type MyBooking } from '@/lib/bookings';
 
 /**
  * หัวเว็บแบบแถบลอย (กระจกโปร่ง): โลโก้ · เมนูหลักกลาง · เมนูผู้ใช้ขวา
@@ -21,24 +22,23 @@ export default async function Header() {
   const [{ sb, user, profile }, { t }, cats] = await Promise.all([getMe(), getT(), getServiceCategoriesSafe()]);
   const { data: unread } = user ? await sb.rpc('notif_unread') : { data: 0 };
   const banned = !!profile?.banned_at;
-  // แสดง "ประกาศของฉัน" ให้บัญชีผู้ลงประกาศ และบัญชีหาห้องที่มีประกาศของตัวเองแล้ว
+  // แสดง "ประกาศของฉัน" ให้บัญชีผู้ลงประกาศ และบัญชีหาห้องที่เคยลงประกาศ (ปิดไปแล้วยังเปิดกลับและดูการจองได้)
   const { count: myPosts } = user && profile?.account_type === 'seeker'
-    ? await sb.from('posts').select('id', { count: 'exact', head: true }).eq('owner_id', user.id).neq('status', 'closed')
+    ? await sb.from('posts').select('id', { count: 'exact', head: true }).eq('owner_id', user.id)
     : { count: 0 };
   const seller = !!user && (profile?.account_type !== 'seeker' || (myPosts ?? 0) > 0);
   // การจองที่ล็อกห้องไว้รอชำระ → แถบนับถอยหลังใต้หัวเว็บทุกหน้า
   let holds: HoldItem[] = [];
   if (user) {
-    const { data: rq } = await sb.from('requests').select('id,room_id,student_deadline,rooms(room_no,post_id,posts(dorm_name,kind))')
-      .eq('student_id', user.id).eq('status', 'stpay').not('student_deadline', 'is', null);
-    const list = (rq ?? []) as unknown as { id: number; room_id: number; student_deadline: string; rooms: { room_no: string; post_id: number; posts: { dorm_name: string; kind: string } } | null }[];
+    // อ่านไม่ได้ = ไม่ขึ้นแถบ (หัวเว็บต้องไม่ทำให้ทั้งหน้าล่ม)
+    const list = (await myBookings(sb, 'stpay').catch(() => [] as MyBooking[])).filter((b) => b.student_deadline);
     if (list.length) {
       const { data: pend } = await sb.from('payments').select('request_id').eq('payer_id', user.id).eq('status', 'pending').in('request_id', list.map((r) => r.id));
       const pending = new Set((pend ?? []).map((x) => x.request_id as number));
-      holds = list.filter((r) => r.rooms).map((r) => ({
-        id: r.id, deadline: r.student_deadline, pending: pending.has(r.id),
-        href: `/p/${r.rooms!.post_id}?room=${r.room_id}`,
-        label: `${r.rooms!.posts.dorm_name} ${r.rooms!.posts.kind === 'resale' ? t('(ขายต่อสัญญา)', '(lease resale)') : r.rooms!.posts.kind === 'house' ? t(`หลัง ${r.rooms!.room_no}`, `house ${r.rooms!.room_no}`) : t(`ห้อง ${r.rooms!.room_no}`, `room ${r.rooms!.room_no}`)}`,
+      holds = list.map((b) => ({
+        id: b.id, deadline: b.student_deadline!, pending: pending.has(b.id),
+        href: b.post_visible ? `/p/${b.post_id}?room=${b.room_id}` : '/mine',
+        label: `${b.dorm_name} ${b.kind === 'resale' ? t('(ขายต่อสัญญา)', '(lease resale)') : b.kind === 'house' ? t(`หลัง ${b.room_no}`, `house ${b.room_no}`) : t(`ห้อง ${b.room_no}`, `room ${b.room_no}`)}`,
       }));
     }
   }

@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { baht, errText } from '@/lib/db';
+import { baht, errText, must } from '@/lib/db';
 import { DISPUTE_EN, DSTATUS_EN, PAYKIND_EN, REFUND_REASON_EN, fmtTimeL } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
+import { useFirstLoad } from '@/components/site/FirstLoad';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, disputeFormError, isRefundReason, type DisputeKind, type RefundReason } from '@/lib/moderation';
 
 type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; reviewed_at: string; refunded_amount: number };
@@ -18,6 +19,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
   const fmtTime = (x: string) => fmtTimeL(lang, x);
   const [pays, setPays] = useState<Pay[]>([]);
   const [disps, setDisps] = useState<Disp[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(preselect !== null);
   const [pay, setPay] = useState<number | ''>(preselect ?? '');
   const [kind, setKind] = useState<DisputeKind>('refund');
@@ -29,21 +31,25 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
 
   const load = async () => {
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
-    const [{ data: p }, { data: d }, { data: st }] = await Promise.all([
+    const [pr, dr, { data: st }] = await Promise.all([
       sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').eq('is_test', false).gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
       sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,refund_reason,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
       sb.from('app_settings').select('reserve_hold_h').single(),
     ]);
     if (st?.reserve_hold_h) setHold(Number(st.reserve_hold_h));
-    setPays((p ?? []) as Pay[]);
-    setDisps((d ?? []) as Disp[]);
+    const list = (must(pr) ?? []) as Pay[];
+    setPays(list);
+    setDisps((must(dr) ?? []) as Disp[]);
+    // ลิงก์มาจากรายการที่ขอผ่านฟอร์มไม่ได้แล้ว: ไม่เลือกรายการนั้นค้างไว้
+    setPay((v) => (list.some((p) => p.id === v) ? v : ''));
+    setLoaded(true);
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, []);
+  const first = useFirstLoad(load, []);
+  const lost = loaded && preselect !== null && !pays.some((p) => p.id === preselect);
   // มาจากปุ่ม "ขอคืนเงิน": เลื่อนลงมาที่ฟอร์ม (ฟอร์มโหลดทีหลังหน้า จึงเลื่อนเองหลังโหลดเสร็จ)
   useEffect(() => {
-    if ((pays.length || disps.length) && location.hash === '#refund') document.getElementById('refund')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [pays.length, disps.length]);
+    if (loaded && location.hash === '#refund') document.getElementById('refund')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [loaded]);
 
   const active = new Set(disps.filter((d) => d.status === 'open' || d.status === 'investigating').map((d) => d.payment_id));
   const reasonLabel = (r: string | null) => (isRefundReason(r) ? (en ? REFUND_REASON_EN[r] : REFUND_REASONS[r]) : null);
@@ -62,13 +68,15 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setOpen(false); setDetail(''); setPay(''); setReason('');
-    await load();
+    await load().catch((e) => setErr(errText(e, lang)));
   };
 
-  if (!pays.length && !disps.length) return null;
+  if (first.err) return <div className="alert red" role="alert">{t('โหลดรายการชำระเงินไม่สำเร็จ', 'Could not load your payments')} · {first.err} <button type="button" className="linkbtn" onClick={first.retry}>{t('ลองใหม่', 'Try again')}</button></div>;
+  if (!loaded || (!pays.length && !disps.length && !lost)) return null;
   return (
     <div className="box" id="refund">
       <h2>{t('ปัญหาการชำระเงิน / ขอเงินคืน', 'Payment problems / refunds')}</h2>
+      {lost && <div className="alert">{t('รายการชำระนี้ขอคืนผ่านฟอร์มไม่ได้แล้ว (เกิน 60 วัน หรือเป็นรายการทดสอบ) พิมพ์บอกทีมงานในช่องข้อความด้านล่างได้เลย', 'This payment can no longer be refunded through the form (over 60 days old, or a test payment). Please message our team below.')}</div>}
       {disps.map((d) => (
         <div className="adm-row" key={d.id}>
           <div>
@@ -79,8 +87,9 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
           </div>
         </div>
       ))}
-      {!open ? (
-        pays.length > 0 && <button type="button" className="btn sec" style={{ marginTop: 10 }} onClick={() => setOpen(true)}>{t('แจ้งปัญหาใหม่', 'Report a new problem')}</button>
+      {err && !open && <div className="err">{err}</div>}
+      {!pays.length ? null : !open ? (
+        <button type="button" className="btn sec" style={{ marginTop: 10 }} onClick={() => setOpen(true)}>{t('แจ้งปัญหาใหม่', 'Report a new problem')}</button>
       ) : (
         <div style={{ marginTop: 10 }}>
           <label htmlFor="dpay">{t('รายการที่มีปัญหา (60 วันล่าสุด)', 'Payment with a problem (last 60 days)')}</label>

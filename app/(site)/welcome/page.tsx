@@ -1,11 +1,13 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { errText } from '@/lib/db';
+import { currentUser } from '@/lib/supabase/current-user';
+import { errText, must } from '@/lib/db';
 import { safeNext } from '@/lib/safe-next';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 
 type AcctType = 'seeker' | 'owner' | 'resale';
 type P = { id: string; account_type: AcctType | null; nickname: string | null; phone: string | null; line_id: string | null; dorm_name: string | null; verify_status: string; role: string };
@@ -33,30 +35,26 @@ function Welcome() {
   const dest = (t: AcctType | null, verified: string) =>
     (t === 'owner' || t === 'resale') && verified !== 'approved' ? `/verify?kind=${t === 'owner' ? 'rent' : 'resale'}` : next;
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace('/login');
-      setEmail(user.email ?? '');
-      const { data } = await sb.from('profiles').select('id,account_type,nickname,phone,line_id,dorm_name,verify_status,role').eq('id', user.id).single();
-      const p = data as P;
-      const t = (['seeker', 'owner', 'resale'].includes(typeParam ?? '') ? typeParam : p.account_type) as AcctType | null;
-      const complete = !!(p.account_type && p.nickname && p.phone && p.line_id);
-      // ข้อมูลครบแล้ว และไม่ได้มาสมัครเป็นประเภทใหม่ → ไปต่อเลย
-      if (p.role === 'admin' || (complete && (!typeParam || typeParam === p.account_type))) {
-        router.replace(dest(p.account_type, p.verify_status));
-        router.refresh();
-        return;
-      }
-      setMe(p);
-      setType(t ?? 'seeker');
-      setName(p.nickname ?? (user.user_metadata?.full_name as string) ?? '');
-      setPhone(p.phone ?? ''); setLine(p.line_id ?? ''); setDorm(p.dorm_name ?? '');
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const first = useFirstLoad(async () => {
+    const user = await currentUser(sb);
+    if (!user) return router.replace('/login');
+    setEmail(user.email ?? '');
+    const p = must(await sb.from('profiles').select('id,account_type,nickname,phone,line_id,dorm_name,verify_status,role').eq('id', user.id).single()) as P;
+    const t = (['seeker', 'owner', 'resale'].includes(typeParam ?? '') ? typeParam : p.account_type) as AcctType | null;
+    const complete = !!(p.account_type && p.nickname && p.phone && p.line_id);
+    // ข้อมูลครบแล้ว และไม่ได้มาสมัครเป็นประเภทใหม่ → ไปต่อเลย
+    if (p.role === 'admin' || (complete && (!typeParam || typeParam === p.account_type))) {
+      router.replace(dest(p.account_type, p.verify_status));
+      router.refresh();
+      return;
+    }
+    setMe(p);
+    setType(t ?? 'seeker');
+    setName(p.nickname ?? (user.user_metadata?.full_name as string) ?? '');
+    setPhone(p.phone ?? ''); setLine(p.line_id ?? ''); setDorm(p.dorm_name ?? '');
   }, []);
 
-  if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!me) return <Loading {...first} />;
   const seller = type === 'owner' || type === 'resale';
 
   const save = async (e: React.FormEvent) => {

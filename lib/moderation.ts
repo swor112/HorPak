@@ -27,7 +27,6 @@ export const REPORT_STATUS = {
   actioned: 'ซ่อนแล้ว',
   dismissed: 'ยกเลิกรายงาน',
 } as const;
-export type ReportStatus = keyof typeof REPORT_STATUS;
 
 export const DISPUTE_KINDS = {
   refund: 'ขอเงินคืน',
@@ -84,6 +83,7 @@ export const RETENTION = {
   verified: 'ผ่าน: เก็บตลอดที่บัญชียังใช้งาน ลบพร้อมบัญชี · ไม่ผ่าน: ลบอัตโนมัติ 90 วันหลังแจ้งผล',
   rejectedDays: 90,
   slip: '180 วันหลังตรวจ',
+  orphan: 'อัปโหลดแล้วแต่ส่งไม่ถึงทีมงาน (เช่น เน็ตหลุด): ลบอัตโนมัติใน 7 วัน',
 } as const;
 
 /**

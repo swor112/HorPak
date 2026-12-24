@@ -17,7 +17,7 @@ const num = (s: string) => (s.trim() === '' ? null : Number(s));
 /** แปลงแถวห้องในฟอร์มเป็นแถวในตาราง rooms · bedrooms ส่งเฉพาะบ้านเช่า ประเภทอื่นเป็น null */
 export const roomToRow = (r: RoomIn, rs: boolean, house = false) => ({
   room_no: r.room_no.trim(), floor: Number(r.floor), is_air: r.is_air,
-  month_price: Number(r.month_price), term_price: rs ? null : num(r.term_price), deposit: Number(r.deposit),
+  month_price: Number(r.month_price), term_price: rs ? null : num(r.term_price) || null, deposit: Number(r.deposit),
   ask_price: rs ? num(r.ask_price) : null,
   bedrooms: house ? num(r.bedrooms) : null,
 });

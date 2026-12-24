@@ -5,19 +5,17 @@ import PostCard from '@/components/site/PostCard';
 import UserReviews from '@/components/site/review/UserReviews';
 import { getAmenities } from '@/lib/amenities-server';
 import { getT } from '@/lib/i18n-server';
+import { isUuid } from '@/lib/db';
 import {
   getActivePosts, getLockedRoomIds, getPublicProfile, getUserRatings, getUserReviews,
   type PublicReview, type Rating,
 } from '@/lib/public-cache';
-import type { Post } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, { t }] = await Promise.all([params, getT()]);
-  const pf = UUID.test(id) ? await getPublicProfile(id).catch(() => null) : null;
+  const pf = isUuid(id) ? await getPublicProfile(id).catch(() => null) : null;
   const nm = pf?.name?.trim() || t('ผู้ลงประกาศ', 'Poster');
   return { title: pf ? t(`${nm} · รีวิวผู้ลงประกาศ · INROOM`, `${nm} · Poster reviews · INROOM`) : t('ไม่พบผู้ลงประกาศ · INROOM', 'Poster not found · INROOM') };
 }
@@ -28,12 +26,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  */
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const [{ sb, user, profile, aal }, { lang, t }] = await Promise.all([getMe(), getT()]);
   const [pf, reviews, posts, locked, ratings, amen] = await Promise.all([
-    getPublicProfile(id).catch(() => null),
-    getUserReviews(id).catch(() => [] as PublicReview[]),
-    getActivePosts().catch(() => [] as Post[]),
+    // โปรไฟล์ รีวิว ประกาศ: อ่านไม่สำเร็จขึ้นหน้า "ลองใหม่" ไม่บอกผิดว่าไม่พบ หรือยังไม่มีรีวิว
+    getPublicProfile(id),
+    getUserReviews(id),
+    getActivePosts(),
     getLockedRoomIds().catch(() => [] as number[]),
     getUserRatings().catch(() => ({}) as Record<string, Rating>),
     getAmenities(),

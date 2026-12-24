@@ -5,12 +5,12 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Icon from '@/components/site/Icon';
 import { createClient } from '@/lib/supabase/client';
+import { currentUser } from '@/lib/supabase/current-user';
 import { errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
+import { supportThread, type SupportMsg } from '@/lib/support';
 import { useT } from '@/components/site/LangProvider';
 import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
-
-type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
 const SEEN_KEY = 'sw_seen';
 const POLL_MS = 5_000;
@@ -42,11 +42,12 @@ export default function SupportWidget() {
   const [open, setOpen] = useState(false);
   // ผูกกับเจ้าของบัญชี: เปลี่ยนบัญชีแล้วไม่โชว์ของบัญชีเก่าแม้แต่ render เดียว
   const [unreadFor, setUnreadFor] = useState<string | null>(null);
-  const [box, setBox] = useState<{ owner: string; rows: Msg[] } | null>(null);
+  const [box, setBox] = useState<{ owner: string; rows: SupportMsg[] } | null>(null);
   const coarse = useCoarsePointer();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [loadErr, setLoadErr] = useState('');
   const fab = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const loginBtn = useRef<HTMLAnchorElement>(null);
@@ -56,12 +57,13 @@ export default function SupportWidget() {
   const openRef = useRef(open);
   openRef.current = open;
   const wasOpen = useRef(false);
-  const lastCount = useRef(-1);
+  const shownId = useRef(-1);
 
   /* สถานะล็อกอิน: เช็กครั้งแรก + ฟังการเข้า/ออกจากระบบ */
   useEffect(() => {
     let alive = true;
-    sb.auth.getUser().then(({ data: { user } }) => { if (alive) setUid(user?.id ?? null); });
+    // เน็ตหลุด = ยังไม่รู้ว่าล็อกอินอยู่ไหม ใช้ค่าจาก onAuthStateChange แทน (ไม่ขึ้นว่าต้องเข้าสู่ระบบ)
+    currentUser(sb).then((user) => { if (alive) setUid(user?.id ?? null); }, () => {});
     const { data: { subscription } } = sb.auth.onAuthStateChange((_e, session) => {
       setUid(session?.user?.id ?? null);
     });
@@ -73,7 +75,7 @@ export default function SupportWidget() {
 
   /* เปลี่ยนบัญชี/ออกจากระบบ → ล้างข้อความของบัญชีเดิม · ออกจากระบบ → ลบค่า "เห็นแล้ว" */
   useEffect(() => {
-    setBox(null); setUnreadFor(null); setErr(''); lastCount.current = -1;
+    setBox(null); setUnreadFor(null); setErr(''); setLoadErr(''); shownId.current = -1;
     if (uid === null) clearSeen();
   }, [uid]);
 
@@ -101,26 +103,30 @@ export default function SupportWidget() {
   const load = useCallback(async () => {
     const id = uidRef.current;
     if (!id) return;
-    const { data, error } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', id).order('created_at');
+    let rows: SupportMsg[];
+    try { rows = await supportThread(sb, id); } catch (e) {
+      if (uidRef.current === id) setLoadErr(errText(e, lang)); // รอบถัดไป (ทุก 5 วิ) ลองให้เอง
+      return;
+    }
     if (uidRef.current !== id) return; // เปลี่ยนบัญชีระหว่างรอ ทิ้งผลเก่า
-    if (error) return setErr(errText(error, lang));
-    const rows = (data ?? []) as Msg[];
+    setLoadErr('');
     setBox({ owner: id, rows });
     // เปิดกล่องอยู่ = ถือว่าเห็นข้อความทีมงานแล้ว
     const lastAdmin = [...rows].reverse().find((m) => m.from_admin)?.created_at;
     if (openRef.current && lastAdmin && isNewer(lastAdmin, readSeen(id))) writeSeen(id, lastAdmin);
     if (openRef.current) setUnreadFor(null);
     // เลื่อนลงล่างเฉพาะตอนมีข้อความเพิ่ม ไม่กระชากจอตอนผู้ใช้เลื่อนอ่านย้อนหลัง
-    if (rows.length !== lastCount.current) {
-      lastCount.current = rows.length;
+    const newest = rows[rows.length - 1]?.id ?? 0;
+    if (newest !== shownId.current) {
+      shownId.current = newest;
       requestAnimationFrame(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; });
     }
-  }, [sb]);
+  }, [sb, lang]);
 
   /* เปิดกล่อง: โหลดข้อความ + รีเฟรชทุก 5 วิ เฉพาะตอนแท็บมองเห็น */
   useEffect(() => {
     if (!open || !uid) return;
-    lastCount.current = -1;
+    shownId.current = -1;
     load();
     const tick = setInterval(() => { if (document.visibilityState === 'visible') load(); }, POLL_MS);
     const onVis = () => { if (document.visibilityState === 'visible') load(); };
@@ -187,7 +193,8 @@ export default function SupportWidget() {
           {uid && (
             <>
               <div className="sw-list" ref={list} aria-live="polite">
-                {msgs === null && !err && <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
+                {msgs === null && !loadErr && <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
+                {loadErr && <p className="err" role="alert">{loadErr} · {t('กำลังลองใหม่ให้อัตโนมัติ', 'Retrying automatically')}</p>}
                 {msgs?.length === 0 && (
                   <div className="bubble them"><b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b><div>{t('สวัสดีครับ มีอะไรให้ทีมงานช่วย พิมพ์ถามได้เลย ทีมงานจะรีบตอบกลับให้เร็วที่สุด', 'Hi! How can we help? Just type your question. We will reply as soon as possible.')}</div></div>
                 )}

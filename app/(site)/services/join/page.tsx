@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n-server';
 import { getServiceCategoriesSafe, getSettings } from '@/lib/public-cache';
+import { must } from '@/lib/db';
 import { fixed, fmtTimeL, place } from '@/lib/i18n';
-import { catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
+import { activeCategories, catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
 import Icon, { type IconName } from '@/components/site/Icon';
 import JoinForm, { type IdStatus } from './JoinForm';
 
@@ -23,11 +24,14 @@ type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; ph
  * แอดมินเปิด/ปิดรับสมัครได้ที่หน้าแอดมิน > บริการเสริม · เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
 export default async function JoinPage() {
-  const [{ sb, user, profile }, { lang, t }, s, cats] = await Promise.all([getMe(), getT(), getSettings().catch(() => null), getServiceCategoriesSafe()]);
-  const closedZones = s?.partner_zones_closed ?? [];
+  // อ่านตั้งค่า บัญชี หรือใบสมัครไม่ได้ → หน้า "ลองใหม่" (ไม่ใช่บอกว่าปิดรับสมัคร หรือให้กรอกใบสมัครซ้ำ)
+  const [{ sb, user, profile, down }, { lang, t }, s, cats] = await Promise.all([getMe(), getT(), getSettings(), getServiceCategoriesSafe()]);
+  if (down || (user && !profile)) throw new Error('account service unavailable');
+  const closedZones = s.partner_zones_closed ?? [];
+  const shown = activeCategories(cats);
   const openSvc = openPartnerServices(s, cats);
   const open = openSvc.length > 0;
-  const mine = user ? (((await sb.rpc('my_service_partners')).data ?? []) as Mine[]) : [];
+  const mine = user ? ((must(await sb.rpc('my_service_partners')) ?? []) as Mine[]) : [];
   const status: string = profile?.verify_status ?? 'none';
   const banned = !!profile?.banned_at;
   const svc = (k: ServiceKey) => catName(catOf(cats, k), lang, k);
@@ -70,8 +74,8 @@ export default async function JoinPage() {
         ))}
       </ol>
       <p className="note jp-note">
-        {t(`${cats.map((c) => c.th).join(' ')} ในมหาสารคาม · INROOM ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
-          `${cats.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. INROOM charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
+        {t(`${shown.map((c) => c.th).join(' ')} ในมหาสารคาม · INROOM ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
+          `${shown.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. INROOM charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
       </p>
 
       {mine.length > 0 && (

@@ -13,6 +13,8 @@ const PAGES = {
   privacy: { def: PRIVACY_DEFAULT, href: '/privacy', name: 'นโยบาย' },
   terms: { def: TERMS_DEFAULT, href: '/terms', name: 'เงื่อนไขการใช้งาน' },
 } as const;
+/** ตรงกับ admin_save_page ในฐานข้อมูล */
+const MAX = 100_000;
 
 /** แอดมินแก้ข้อความหน้านโยบายความเป็นส่วนตัว / เงื่อนไขการใช้งาน พร้อมดูตัวอย่างก่อนบันทึก */
 export default function PolicyForm({ body, custom, page = 'privacy' }: { body: string; custom: boolean; page?: keyof typeof PAGES }) {
@@ -31,7 +33,7 @@ export default function PolicyForm({ body, custom, page = 'privacy' }: { body: s
     setBusy(false);
     if (error) return setErr(errText(error));
     setMsg(v ? `บันทึกแล้ว หน้า${cfg.name}อัปเดตทันที` : 'กลับไปใช้ข้อความเริ่มต้นแล้ว');
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
   };
   const reset = () => {
     if (!window.confirm('ล้างข้อความที่แก้ไว้ แล้วกลับไปใช้ข้อความเริ่มต้น? (ข้อความเดิมเก็บไว้ในประวัติแอดมิน)')) return;
@@ -53,11 +55,11 @@ export default function PolicyForm({ body, custom, page = 'privacy' }: { body: s
       {view === 'edit'
         ? <textarea aria-label={`ข้อความ${cfg.name}`} value={text} onChange={(e) => setText(e.target.value)} rows={24} style={{ width: '100%', fontFamily: 'inherit', fontSize: 14 }} />
         : <div className="privacy"><Policy src={text} /></div>}
-      <p className="note">{text.length.toLocaleString()} / 100,000 ตัวอักษร · {custom ? 'ตอนนี้ใช้ข้อความที่แอดมินแก้' : 'ตอนนี้ใช้ข้อความเริ่มต้น'}</p>
+      <p className="note"><span style={text.length > MAX ? { color: '#d13c2f', fontWeight: 700 } : undefined}>{text.length.toLocaleString()} / {MAX.toLocaleString()} ตัวอักษร{text.length > MAX ? ' ยาวเกินไป บันทึกไม่ได้' : ''}</span> · {custom ? 'ตอนนี้ใช้ข้อความที่แอดมินแก้' : 'ตอนนี้ใช้ข้อความเริ่มต้น'}</p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-        <button className="btn" disabled={busy || !text.trim() || text === body} onClick={() => save(text)}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+        <button className="btn" disabled={busy || !text.trim() || text === body || text.length > MAX} onClick={() => save(text)}>{busy ? 'กำลังบันทึก...' : 'บันทึก'}</button>
         <a className="btn sec" href={cfg.href} target="_blank">เปิดหน้า{cfg.name}</a>
         {custom && <button className="btn sec" disabled={busy} onClick={reset}>คืนค่าเริ่มต้น</button>}
       </div>

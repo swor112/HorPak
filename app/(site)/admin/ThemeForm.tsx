@@ -10,6 +10,7 @@ import {
   COLOR_PRESETS, DEFAULT_THEME, MAX_SUB, MAX_TITLE, contrastWithWhite, heroUrl, isHex, shade, type SiteTheme,
 } from '@/lib/theme';
 
+const FILE_MAX_MB = 25;
 
 /** แท็บ "หน้าตาเว็บ": สีหลัก รูปหน้าแรก หัวข้อ คำโปรย · มีตัวอย่างให้ดูก่อนบันทึก */
 export default function ThemeForm({ t }: { t: SiteTheme }) {
@@ -35,7 +36,7 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
 
   const pickFile = (f: File | null) => {
     touch();
-    if (f && f.size > 25 * 1024 * 1024) return setErr('รูปใหญ่เกิน 25 MB เลือกรูปอื่น');
+    if (f && f.size > FILE_MAX_MB * 1024 * 1024) return setErr(`รูปใหญ่เกิน ${FILE_MAX_MB} MB เลือกรูปอื่น`);
     setFile(f);
     setPreview(f ? URL.createObjectURL(f) : null);
   };
@@ -44,8 +45,8 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
     if (!ok) return setErr('รหัสสีไม่ถูกต้อง');
     if (tooLight) return setErr('สีอ่อนเกินไป ตัวหนังสือสีขาวบนปุ่มจะอ่านไม่ออก ลองเลือกสีเข้มขึ้น');
     setBusy(true); touch();
+    let path = heroPath;
     try {
-      let path = heroPath;
       if (file) {
         let clean: File;
         try { clean = await cleanHero(file); } catch (e) {
@@ -56,11 +57,15 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
         if (up.error) throw up.error;
       }
       const { error } = await sb.rpc('admin_update_theme', { p_color: color.toLowerCase(), p_title: title, p_sub: sub, p_hero_path: path });
-      if (error) throw error;
+      if (error) {
+        // บันทึกไม่ผ่าน: ลบรูปที่เพิ่งอัปโหลด ไม่ให้ค้างในที่เก็บไฟล์
+        if (path && file) await sb.storage.from('site-assets').remove([path]);
+        throw error;
+      }
       // ลบรูปหน้าแรกเก่าที่ไม่ใช้แล้ว (ถ้าลบไม่สำเร็จก็ไม่เป็นไร)
       if (t.hero_path && t.hero_path !== path) await sb.storage.from('site-assets').remove([t.hero_path]);
       setHeroPath(path); setFile(null); setPreview(null); setDone(true);
-      await refreshAll(); router.refresh();
+      await refreshAll().catch(() => {}); router.refresh();
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -97,7 +102,7 @@ export default function ThemeForm({ t }: { t: SiteTheme }) {
 
         <label htmlFor="th-img" style={{ marginTop: 14 }}>รูปหน้าแรก</label>
         <input id="th-img" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
-        <p className="note">แนะนำรูปแนวนอน กว้าง 1600px ขึ้นไป ไม่เกิน 5 MB · ข้อความจะทับรูป เลือกรูปที่ไม่มีตัวหนังสือเยอะ
+        <p className="note">แนะนำรูปแนวนอน กว้าง 1600px ขึ้นไป ไม่เกิน {FILE_MAX_MB} MB (ระบบย่อให้เอง) · ข้อความจะทับรูป เลือกรูปที่ไม่มีตัวหนังสือเยอะ
           {(heroPath || file) && <> · <button type="button" className="linkbtn" onClick={() => { touch(); setHeroPath(null); setFile(null); setPreview(null); }}>ใช้รูปเดิมของเว็บ</button></>}
         </p>
 

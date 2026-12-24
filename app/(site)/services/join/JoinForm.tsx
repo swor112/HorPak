@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { currentUser } from '@/lib/supabase/current-user';
 import { errText } from '@/lib/db';
 import PhotoPick from '@/components/site/PhotoPick';
 import { AREAS } from '@/lib/config';
@@ -57,11 +58,12 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
     const paths: string[] = [];
     const drop = async () => { if (paths.length) await sb.storage.from('room-photos').remove(paths); };
     if (shop.length || work.length) {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) { setBusy(false); return setErr(t('กรุณาเข้าสู่ระบบใหม่', 'Please log in again')); }
+      let uid: string | undefined;
+      try { uid = (await currentUser(sb))?.id; } catch (e) { setBusy(false); return setErr(errText(e, lang)); }
+      if (!uid) { setBusy(false); return setErr(t('กรุณาเข้าสู่ระบบใหม่', 'Please log in again')); }
       const at = Date.now();
       for (const [i, file] of [...shop, ...work].entries()) {
-        const path = `${user.id}/partner-${at}-${i}.jpg`;
+        const path = `${uid}/partner-${at}-${i}.jpg`;
         const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
         if (up.error) { await drop(); setBusy(false); return setErr(t('อัปโหลดรูปไม่สำเร็จ ลองใหม่ หรือเอารูปออกแล้วส่งใบสมัครก่อนได้', 'Photo upload failed. Try again, or remove the photos and send without them.')); }
         paths.push(path);

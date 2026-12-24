@@ -27,7 +27,7 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 **จุดพลาดที่พบบ่อย (ห้ามทำ)**: แคชข้อมูลที่ขึ้นกับคุกกี้/ผู้ใช้ · ยืดเวลาแคชสถานะห้องจนผู้ใช้เห็น "ว่าง" ทั้งที่จองแล้ว · ปิด security header เพื่อแก้ปัญหาเฉพาะหน้า · เพิ่ม dependency โดยไม่วัด
 
 ## ขอบเขตงาน
-- `next.config.ts`, `vercel.json`, `proxy.ts`, `package.json`, `tsconfig.json`, `vitest.config.ts`
+- `next.config.ts`, `vercel.json`, `proxy.ts`, `package.json`, `tsconfig.json`, `vitest.config.mts`
 - cache ข้อมูลสาธารณะ (`lib/public-cache.ts`, `lib/refresh-cache.ts`)
 - ขนาดรูป/อัปโหลด (จำกัด 200 KB), รูปใน `public/`, ขนาด JS ที่ส่งไป client
 - การ build และ deploy

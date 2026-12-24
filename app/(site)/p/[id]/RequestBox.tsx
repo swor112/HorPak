@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshListings } from '@/lib/refresh-cache';
 import { CANCEL_REASONS } from '@/lib/config';
 import { baht, errText, type RequestRow, type RoomStatus } from '@/lib/db';
+import type { SlipState } from '@/lib/bookings';
 import BookingPay, { BookingTerms, RefundWindowNotice } from '@/components/site/BookingPay';
 import { useT } from '@/components/site/LangProvider';
 import { fixed, type T } from '@/lib/i18n';
@@ -14,7 +15,9 @@ import { fixed, type T } from '@/lib/i18n';
 type Props = {
   loggedIn: boolean; isOwner: boolean; banned: boolean; postId: number; roomId: number; roomNo: string; resale: boolean; house?: boolean;
   roomAvailable: boolean; locked: boolean; roomStatus: RoomStatus; holdH: number; myReq: RequestRow | null; activeCount: number; maxReq: number;
-  fee: number; ratePct: number; payMin: number; uid: string | null; pendingSlip: boolean; paidId?: number | null;
+  fee: number; ratePct: number; payMin: number; uid: string | null;
+  /** สลิปของการจองนี้ (myReq) */
+  slip: SlipState | null;
   /** การจองก่อนหน้าสิ้นสุดแล้วแต่เคยโอนเงิน: ต้องขอคืน / คืนแล้ว */
   ended?: 'claim' | 'refunded' | null;
   others: { id: number; label: string; price: number }[]; againAt: string | null;
@@ -51,6 +54,8 @@ export default function RequestBox(p: Props) {
   const [f, setF] = useState({ nick: '', phone: '', line: '', ok: false, ack: false });
   const [cancelReason, setCancelReason] = useState('');
   const [contact, setContact] = useState<{ name: string; phone: string; line_id: string; discount_code: string } | null>(null);
+  const [contactErr, setContactErr] = useState('');
+  const [contactTry, setContactTry] = useState(0);
   const waitMs = useCountdown(p.againAt);
   const what = p.resale ? t('สัญญา', 'lease') : p.house ? t('บ้าน', 'house') : t('ห้อง', 'room');
   const priceWord = p.resale ? t('ค่าสัญญา', 'lease price') : p.house ? t('ค่าเช่า', 'rent') : t('ค่าห้อง', 'rent');
@@ -58,21 +63,26 @@ export default function RequestBox(p: Props) {
   const hx = (th: string, en: string, hth: string, hen: string) => (p.house ? t(hth, hen) : t(th, en));
   const thisOne = p.resale ? t('สัญญานี้', 'this lease') : p.house ? t(`หลัง ${p.roomNo}`, `house ${p.roomNo}`) : t(`ห้อง ${p.roomNo}`, `room ${p.roomNo}`);
 
-  // เปิดหน้าแจ้งยอด: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้)
+  // เปิดหน้าแจ้งยอด: ใส่ชื่อ/เบอร์/LINE ที่กรอกตอนสมัครให้ก่อน (แก้ได้ · อ่านไม่ได้ก็พิมพ์เองได้)
   useEffect(() => {
-    if (!open || !p.loggedIn) return;
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const { data } = await sb.from('profiles').select('nickname,phone,line_id').eq('id', user.id).single();
+    if (!open || !p.uid) return;
+    sb.from('profiles').select('nickname,phone,line_id').eq('id', p.uid).maybeSingle().then(({ data }) => {
       if (data) setF((v) => ({ ...v, nick: v.nick || (data.nickname ?? '').slice(0, 40), phone: v.phone || (data.phone ?? ''), line: v.line || (data.line_id ?? '') }));
-    })();
-  }, [open, p.loggedIn, sb]);
+    });
+  }, [open, p.uid, sb]);
 
+  // เบอร์/LINE เจ้าของ: เฉพาะการจองที่ชำระแล้วและยังติดจอง (ฐานข้อมูลให้ดูแค่ช่วงนั้น)
+  const paidReq = p.myReq?.status === 'open' ? p.myReq.id : null;
   useEffect(() => {
-    if (!p.myReq?.discount_code) return;
-    sb.rpc('get_request_contact', { p_id: p.myReq.id }).then(({ data }) => setContact((data as typeof contact[] | null)?.[0] ?? null));
-  }, [sb, p.myReq]);
+    if (!paidReq) return;
+    let on = true;
+    sb.rpc('get_request_contact', { p_id: paidReq }).then(({ data, error }) => {
+      if (!on) return;
+      const row = (data as NonNullable<typeof contact>[] | null)?.[0];
+      if (row) { setContact(row); setContactErr(''); } else setContactErr(errText(error, lang));
+    });
+    return () => { on = false; };
+  }, [sb, paidReq, contactTry, lang]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +110,7 @@ export default function RequestBox(p: Props) {
   }
 
   const r = p.myReq;
+  const paidId = p.slip?.paid?.id;
   if (r?.status === 'open') return (
     <>
       <div className="lock open">
@@ -109,13 +120,14 @@ export default function RequestBox(p: Props) {
           <div className="row"><span>{t('ผู้ลงประกาศ', 'Poster')}</span><span>{contact.name}</span></div>
           <div className="row"><span>{t('โทรศัพท์', 'Phone')}</span><span><a href={`tel:${contact.phone}`}>{contact.phone}</a></span></div>
           <div className="row"><span>LINE</span><span>{contact.line_id}</span></div>
-        </> : <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
+        </> : contactErr ? <div className="err">{contactErr} <button type="button" className="linkbtn" onClick={() => { setContactErr(''); setContactTry((n) => n + 1); }}>{t('ลองใหม่', 'Try again')}</button></div>
+          : <p className="note">{t('กำลังโหลด...', 'Loading...')}</p>}
         <div className="row" style={{ marginTop: 6 }}><span>{t('ค่าจองที่ชำระแล้ว', 'Booking fee paid')}</span><span>{t(`${baht(r.student_fee)} บาท`, `฿${baht(r.student_fee)}`)}</span></div>
         <div className="perk" style={{ marginTop: 8 }}><div style={{ fontWeight: 600 }}>{t('รหัสการจอง', 'Booking code')}</div><code>{contact?.discount_code ?? r.discount_code}</code>
           <div className="note" style={{ margin: '4px 0 0' }}>{t(`แจ้งรหัสนี้กับเจ้าของ${p.house ? 'บ้าน' : 'หอ'} ค่าจอง ${baht(r.student_fee)} บาทใช้ลด${priceWord}ได้`, `Show this code to the ${p.house ? 'house' : 'dorm'} owner: the ฿${baht(r.student_fee)} booking fee comes off the ${priceWord}`)}</div></div>
         {contact && <div className="alert" style={{ marginTop: 8 }}>{t(`ตอนโอน${priceWord} ชื่อบัญชีปลายทางต้องเป็น`, `When you pay the ${priceWord}, the receiving account name must be`)} <b>{contact.name}</b> {t('ถ้าไม่ตรงอย่าเพิ่งโอน แล้ว', 'If it differs, do not transfer and')}<Link href="/support">{t('แจ้งทีมงาน', 'tell our team')}</Link></div>}
         <p className="note">{hx('ห้องเต็ม เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'Room taken, a mistake, or not satisfied? You can get a full refund', 'บ้านมีผู้เช่าแล้ว เกิดข้อผิดพลาด หรือไม่พอใจ ขอคืนเงินเต็มจำนวนได้', 'House taken, a mistake, or not satisfied? You can get a full refund')} {hx(`ภายใน ${p.holdH} ชม. หลังชำระ เลยกำหนดขอคืนไม่ได้ ระบบถือว่าตกลงเข้าพักและขึ้นห้องเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the room taken.`, `ภายใน ${p.holdH} ชม. หลังชำระ เลยกำหนดขอคืนไม่ได้ ระบบถือว่าตกลงเช่าและขึ้นสถานะเต็ม`, `within ${p.holdH} h. Otherwise we treat it as a confirmed move-in and mark the house taken.`)}</p>
-        <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
+        <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center' }} href={paidId ? `/support?pay=${paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน / แจ้งปัญหา', 'Request refund / report a problem')}</Link>
       </div>
       {othersList}
     </>
@@ -123,15 +135,16 @@ export default function RequestBox(p: Props) {
   if (r?.status === 'expired' && r.discount_code) return (
     <>
       <div className="alert"><b>{hx('การจองนี้ถูกยกเลิก เพราะห้องไม่ว่างแล้ว', 'This booking was cancelled because the room is no longer available', 'การจองนี้ถูกยกเลิก เพราะบ้านไม่ว่างแล้ว', 'This booking was cancelled because the house is no longer available')}</b><br />{t(`กดขอคืนค่าจอง ${baht(r.student_fee)} บาทเต็มจำนวนได้เลย (เลือกเหตุผล "ห้องเต็ม/ไม่ว่างแล้ว")`, `Request your full ฿${baht(r.student_fee)} refund (choose the reason "room taken").`)}</div>
-      <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center', marginTop: 8 }} href={p.paidId ? `/support?pay=${p.paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน', 'Request refund')}</Link>
+      <Link className="btn sec refund-b" style={{ width: '100%', display: 'flex', justifyContent: 'center', marginTop: 8 }} href={paidId ? `/support?pay=${paidId}#refund` : '/support#refund'}>{t('ขอคืนเงิน', 'Request refund')}</Link>
       {othersList}
     </>
   );
 
+  const pay = r && { requestId: r.id, amount: r.student_fee ?? p.fee, uid: p.uid!, resale: p.resale, house: p.house, slip: p.slip, holdH: p.holdH };
   if (r?.status === 'stpay') return (
     <div>
-      <BookingPay requestId={r.id} amount={r.student_fee ?? p.fee} deadline={r.student_deadline!} uid={p.uid!} resale={p.resale} house={p.house} pending={p.pendingSlip} holdH={p.holdH} />
-      {!p.pendingSlip && (
+      <BookingPay {...pay!} deadline={r.student_deadline!} />
+      {!p.slip?.pending && (
         <div style={{ marginTop: 10 }}>
           <label htmlFor="cr">{t('ไม่จองแล้ว? เลือกเหตุผลเพื่อยกเลิก (ยังไม่ได้โอน)', 'Changed your mind? Pick a reason to cancel (before paying)')}</label>
           <select id="cr" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>
@@ -142,7 +155,7 @@ export default function RequestBox(p: Props) {
               setBusy(true); setErr('');
               const { error } = await sb.rpc('cancel_request', { p_id: r.id, p_reason: cancelReason });
               setBusy(false);
-              if (error) setErr(errText(error, lang)); else void refreshListings().finally(() => router.refresh());
+              if (error) setErr(errText(error, lang)); else void refreshListings().catch(() => {}).finally(() => router.refresh());
             }}>{t('ยกเลิกการจอง', 'Cancel booking')}</button>
           {err && <div className="err">{err}</div>}
         </div>
@@ -150,11 +163,14 @@ export default function RequestBox(p: Props) {
     </div>
   );
 
+  // โอนช้า ส่งสลิปแล้วรอผลตรวจ: ไม่ให้จองซ้ำ (สลิปผ่านและห้องยังว่าง ระบบจองให้เอง)
+  if (r?.status === 'expired' && p.slip?.pending) return <><BookingPay {...pay!} late deadline={r.student_deadline ?? r.created_at} />{othersList}</>;
+
   const expiredNote = r?.status === 'expired' && (p.ended === 'claim' ? (
     <div className="alert red"><b>{hx('ได้รับค่าจองแล้ว แต่ห้องนี้ไม่ว่างแล้ว', 'We received your fee, but this room is no longer available', 'ได้รับค่าจองแล้ว แต่บ้านหลังนี้ไม่ว่างแล้ว', 'We received your fee, but this house is no longer available')}</b><br />
-      <Link href={`/support?pay=${p.paidId}#refund`}>{t('กดขอคืนเงินเต็มจำนวน', 'Request a full refund')}</Link></div>
+      <Link href={`/support?pay=${paidId}#refund`}>{t('กดขอคืนเงินเต็มจำนวน', 'Request a full refund')}</Link></div>
   ) : p.ended === 'refunded' ? <div className="alert ok">{t('การจองก่อนหน้าสิ้นสุดแล้ว และคืนค่าจองให้แล้ว', 'Your previous booking ended and the fee was refunded.')}</div> : (
-    <div className="alert">{r.expire_reason === 'student' ? t('การจองก่อนหน้าหมดเวลาเพราะยังไม่ได้ชำระค่าจอง จองใหม่ได้', 'Your previous booking expired because the fee was not paid. You can book again.') : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจองแล้ว กดจองใหม่ได้เลย', 'The booking method changed. You can book again.') : t('การจองก่อนหน้าสิ้นสุดแล้ว', 'Your previous booking has ended.')}</div>
+    <div className="alert">{r.expire_reason === 'student' ? <>{t('การจองก่อนหน้าหมดเวลาเพราะยังไม่ได้ชำระค่าจอง จองใหม่ได้', 'Your previous booking expired because the fee was not paid. You can book again.')}<br />{t('โอนเงินไปแล้ว?', 'Already paid?')} <Link href="/mine">{t('แนบสลิปที่หน้าการจองของฉัน', 'Attach your slip on My bookings')}</Link></> : r.expire_reason === 'system' ? t('เว็บเปลี่ยนวิธีจองแล้ว กดจองใหม่ได้เลย', 'The booking method changed. You can book again.') : t('การจองก่อนหน้าสิ้นสุดแล้ว', 'Your previous booking has ended.')}</div>
   ));
   if (!p.roomAvailable || booked) return <>{expiredNote}<button className="btn" disabled style={{ width: '100%' }}>{takenLabel}</button>{othersList}</>;
   if (p.locked) return <>{expiredNote}{lockedNote}{othersList}</>;
@@ -171,7 +187,7 @@ export default function RequestBox(p: Props) {
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setOpen(false);
-    void refreshListings().finally(() => router.refresh()); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
+    void refreshListings().catch(() => {}).finally(() => router.refresh()); // กลับมาเป็นสถานะรอชำระ → แสดงหน้า QR
   };
 
   return (

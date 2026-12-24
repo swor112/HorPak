@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deadline } from '@/lib/deadline';
-import { bookingFee } from '@/lib/fees';
+import { bookingFee as fee, type Post, type Room, type Settings } from '@/lib/db';
 
 /* ตัวอย่างตัวเลขทั้งหมดมาจากเอกสาร "ระบบการทำงานของเว็บ" */
 
@@ -28,6 +28,9 @@ describe('deadline: 3 ชม. นับเฉพาะ 08:00–20:00', () => {
 });
 
 describe('ค่าจองห้อง 3%', () => {
+  type L = { kind: Post['kind']; month: number; deposit?: number; ask?: number | null };
+  const bookingFee = (l: L, rate = 0.03) =>
+    fee({ booking_rate: rate } as Settings, { kind: l.kind }, { month_price: l.month, deposit: l.deposit ?? 0, ask_price: l.ask ?? null } as Room);
   it('หอพัก 3% ของเงินประกัน: 3,000 → 90, 2,300 → 69, 3,250 → 98', () => {
     expect(bookingFee({ kind: 'rent', month: 2500, deposit: 3000 })).toBe(90);
     expect(bookingFee({ kind: 'rent', month: 2500, deposit: 2300 })).toBe(69);
