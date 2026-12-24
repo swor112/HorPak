@@ -13,9 +13,9 @@ import { PaymentReview, type SlipDup } from '@/app/(site)/admin/Review';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let host: HTMLDivElement;
-const mount = async (dups: SlipDup[] = [], noFile = false) => {
+const mount = async (dups: SlipDup[] = [], noFile = false, knownRef?: string) => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
-  await act(async () => root.render(<PaymentReview id={7} dups={dups} noFile={noFile} />));
+  await act(async () => root.render(<PaymentReview id={7} dups={dups} noFile={noFile} knownRef={knownRef} />));
 };
 const btn = (t: string) => [...host.querySelectorAll('button')].find((b) => b.textContent!.includes(t))!;
 const type = (sel: string, v: string) => act(async () => {
@@ -33,6 +33,12 @@ it('ส่งเลขอ้างอิงไปกับการอนุม�
   await mount(); expect(host.querySelector('[role=alert]')).toBeNull();
   await type('#tr7', ' 2026abc123 '); await click('อนุมัติ');
   expect(rpcs).toEqual([{ p_id: 7, p_approve: true, p_reason: null, p_trans_ref: '2026abc123' }]);
+});
+it('SlipOK อ่านเลขอ้างอิงได้: ใส่ให้ก่อน อนุมัติได้ทันทีและแก้ได้', async () => {
+  await mount([], false, '2026known999');
+  expect(host.querySelector<HTMLInputElement>('#tr7')!.value).toBe('2026known999');
+  await click('อนุมัติ');
+  expect(rpcs).toEqual([{ p_id: 7, p_approve: true, p_reason: null, p_trans_ref: '2026known999' }]);
 });
 it('ไม่กรอกเลขอ้างอิง: ถามก่อน และยกเลิกได้', async () => {
   const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);

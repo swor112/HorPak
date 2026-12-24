@@ -44,7 +44,7 @@ export default function ServiceCategoryAdmin({ cats, counts }: { cats: ServiceCa
   const keys = cats.map((c) => c.key);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => edit && setEdit({ ...edit, d: { ...edit.d, [k]: v } });
   const open = (d: Draft, isNew: boolean) => { setEdit({ d, isNew }); setFile(null); setPreview(null); setErr(''); };
-  const done = async () => { setEdit(null); await refreshAll(); router.refresh(); };
+  const done = async () => { setEdit(null); await refreshAll().catch(() => {}); router.refresh(); };
 
   const save = async () => {
     if (!edit) return;
@@ -68,7 +68,11 @@ export default function ServiceCategoryAdmin({ cats, counts }: { cats: ServiceCa
         p_key: key, p_th: d.th, p_en: d.en, p_sub_th: d.sub_th, p_sub_en: d.sub_en, p_icon: d.icon,
         p_photo_path: path, p_price_from: d.price === '' ? null : Number(d.price), p_sort: Number(d.sort) || 100, p_active: d.active,
       });
-      if (error) throw error;
+      if (error) {
+        // บันทึกไม่ผ่าน: ลบรูปที่เพิ่งอัปโหลด ไม่ให้ค้างในที่เก็บไฟล์
+        if (path && file) await sb.storage.from('site-assets').remove([path]);
+        throw error;
+      }
       // รูปเก่าที่ถูกแทนหรือถูกเอาออก ลบทิ้ง (ลบไม่สำเร็จก็ไม่เป็นไร)
       const old = cats.find((c) => c.key === key)?.photo_path;
       if (old && old !== path) await sb.storage.from('site-assets').remove([old]);

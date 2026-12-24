@@ -1,12 +1,14 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { errText } from '@/lib/db';
+import { currentUser } from '@/lib/supabase/current-user';
+import { errText, must } from '@/lib/db';
 import { NotImageError, VERIFY_MAX_BYTES, fmtSize, shrinkImage, sniffFile } from '@/lib/image';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { fixed } from '@/lib/i18n';
 
 type Profile = { id: string; verify_status: string; verify_reason: string | null; verified_name: string | null; nickname: string | null; phone: string | null; line_id: string | null };
@@ -72,26 +74,21 @@ function VerifyForm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace(`/login?next=/verify?kind=${back}`);
-      const { data } = await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single();
-      if (partner) {
-        const { data: sp } = await sb.rpc('my_service_partners');
-        setApplied(((sp ?? []) as { review_status: string }[]).some((x) => x.review_status === 'pending'));
-      }
-      setMe(data as Profile);
-      // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
-      if (data) { setName(data.nickname ?? ''); setPhone(data.phone ?? ''); setLine(data.line_id ?? ''); }
-      if (data && (data.verify_status === 'none' || data.verify_status === 'rejected')) {
-        const { data: c } = await sb.rpc('get_verify_code');
-        setCode((c as string) ?? '');
-      }
-    })();
+  const first = useFirstLoad(async () => {
+    const user = await currentUser(sb);
+    if (!user) return router.replace(`/login?next=/verify?kind=${back}`);
+    const p = must(await sb.from('profiles').select('id,verify_status,verify_reason,verified_name,nickname,phone,line_id').eq('id', user.id).single()) as Profile;
+    if (partner) {
+      const sp = must(await sb.rpc('my_service_partners')) as { review_status: string }[] | null;
+      setApplied((sp ?? []).some((x) => x.review_status === 'pending'));
+    }
+    if (p.verify_status === 'none' || p.verify_status === 'rejected') setCode((must(await sb.rpc('get_verify_code')) as string | null) ?? '');
+    // ใช้ข้อมูลที่กรอกตอนสมัครเป็นค่าเริ่มต้น แก้ได้
+    setName(p.nickname ?? ''); setPhone(p.phone ?? ''); setLine(p.line_id ?? '');
+    setMe(p);
   }, [sb, router, back, partner]);
 
-  if (!me) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!me) return <Loading {...first} />;
 
   // อนุมัติแล้ว: ไปลงประกาศได้เลย
   if (me.verify_status === 'approved') return (

@@ -24,7 +24,7 @@ export function VerifyReview({ id, partner = false }: { id: number; partner?: bo
     setBusy(false);
     if (error) return setErr(errText(error));
     // อนุมัติพาร์ทเนอร์ = ขึ้นหน้าบริการเสริมทันที ต้องล้างแคชหน้าสาธารณะด้วย
-    if (approve && partner) await refreshAll();
+    if (approve && partner) await refreshAll().catch(() => {});
     router.refresh();
   };
   return (
@@ -34,7 +34,7 @@ export function VerifyReview({ id, partner = false }: { id: number; partner?: bo
         <label htmlFor={`rj${id}`}>ไม่ผ่าน · เหตุผล</label>
         <select id={`rj${id}`} value={reason} onChange={(e) => setReason(e.target.value)}>{REJECT_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
         <label htmlFor={`rt${id}`} style={{ marginTop: 8 }}>รายละเอียดเพิ่มเติม (ผู้ลงประกาศจะเห็นข้อความนี้)</label>
-        <textarea id={`rt${id}`} rows={2} value={detail} onChange={(e) => setDetail(e.target.value)} />
+        <textarea id={`rt${id}`} rows={2} maxLength={450} value={detail} onChange={(e) => setDetail(e.target.value)} />
         <button className="btn sec" disabled={busy} style={{ width: '100%', marginTop: 8 }} onClick={() => go(false)}>ไม่ผ่าน · ส่งเหตุผลให้ผู้ลงประกาศ</button>
       </div>
       {err && <div className="err">{err}</div>}
@@ -47,12 +47,12 @@ const DUP_STATUS: Record<string, string> = { approved: 'อนุมัติแ
 
 /**
  * ตรวจสลิป: อนุมัติแล้วระบบเลื่อนสถานะคำขอให้อัตโนมัติ
- * dups = ใบอื่นที่แนบไฟล์เดียวกัน · noFile = ไม่พบไฟล์ใน Storage ตอนส่ง
+ * dups = ใบอื่นที่แนบไฟล์เดียวกัน · noFile = ไม่พบไฟล์ใน Storage ตอนส่ง · knownRef = เลขอ้างอิงที่ SlipOK อ่านได้ (ใส่ให้ก่อน)
  */
-export function PaymentReview({ id, dups = [], noFile = false }: { id: number; dups?: SlipDup[]; noFile?: boolean }) {
+export function PaymentReview({ id, dups = [], noFile = false, knownRef = '' }: { id: number; dups?: SlipDup[]; noFile?: boolean; knownRef?: string }) {
   const router = useRouter();
   const [reason, setReason] = useState('');
-  const [tref, setTref] = useState('');
+  const [tref, setTref] = useState(knownRef);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const used = dups.some((d) => d.status === 'approved');
@@ -66,7 +66,7 @@ export function PaymentReview({ id, dups = [], noFile = false }: { id: number; d
     setBusy(false);
     if (error) return setErr(errText(error));
     // อนุมัติ = ห้องขึ้น "ติดจอง" ต้องล้างแคชให้ทุกคนเห็นทันที
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
   };
   return (
     <div style={{ display: 'grid', gap: 8 }}>
@@ -80,7 +80,7 @@ export function PaymentReview({ id, dups = [], noFile = false }: { id: number; d
       <label htmlFor={`tr${id}`} style={{ margin: 0 }}>เลขอ้างอิง / รหัสธุรกรรมในสลิป (ใช้เช็กสลิปซ้ำ)</label>
       <input id={`tr${id}`} placeholder="พิมพ์ตามในสลิป" autoComplete="off" autoCapitalize="off" maxLength={100} value={tref} onChange={(e) => setTref(e.target.value)} />
       <button className="btn" disabled={busy || used} onClick={() => go(true)}>ยอดถูกต้อง · อนุมัติ</button>
-      <input aria-label="เหตุผลที่ไม่ผ่าน" placeholder="เหตุผลถ้าไม่ผ่าน เช่น ยอดไม่ตรง / สลิปซ้ำ" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <input aria-label="เหตุผลที่ไม่ผ่าน" placeholder="เหตุผลถ้าไม่ผ่าน เช่น ยอดไม่ตรง / สลิปซ้ำ" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       <button className="btn sec" disabled={busy} onClick={() => go(false)}>ไม่ผ่าน</button>
       {err && <div className="err">{err}</div>}
     </div>

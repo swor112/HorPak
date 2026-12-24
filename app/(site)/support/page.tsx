@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import Disputes from './Disputes';
 import { createClient } from '@/lib/supabase/client';
-import { errText } from '@/lib/db';
+import { currentUser } from '@/lib/supabase/current-user';
+import { errText, must } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
+import { SUPPORT_MAX, supportThread, type SupportMsg } from '@/lib/support';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { CONTACT_EMAIL } from '@/lib/config';
-
-type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
 
 /** ขอความช่วยเหลือ: แชทกับแอดมิน · บัญชีที่ถูกระงับก็ใช้ได้ */
 function SupportInner() {
@@ -23,7 +24,7 @@ function SupportInner() {
   const { lang, t } = useT();
   const [uid, setUid] = useState<string | null>(null);
   const [banned, setBanned] = useState<{ reason: string | null } | null>(null);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [msgs, setMsgs] = useState<SupportMsg[]>([]);
   const [text, setText] = useState(() => (claim ? t(
     `ขอรับค่าเสียเวลา ติดต่อลูกค้าไม่ได้\nรหัสการจอง: ${claim}\nวันเวลาที่โทร/ทัก LINE: \nพร้อมเพย์หรือเลขบัญชีรับเงิน (ชื่อบัญชี): `,
     `Claim: could not reach the booker\nBooking code: ${claim}\nWhen I called/messaged: \nPromptPay or bank account (name): `) : ''));
@@ -32,21 +33,18 @@ function SupportInner() {
   const end = useRef<HTMLDivElement>(null);
 
   const load = async (id: string) => {
-    const { data } = await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', id).order('created_at');
-    setMsgs((data ?? []) as Msg[]);
+    setMsgs(await supportThread(sb, id));
     setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 50);
   };
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return router.replace('/login?next=/support');
-      setUid(user.id);
-      const { data: p } = await sb.from('profiles').select('banned_at,ban_reason').eq('id', user.id).single();
-      if (p?.banned_at) setBanned({ reason: p.ban_reason });
-      await load(user.id);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const first = useFirstLoad(async () => {
+    const user = await currentUser(sb);
+    // จำลิงก์เดิมไว้ (?pay= / ?nocontact=) เข้าสู่ระบบแล้วกลับมาที่เรื่องเดิม
+    if (!user) return router.replace(`/login?next=${encodeURIComponent(`/support${location.search}${location.hash}`)}`);
+    const p = must(await sb.from('profiles').select('banned_at,ban_reason').eq('id', user.id).single());
+    if (p?.banned_at) setBanned({ reason: p.ban_reason });
+    await load(user.id);
+    setUid(user.id);
   }, []);
 
   const send = async (e: React.FormEvent) => {
@@ -57,10 +55,10 @@ function SupportInner() {
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setText('');
-    await load(uid);
+    await load(uid).catch((e2) => setErr(errText(e2, lang)));
   };
 
-  if (!uid) return <div className="wrap form"><p className="note">{t('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!uid) return <Loading {...first} />;
   return (
     <div className="wrap form">
       <h1>{t('ติดต่อทีมงาน', 'Contact us')}</h1>
@@ -71,6 +69,7 @@ function SupportInner() {
         <h2>{t('ข้อความ', 'Messages')}</h2>
         <div className="chat">
           {msgs.length === 0 && <p className="note">{t('ยังไม่มีข้อความ', 'No messages yet')}</p>}
+          {msgs.length === SUPPORT_MAX && <p className="note">{t(`แสดง ${SUPPORT_MAX} ข้อความล่าสุด`, `Showing the latest ${SUPPORT_MAX} messages`)}</p>}
           {msgs.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
               {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}

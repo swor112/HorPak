@@ -46,7 +46,7 @@ const mount = async (lang: Lang = 'th', o: { pending?: boolean; requestId?: numb
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(<LangProvider lang={lang}><BookingPay requestId={o.requestId ?? 4321} amount={375} deadline={deadline()} uid="u-1" resale={false} house pending={o.pending} /></LangProvider>);
+    root!.render(<LangProvider lang={lang}><BookingPay requestId={o.requestId ?? 4321} amount={375} deadline={deadline()} uid="u-1" resale={false} house slip={o.pending ? { paid: null, pending: { sentAt: new Date().toISOString(), recheckAt: null }, rejected: null } : null} /></LangProvider>);
   });
   await flush();
 };

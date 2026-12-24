@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { getMe } from '@/lib/supabase/server';
-import { POST_SELECT, type Post } from '@/lib/db';
+import { requireMe } from '@/lib/supabase/server';
+import { POST_SELECT, must, type Post } from '@/lib/db';
 import PostCard from '@/components/site/PostCard';
 import { getAmenities } from '@/lib/amenities-server';
 import { getT } from '@/lib/i18n-server';
@@ -11,9 +10,8 @@ export const dynamic = 'force-dynamic';
 
 /** ที่ถูกใจ: ประกาศที่ผู้ใช้กดหัวใจเก็บไว้ เรียงจากที่กดล่าสุด */
 export default async function SavedPage() {
-  const [{ sb, user }, { lang, t }] = await Promise.all([getMe(), getT()]);
-  if (!user) redirect('/login?next=/saved');
-  const [{ data }, { data: locked }, amen, ratings] = await Promise.all([
+  const [{ sb, user }, { lang, t }] = await Promise.all([requireMe('/saved'), getT()]);
+  const [favs, { data: locked }, amen, ratings] = await Promise.all([
     sb.from('favorites').select(`created_at,posts(${POST_SELECT})`).eq('user_id', user.id).order('created_at', { ascending: false }),
     sb.rpc('locked_room_ids'),
     getAmenities(),
@@ -21,7 +19,7 @@ export default async function SavedPage() {
   ]);
   const lockedSet = new Set<number>((locked as number[] | null) ?? []);
   // ประกาศที่ถูกลบหรือปิดจนอ่านไม่ได้แล้ว ไม่แสดง
-  const posts = ((data ?? []) as unknown as { posts: Post | null }[]).map((x) => x.posts).filter((p): p is Post => !!p);
+  const posts = ((must(favs) ?? []) as unknown as { posts: Post | null }[]).map((x) => x.posts).filter((p): p is Post => !!p);
 
   return (
     <div className="wrap" style={{ paddingTop: 16 }}>

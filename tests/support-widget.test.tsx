@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
+import { pickRows } from './helpers/support-rows';
 
 /* ---------- ของปลอม: ไม่ยิงเครือข่าย ไม่พึ่ง Next router ---------- */
 type Row = { id: number; from_admin: boolean; body: string; created_at: string };
@@ -10,6 +12,8 @@ type Call = { table: string; ops: [string, ...unknown[]][] };
 let pathname = '/';
 let search = '';
 let user: { id: string } | null = null;
+let authErr: Error | null = null; // ระบบบัญชีไม่ตอบ (เน็ตหลุด)
+let loadErr: { message: string } | null = null; // อ่านแชทไม่ได้
 let rows: Row[] = [];
 let rowsBy: Record<string, Row[]> = {}; // ประวัติแยกตามบัญชี (ไม่มี → ใช้ rows)
 let adminLast: string | null = null; // created_at ของข้อความทีมงานล่าสุด (คำถามจุดแดง)
@@ -22,7 +26,7 @@ let authCb: AuthCb | null = null;
 
 const fakeSb = () => ({
   auth: {
-    getUser: () => Promise.resolve({ data: { user } }),
+    getUser: () => Promise.resolve({ data: { user }, error: authErr }),
     onAuthStateChange: (cb: AuthCb) => { authCb = cb; return { data: { subscription: { unsubscribe() { if (authCb === cb) authCb = null; } } } }; },
   },
   from(table: string) {
@@ -39,7 +43,8 @@ const fakeSb = () => ({
         const uid = rec.ops.find((o) => o[0] === 'eq' && o[1] === 'user_id')?.[2] as string | undefined;
         const out = rec.ops.some((o) => o[0] === 'insert') ? { error: null }
           : sel === 'created_at' ? { data: adminLast ? [{ created_at: adminLast }] : [], error: null }
-          : { data: (uid && rowsBy[uid]) || rows, error: null };
+          : loadErr ? { data: null, error: loadErr }
+          : { data: pickRows((uid && rowsBy[uid]) || rows, rec.ops), error: null };
         if (uid && uid === holdUid && sel !== 'created_at' && !rec.ops.some((o) => o[0] === 'insert')) {
           return new Promise((r) => held.push({ uid, go: () => r(out) })).then(res, rej);
         }
@@ -114,7 +119,7 @@ const navigate = async (p: string) => {
 };
 
 beforeEach(() => {
-  pathname = '/'; search = ''; user = null; rows = []; rowsBy = {}; adminLast = null; calls = []; coarse = false; authCb = null; held = []; holdUid = null; vis = 'visible';
+  pathname = '/'; search = ''; user = null; authErr = null; loadErr = null; rows = []; rowsBy = {}; adminLast = null; calls = []; coarse = false; authCb = null; held = []; holdUid = null; vis = 'visible';
   localStorage.clear();
   window.matchMedia = ((q: string) => ({
     matches: q === '(pointer: coarse)' && coarse, media: q, onchange: null,
@@ -247,6 +252,47 @@ describe('ล็อกอินแล้ว: โหลดและส่งข�
     expect(list.querySelector('img')).toBeNull();
     expect(list.querySelectorAll('b').length).toBe(0); // ข้อความผู้ใช้ไม่มีป้าย "ทีมงาน"
     expect(list.textContent).toContain('<img src=x onerror="alert(1)"><b>หนา</b>');
+  });
+});
+
+describe('ระบบไม่ตอบ / แชทยาว', () => {
+  beforeEach(() => { user = { id: 'u-1' }; });
+
+  it('แชท 1,205 ข้อความ → เห็นข้อความล่าสุด ไม่ใช่ข้อความเก่าสุด', async () => {
+    rows = Array.from({ length: 1205 }, (_, i) => ({ id: i + 1, from_admin: false, body: `ข้อความที่ ${i + 1}.`, created_at: new Date(Date.UTC(2026, 11, 1) + i * 60_000).toISOString() }));
+    await mount('/');
+    await openBox();
+    const all = [...document.querySelectorAll('.sw-list .bubble')].map((b) => b.querySelector('div')!.textContent);
+    expect(all).toHaveLength(200);
+    expect(all.at(-1)).toBe('ข้อความที่ 1205.');
+    expect(all[0]).toBe('ข้อความที่ 1006.');
+  });
+
+  it('อ่านแชทไม่ได้ → บอกว่ากำลังลองใหม่ ไม่ค้างที่กำลังโหลด และยังพิมพ์ส่งได้ · รอบถัดไปสำเร็จ → ข้อความขึ้น', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    loadErr = { message: 'timeout' };
+    rows = [{ id: 1, from_admin: true, body: 'ตอบแล้วค่ะ', created_at: '2026-12-17T03:00:00Z' }];
+    await mount('/');
+    await openBox();
+    expect($('.sw-list [role=alert]')!.textContent).toContain('กำลังลองใหม่ให้อัตโนมัติ');
+    expect($('.sw-list')!.textContent).not.toContain('กำลังโหลด');
+    expect(textarea()).not.toBeNull();
+    loadErr = null;
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    await flush();
+    expect($('.sw-list [role=alert]')).toBeNull();
+    expect($('.sw-list')!.textContent).toContain('ตอบแล้วค่ะ');
+  });
+
+  it('เช็กบัญชีไม่ได้ (เน็ตหลุด) → ไม่บอกว่าต้องเข้าสู่ระบบ · พอรู้ว่าล็อกอินอยู่ แชทใช้ได้', async () => {
+    user = null;
+    authErr = new AuthRetryableFetchError('Failed to fetch', 0);
+    await mount('/');
+    await openBox();
+    expect($('.sw-guest')).toBeNull();
+    expect($('.sw-box')!.textContent).toContain('กำลังโหลด');
+    await emitAuth('INITIAL_SESSION', { id: 'u-1' });
+    expect(textarea()).not.toBeNull();
   });
 });
 

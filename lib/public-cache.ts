@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { createClient as createSbClient } from '@supabase/supabase-js';
-import { POST_SELECT, type Post, type Settings } from './db';
+import { POST_SELECT, must, type Post, type Settings } from './db';
 import type { SiteTheme } from './theme';
 import type { Amenity } from './amenities';
 import { DEFAULT_CATEGORIES, type ServiceCategory, type ServicePartner } from './services';
@@ -20,11 +20,6 @@ const anon = () =>
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { fetch: timeoutFetch() },
   });
-
-const must = <T>({ data, error }: { data: T; error: unknown }): T => {
-  if (error) throw error;
-  return data;
-};
 
 /** ประกาศที่เปิดอยู่ทั้งหมด (หน้าแรกกรองต่อเองในหน่วยความจำ) · 30 วินาที */
 export const getActivePosts = unstable_cache(

@@ -16,12 +16,14 @@ export default function AmenityAdmin({ items }: { items: Amenity[] }) {
   const [newKey, setNewKey] = useState('');
   const [newLabel, setNewLabel] = useState('');
 
+  /** คืน true = บันทึกสำเร็จ */
   const save = async (key: string, label: string, sort: number, active: boolean) => {
     setBusy(key); setErr('');
     const { error } = await sb.rpc('admin_save_amenity', { p_key: key, p_label: label, p_sort: sort, p_active: active });
     setBusy('');
-    if (error) return setErr(errText(error));
-    await refreshAll(); router.refresh();
+    if (error) { setErr(errText(error)); return false; }
+    await refreshAll().catch(() => {}); router.refresh();
+    return true;
   };
   const del = async (key: string, label: string) => {
     if (!window.confirm(`ลบ "${label}"? (ลบได้เฉพาะรายการที่ยังไม่มีประกาศใช้ ไม่งั้นให้ปิดใช้แทน)`)) return;
@@ -29,14 +31,14 @@ export default function AmenityAdmin({ items }: { items: Amenity[] }) {
     const { error } = await sb.rpc('admin_delete_amenity', { p_key: key });
     setBusy('');
     if (error) return setErr(errText(error));
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
   };
   const add = async () => {
     const key = newKey.trim().toLowerCase();
     if (!key || !newLabel.trim()) return setErr('ใส่รหัสและชื่อรายการ');
+    if (items.some((a) => a.key === key)) return setErr(`มีรหัส "${key}" แล้ว แก้ชื่อได้ในตารางด้านบน`);
     const sort = (items.reduce((m, a) => Math.max(m, a.sort ?? 0), 0) || 0) + 10;
-    await save(key, newLabel.trim(), sort, true);
-    if (!err) { setNewKey(''); setNewLabel(''); }
+    if (await save(key, newLabel.trim(), sort, true)) { setNewKey(''); setNewLabel(''); }
   };
 
   return (

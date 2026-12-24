@@ -18,15 +18,21 @@ export default function MfaGate() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [tryNo, setTryNo] = useState(0);
 
+  // อ่านไม่สำเร็จต้องให้ลองใหม่ ห้ามขึ้นปุ่ม "เริ่มตั้งค่า" กับคนที่ตั้งไว้แล้ว
   useEffect(() => {
-    (async () => {
-      const { data } = await sb.auth.mfa.listFactors();
-      const verified = data?.totp?.find((f) => f.status === 'verified');
+    let on = true;
+    sb.auth.mfa.listFactors().then(({ data, error }) => {
+      if (!on) return;
+      if (error) return setLoadErr(errText(error));
+      const verified = data.totp.find((f) => f.status === 'verified');
       if (verified) setFactorId(verified.id);
       setReady(true);
-    })();
-  }, [sb]);
+    });
+    return () => { on = false; };
+  }, [sb, tryNo]);
 
   const startEnroll = async () => {
     setErr(''); setBusy(true);
@@ -50,6 +56,7 @@ export default function MfaGate() {
     router.refresh();
   };
 
+  if (loadErr) return <div className="alert red" role="alert">{loadErr} <button type="button" className="linkbtn" onClick={() => { setLoadErr(''); setTryNo((n) => n + 1); }}>ลองใหม่</button></div>;
   if (!ready) return <p className="note">กำลังโหลด...</p>;
 
   const codeForm = (

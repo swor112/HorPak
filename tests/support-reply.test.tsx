@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { pickRows } from './helpers/support-rows';
 
 /* ---------- ของปลอม: ไม่ยิงเครือข่าย ไม่พึ่ง Next router / server action ---------- */
 type Msg = { id: number; from_admin: boolean; body: string; created_at: string };
@@ -34,11 +35,11 @@ const fakeSb = () => ({
       eq: (k: string, v: unknown) => (rec.ops.push(['eq', k, v]), b),
       order: (k: string, o?: unknown) => (rec.ops.push(['order', k, o]), b),
       gt: (k: string, v: unknown) => (rec.ops.push(['gt', k, v]), b),
+      limit: (n: number) => (rec.ops.push(['limit', n]), b),
       then(res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) {
         const uid = rec.ops.find((o) => o[0] === 'eq' && o[1] === 'user_id')?.[2] as string;
         // คัดลอกตอนตอบ: แก้ rowsBy ทีหลังไม่กระทบผลที่ส่งไปแล้ว
-        const gt = rec.ops.find((o) => o[0] === 'gt')?.[2] as number | undefined;
-        const out = queryError ? { data: null, error: queryError } : { data: (rowsBy[uid] ?? []).filter((r) => gt === undefined || r.id > gt), error: null };
+        const out = queryError ? { data: null, error: queryError } : { data: pickRows(rowsBy[uid] ?? [], rec.ops), error: null };
         if (uid === holdUid) return new Promise((r) => held.push({ uid, go: () => r(out) })).then(res, rej);
         return Promise.resolve(out).then(res, rej);
       },

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
-import { errText, fmtTime } from '@/lib/db';
+import { errText, fmtTime, must } from '@/lib/db';
 import type { Settings } from '@/lib/db';
+import { supportThread, type SupportMsg as SMsg } from '@/lib/support';
 import { useT } from '@/components/site/LangProvider';
 import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
@@ -20,7 +21,7 @@ function useRpc() {
     if (error) { setBusy(false); setErr(errText(error)); return false; }
     if (after) await after(data);
     setBusy(false);
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
     return true;
   };
   return { sb, busy, err, setErr, run };
@@ -111,7 +112,6 @@ export function ReviewToggle({ id, hidden, hasReply = false }: { id: number; hid
 }
 
 /* ---------------- ข้อความช่วยเหลือ: ตอบกลับ ---------------- */
-type SMsg = { id: number; from_admin: boolean; body: string; created_at: string };
 const SUPPORT_POLL_MS = 5_000;
 const FRESH_MS = 8_000;
 /* รวมตาม id แล้วเรียงตามเวลา: ผล poll ที่มาช้ากว่าข้อมูลจาก router.refresh จะไม่ทำให้ข้อความหาย */
@@ -205,18 +205,22 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
     else { unseen.current = true; setMissed((n) => n + ids.length); }
   }, []);
 
-  /* poll ปกติดึงเฉพาะ id ใหม่กว่าที่มี · full = ดึงทั้งห้อง (ยังไม่มีข้อความเลย / แท็บกลับมา)
-     แท็บกลับมาดึงทั้งห้องเพื่อเก็บข้อความที่ id น้อยกว่าแต่ commit ทีหลัง ซึ่ง .gt อาจข้ามไป */
+  /* poll ปกติดึงเฉพาะ id ใหม่กว่าที่มี · full = ดึงข้อความล่าสุดทั้งชุด (ยังไม่มีข้อความเลย / แท็บกลับมา)
+     แท็บกลับมาดึงทั้งชุดเพื่อเก็บข้อความที่ id น้อยกว่าแต่ commit ทีหลัง ซึ่ง .gt อาจข้ามไป */
   const load = useCallback(async (full = false) => {
     const my = ++seq.current;
-    let q = sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', userId);
-    if (!full && maxId.current > 0) q = q.gt('id', maxId.current);
-    const { data, error } = await q.order('created_at');
+    let got: SMsg[] | null = null;
+    try {
+      got = !full && maxId.current > 0
+        ? (must(await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', userId)
+          .gt('id', maxId.current).order('created_at')) ?? []) as SMsg[]
+        : await supportThread(sb, userId);
+    } catch { /* โหลดไม่สำเร็จ แจ้งใต้แชท แล้วลองใหม่รอบหน้า */ }
     // มีรอบใหม่กว่าแล้ว หรือ unmount ไปแล้ว → ทิ้งผลนี้
     if (my !== seq.current) return;
-    if (error) { setPollErr(true); return; }
-    setPollErr(false);
-    accept((data ?? []) as SMsg[]);
+    setPollErr(!got);
+    if (!got) return;
+    accept(got);
     applyTitle();
   }, [sb, userId, accept, applyTitle]);
 

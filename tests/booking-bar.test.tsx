@@ -27,7 +27,7 @@ describe('แถบกำลังจอง', () => {
   });
 
   it('ส่งสลิปแล้ว = รอตรวจ · ขึ้นรายการที่ยังไม่จ่ายก่อน และบอกจำนวนที่เหลือ', () => {
-    expect(html([item({ pending: true })])).toContain('รอทีมงานตรวจ');
+    expect(html([item({ pending: true })])).toContain('ส่งสลิปแล้ว รอผลตรวจ');
     const two = html([item({ id: 1, pending: true }), item({ id: 2, label: 'หอ B ห้อง 5', deadline: at(25) })]);
     expect(two).toContain('หอ B ห้อง 5');
     expect(two).toContain('อีก 1 รายการ');

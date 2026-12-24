@@ -1,20 +1,21 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { currentUser } from '@/lib/supabase/current-user';
 import { refreshListings } from '@/lib/refresh-cache';
-import { baht, errText, pct, type Settings } from '@/lib/db';
+import { baht, errText, must, pct, type Settings } from '@/lib/db';
 import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import ConfirmNotice from '@/components/site/ConfirmNotice';
 import NoContactNotice from '@/components/site/NoContactNotice';
 import { useT } from '@/components/site/LangProvider';
+import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { cleanRoomPhotos } from '@/lib/image';
 import { DEFAULT_CATEGORIES, catName, catOf, openPartnerServices, type ServiceCategory } from '@/lib/services';
-
 
 /** ลงประกาศ: เจ้าของหอใส่ได้หลายห้องในโพสต์เดียว (แต่ละห้องตั้งราคาเอง) · ขายต่อสัญญา 1 ห้อง */
 function PostForm() {
@@ -38,27 +39,26 @@ function PostForm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
-      if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' || k === 'house' ? '&type=owner' : ''}`); }
-      setUid(user.id);
-      const [{ data: p }, { data: st }, { data: am }, { data: sc }] = await Promise.all([
-        sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
-        sb.from('app_settings').select('*').single(),
-        sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key'),
-        sb.from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active').eq('active', true).order('sort'),
-      ]);
-      setVst(p?.verify_status ?? 'none');
-      setBanned(!!p?.banned_at);
-      setS(st as Settings);
-      setAmenities((am as Amenity[] | null) ?? []);
-      if (sc?.length) setCats(sc as ServiceCategory[]);
-    })();
+  const first = useFirstLoad(async () => {
+    const user = await currentUser(sb);
+    // ยังไม่มีบัญชี: พาไปสมัครแบบคนขาย (ถ้ารู้ประเภทแล้วเลือกให้เลย)
+    if (!user) { const k = sp.get('kind'); return router.replace(`/login?next=/post/new${k === 'resale' ? '&type=resale' : k === 'rent' || k === 'house' ? '&type=owner' : ''}`); }
+    const [p, st, am, { data: sc }] = await Promise.all([
+      sb.from('profiles').select('verify_status,banned_at').eq('id', user.id).single(),
+      sb.from('app_settings').select('*').single(),
+      sb.from('amenities').select('key,label').eq('active', true).order('sort').order('key'),
+      sb.from('service_categories').select('key,th,en,sub_th,sub_en,icon,photo_path,price_from,sort,active').eq('active', true).order('sort'),
+    ]);
+    const me = must(p);
+    setS(must(st) as Settings);
+    setAmenities((must(am) as Amenity[] | null) ?? []);
+    setVst(me?.verify_status ?? 'none');
+    setBanned(!!me?.banned_at);
+    if (sc?.length) setCats(sc as ServiceCategory[]);
+    setUid(user.id);
   }, [sb, router, sp]);
 
-  if (!uid || !vst || !s) return <div className="wrap form"><p className="note">{tx('กำลังโหลด...', 'Loading...')}</p></div>;
+  if (!uid || !vst || !s) return <Loading {...first} />;
 
   if (banned) return (
     <div className="wrap form"><h1>{tx('ลงประกาศ', 'Post a listing')}</h1>
@@ -108,6 +108,7 @@ function PostForm() {
 
     setBusy(true);
     let postId: number | null = null;
+    const paths: string[] = [];
     // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนสร้างโพสต์ ไฟล์ไม่ผ่านจะไม่มีโพสต์ค้าง
     let clean: File[];
     try { clean = await cleanRoomPhotos(photos.slice(0, 8), lang); } catch (e) { setBusy(false); return setErr(errText(e, lang)); }
@@ -121,7 +122,6 @@ function PostForm() {
       const { error: e2 } = await sb.from('rooms').insert(rooms.map((r) => ({ post_id: post.id, ...roomToRow(r, rs, kind === 'house') })));
       if (e2) throw e2;
       const t = Date.now();
-      const paths: string[] = [];
       for (const [i, file] of clean.entries()) {
         const path = `${uid}/${post.id}-${t}-${i}.jpg`;
         const up = await sb.storage.from('room-photos').upload(path, file, { contentType: 'image/jpeg' });
@@ -130,11 +130,12 @@ function PostForm() {
       }
       const { error: e3 } = await sb.from('post_photos').insert(paths.map((path, sort) => ({ post_id: post.id, path, sort })));
       if (e3) throw e3;
-      await refreshListings(); router.push('/seller?posted=1');
+      await refreshListings().catch(() => {}); router.push('/seller?posted=1');
       router.refresh();
     } catch (e) {
-      // ลงไม่สำเร็จกลางทาง: ปิดโพสต์ที่สร้างค้างไว้ ไม่ให้โพสต์ครึ่งๆ กลางๆ ขึ้นเว็บ
+      // ลงไม่สำเร็จกลางทาง: ปิดโพสต์ที่สร้างค้างไว้ ไม่ให้โพสต์ครึ่งๆ กลางๆ ขึ้นเว็บ และลบรูปที่อัปโหลดไปแล้ว
       if (postId) await sb.rpc('close_post', { p_post_id: postId });
+      if (paths.length) await sb.storage.from('room-photos').remove(paths);
       setErr(errText(e, lang));
       setBusy(false);
     }

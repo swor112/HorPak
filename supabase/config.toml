@@ -1,0 +1,9 @@
+# ใช้โดย Supabase CLI ตอน deploy Edge Functions (supabase functions deploy slip pdpa)
+project_id = "horpak"
+
+# ตัวตั้งเวลาในฐานข้อมูลเรียกสองฟังก์ชันนี้ด้วยรหัสลับ x-cron-key ไม่มี JWT · ฟังก์ชันตรวจผู้เรียกเองทุกคำขอ
+[functions.slip]
+verify_jwt = false
+
+[functions.pdpa]
+verify_jwt = false

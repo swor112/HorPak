@@ -42,6 +42,7 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
   const [unread, setUnread] = useState(init);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<N[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [lastSeen, setLastSeen] = useState(seenAt);
   const box = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -83,14 +84,22 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
 
-  const toggle = async () => {
-    const next = !open;
-    setOpen(next);
-    if (!next) return;
+  /* โหลดรายการก่อน แล้วค่อยนับว่าอ่านแล้ว · โหลดไม่สำเร็จ = ยังไม่ได้อ่าน ตัวเลขต้องอยู่เหมือนเดิม */
+  const load = async () => {
     epoch.current++;
-    const { data } = await sb.from('notifications').select('id,kind,title,body,link,created_at').order('created_at', { ascending: false }).limit(30);
+    setFailed(false);
+    const { data, error } = await sb.from('notifications').select('id,kind,title,body,link,created_at').order('created_at', { ascending: false }).limit(30);
+    if (error) return setFailed(true);
     setItems((data as N[] | null) ?? []);
-    if (unread > 0) { await sb.rpc('notif_mark_seen'); setUnread(0); setTimeout(() => setLastSeen(new Date().toISOString()), 4000); }
+    if (unread === 0) return;
+    const { error: e2 } = await sb.rpc('notif_mark_seen');
+    if (e2) return;
+    setUnread(0);
+    setTimeout(() => setLastSeen(new Date().toISOString()), 4000);
+  };
+  const toggle = () => {
+    setOpen(!open);
+    if (!open) void load();
   };
 
   return (
@@ -103,7 +112,8 @@ export default function NotifBell({ unread: init, seenAt }: { unread: number; se
       {open && (
         <div className="bell-p" role="dialog" aria-label={t('แจ้งเตือน', 'Notifications')}>
           <div className="bell-h"><b>{t('แจ้งเตือน', 'Notifications')}</b></div>
-          {items === null ? <p className="bell-e">{t('กำลังโหลด...', 'Loading...')}</p>
+          {failed ? <p className="bell-e" role="alert">{t('โหลดแจ้งเตือนไม่สำเร็จ', 'Could not load notifications')} <button type="button" className="linkbtn" onClick={load}>{t('ลองใหม่', 'Try again')}</button></p>
+            : items === null ? <p className="bell-e">{t('กำลังโหลด...', 'Loading...')}</p>
             : items.length === 0 ? <div className="bell-e"><Icon name="bell" size={28} /><span>{t('ยังไม่มีแจ้งเตือน', 'No notifications yet')}</span></div>
             : <ul className="bell-l">
                 {items.map((n) => {

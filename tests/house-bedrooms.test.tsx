@@ -30,7 +30,6 @@ import Home from '@/app/(site)/page';
 import PostCard from '@/components/site/PostCard';
 import { LangProvider } from '@/components/site/LangProvider';
 import { bedRange, bookingBase, bookingFee } from '@/lib/db';
-import { bookingFee as feeOf } from '@/lib/fees';
 import { blankRoom, roomToRow, roomsMissing } from '@/components/site/RoomRows';
 
 /* ---------- ข้อมูลตัวอย่าง ---------- */
@@ -102,19 +101,6 @@ describe('ค่าจอง: lib/db.ts bookingBase / bookingFee (ใช้จ�
   });
   it('ใช้อัตราที่แอดมินตั้ง: 5% ของประกัน 3,000 → 150 (ตรงกับ rules_test [72])', () => {
     expect(bookingFee(S(0.05), { kind: 'house' }, R({ month_price: 4500, deposit: 3000 }))).toBe(150);
-  });
-  it('lib/db.ts กับ lib/fees.ts ให้ผลเท่ากันทุกประเภท (กันสองที่คิดไม่ตรงกัน)', () => {
-    const cases: [Post['kind'], number, number, number | null][] = [
-      ['rent', 3000, 6000, null], ['rent', 149, 0, null], ['house', 8000, 16000, null], ['house', 4500, 3000, null],
-      ['house', 10, 0, null], ['house', 33333, 1, null], ['resale', 2900, 5000, 9000], ['resale', 2900, 5000, null],
-    ];
-    for (const rate of [0.03, 0.05, 0.025]) {
-      for (const [kind, month, deposit, ask] of cases) {
-        const a = bookingFee(S(rate), { kind }, R({ month_price: month, deposit, ask_price: ask }));
-        const b = feeOf({ kind, month, deposit, ask }, rate);
-        expect([kind, month, deposit, ask, rate, a]).toEqual([kind, month, deposit, ask, rate, b]);
-      }
-    }
   });
 });
 

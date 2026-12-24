@@ -14,7 +14,6 @@ export const AMENITIES: readonly Amenity[] = [
   { key: 'pets', label: 'เลี้ยงสัตว์ได้' },
   { key: 'no_curfew', label: 'ไม่มีเวลาปิดหอ' },
 ] as const;
-export type AmenityKey = string;
 /** map key→label สำหรับแสดงป้าย (รวม fallback) */
 export const amenityLabel = (labels: Record<string, string>, key: string) =>
   labels[key] ?? AMENITIES.find((a) => a.key === key)?.label ?? key;
@@ -25,7 +24,7 @@ export type Gender = keyof typeof GENDERS;
 /** ความยาวสูงสุดของแต่ละช่อง (ตรงกับ constraint ในฐานข้อมูล) */
 export const MAXLEN = {
   dorm_name: 120, distance_text: 120, perk: 120, description: 2500, map_url: 500,
-  room_no: 20, nickname: 40, phone: 20, line_id: 50, full_name: 120, review: 1000,
+  room_no: 20,
 } as const;
 
 /** ลิงก์แผนที่ต้องเป็น Google Maps (ตรงกับ posts_map_url_google) */

@@ -17,7 +17,7 @@ function useAct() {
     const { error } = await sb.rpc(fn, args);
     setBusy(false);
     if (error) { setErr(errText(error)); return false; }
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
     return true;
   };
   return { sb, busy, err, setErr, rpc };
@@ -143,7 +143,7 @@ export function PdpaUserTools({ userId, email, isAdmin, isSelf }: { userId: stri
     }
     setDeleted(true);
     setDone(`ลบแล้ว: ไฟล์ ${data.files} ไฟล์, ประกาศ ${data.posts}, คำขอ ${data.requests} · รายการเงิน ${data.payments_kept_anonymous} รายการเก็บไว้ทำบัญชีโดยไม่ระบุตัวตน`);
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
   };
 
   // ลบบัญชีแล้วไม่มีอะไรให้ทำต่อ · ส่งออกแล้วยังต้องกดลบต่อได้
@@ -212,7 +212,7 @@ export function AdminProfileEdit({ userId, p }: { userId: string; p: EditP }) {
     setSaving(false);
     if (error) return setErr(errText(error));
     setDone(true); setOpen(false);
-    await refreshAll(); router.refresh();
+    await refreshAll().catch(() => {}); router.refresh();
   };
 
   if (!open) return <div className="adm-act">{done && <span className="okmsg">บันทึกแล้ว</span>}<button className="btn sec" onClick={() => setOpen(true)}>แก้ไขข้อมูล</button></div>;

@@ -71,12 +71,14 @@ export function NotifySend() {
 export function NotifyDelete({ id }: { id: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  return (
-    <button className="btn sec" disabled={busy} onClick={async () => {
-      if (!window.confirm('ลบแจ้งเตือนนี้ออกจากกระดิ่งของทุกคน?')) return;
-      setBusy(true);
-      await createClient().rpc('admin_delete_notification', { p_id: id });
-      router.refresh();
-    }}>ลบ</button>
-  );
+  const [err, setErr] = useState('');
+  const del = async () => {
+    if (!window.confirm('ลบแจ้งเตือนนี้ออกจากกระดิ่งของทุกคน?')) return;
+    setBusy(true); setErr('');
+    const { error } = await createClient().rpc('admin_delete_notification', { p_id: id });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    router.refresh();
+  };
+  return <span><button className="btn sec" disabled={busy} onClick={del}>ลบ</button>{err && <span className="err">{err}</span>}</span>;
 }

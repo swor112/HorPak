@@ -45,7 +45,9 @@ export default function ReviewForm({ subjectId, next, loggedIn, isOwner, custome
   const [body, setBody] = useState(mine?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [done, setDone] = useState(false);
+  // เพิ่งส่งสำเร็จ: แสดงรีวิวใหม่ทันที ไม่ต้องรอหน้าโหลดข้อมูลรอบใหม่
+  const [sent, setSent] = useState<{ stars: number; body: string } | null>(null);
+  const cur = sent ? { ...sent, hidden: !!mine?.hidden } : mine;
 
   if (isOwner) return null;
   if (!customer) return (
@@ -58,15 +60,15 @@ export default function ReviewForm({ subjectId, next, loggedIn, isOwner, custome
     </div>
   );
 
-  if (!edit && mine) return (
+  if (!edit && cur) return (
     <div className="revform">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
         <b>{t('รีวิวของคุณ', 'Your review')}</b><button type="button" className="linkbtn" onClick={() => setEdit(true)}>{t('แก้ไข', 'Edit')}</button>
       </div>
-      <div className="stars">{'★'.repeat(mine.stars)}<span className="dim">{'★'.repeat(5 - mine.stars)}</span></div>
-      <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{mine.body}</p>
-      {mine.hidden && <p className="note">{t('รีวิวนี้ถูกทีมงานซ่อน คนอื่นมองไม่เห็น', 'Our team hid this review; others cannot see it.')}</p>}
-      {done && <div className="alert ok">{t('ขอบคุณสำหรับรีวิว', 'Thanks for your review')}</div>}
+      <div className="stars">{'★'.repeat(cur.stars)}<span className="dim">{'★'.repeat(5 - cur.stars)}</span></div>
+      <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{cur.body}</p>
+      {cur.hidden && <p className="note">{t('รีวิวนี้ถูกทีมงานซ่อน คนอื่นมองไม่เห็น', 'Our team hid this review; others cannot see it.')}</p>}
+      {sent && <div className="alert ok">{t('ขอบคุณสำหรับรีวิว', 'Thanks for your review')}</div>}
     </div>
   );
 
@@ -77,13 +79,13 @@ export default function ReviewForm({ subjectId, next, loggedIn, isOwner, custome
     const { error } = await sb.rpc('submit_user_review', { p_subject: subjectId, p_stars: stars, p_body: body });
     setBusy(false);
     if (error) return setErr(errText(error, lang));
-    setEdit(false); setDone(true);
-    void refreshListings().finally(() => router.refresh());
+    setSent({ stars, body: body.trim() }); setEdit(false);
+    void refreshListings().catch(() => {}).finally(() => router.refresh());
   };
 
   return (
     <div className="revform" id="review">
-      <b>{mine ? t('แก้ไขรีวิวของคุณ', 'Edit your review') : t('เขียนรีวิว', 'Write a review')}</b> <span className="pill ok">{t('คุณเคยจองกับผู้ลงประกาศคนนี้', 'You booked with this poster')}</span>
+      <b>{cur ? t('แก้ไขรีวิวของคุณ', 'Edit your review') : t('เขียนรีวิว', 'Write a review')}</b> <span className="pill ok">{t('คุณเคยจองกับผู้ลงประกาศคนนี้', 'You booked with this poster')}</span>
       <StarPick value={stars} onChange={(n) => { setStars(n); setErr(''); }} />
       <label htmlFor="rvb" className="sr-only">{t('ข้อความรีวิว', 'Review text')}</label>
       <textarea id="rvb" rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)}
@@ -92,8 +94,8 @@ export default function ReviewForm({ subjectId, next, loggedIn, isOwner, custome
       <ContactWarn text={body} review />
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        {mine && <button type="button" className="btn sec" onClick={() => { setEdit(false); setErr(''); }}>{t('ยกเลิก', 'Cancel')}</button>}
-        <button type="button" className="btn" disabled={busy} onClick={send}>{busy ? t('กำลังส่ง...', 'Sending...') : mine ? t('บันทึกรีวิว', 'Save review') : t('ส่งรีวิว', 'Post review')}</button>
+        {cur && <button type="button" className="btn sec" onClick={() => { setStars(cur.stars); setBody(cur.body); setEdit(false); setErr(''); }}>{t('ยกเลิก', 'Cancel')}</button>}
+        <button type="button" className="btn" disabled={busy} onClick={send}>{busy ? t('กำลังส่ง...', 'Sending...') : cur ? t('บันทึกรีวิว', 'Save review') : t('ส่งรีวิว', 'Post review')}</button>
       </div>
     </div>
   );

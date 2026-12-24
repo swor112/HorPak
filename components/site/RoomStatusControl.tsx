@@ -31,9 +31,11 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
   const [told, setTold] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [contactErr, setContactErr] = useState('');
   const lockedUntil = statusLockedUntil(status, !!booking, reservedAt, holdH);
   // บ้านเช่านับเป็น "หลัง"
   const uth = house ? 'หลัง' : 'ห้อง';
+  const nth = house ? 'บ้าน' : 'ห้อง';
   const uen = house ? 'house' : 'room';
   const Uen = house ? 'House' : 'Room';
 
@@ -43,7 +45,15 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     setBusy(false);
     if (error) return setErr(errText(error, lang));
     setTarget(null); setTold(false);
-    void refreshListings().finally(() => router.refresh());
+    void refreshListings().catch(() => {}).finally(() => router.refresh());
+  };
+
+  const loadContact = async () => {
+    if (!booking) return;
+    setContactErr('');
+    const { data, error } = await sb.rpc('get_request_contact', { p_id: booking.id });
+    const row = (data as NonNullable<typeof contact>[] | null)?.[0];
+    if (row) setContact(row); else setContactErr(errText(error, lang));
   };
 
   const pick = async (st: RoomStatus) => {
@@ -58,10 +68,7 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
     }
     if (booking && st !== 'reserved') {
       setTarget(st); setTold(false);
-      if (!contact) {
-        const { data } = await sb.rpc('get_request_contact', { p_id: booking.id });
-        setContact((data as typeof contact[] | null)?.[0] ?? null);
-      }
+      if (!contact) void loadContact();
       return;
     }
     const msg = st === 'rented' ? t(`ตั้ง${uth} ${roomNo} เป็น "เต็ม"? คนอื่นจะจองไม่ได้`, `Set ${uen} ${roomNo} to "Taken"? Others will not be able to book it.`)
@@ -84,20 +91,22 @@ export default function RoomStatusControl({ roomId, roomNo, status, booking, hol
         {target && booking && <div className="mbox">
           <h3 style={{ marginTop: 0 }}>{target === 'rented' ? t(`${uth} ${roomNo} เต็มแล้ว?`, `${Uen} ${roomNo} is taken?`) : t(`เปิด${uth} ${roomNo} ให้ว่าง?`, `Make ${uen} ${roomNo} available?`)}</h3>
           <div className="alert">{t(house ? 'บ้านหลังนี้มีลูกค้าจองและชำระค่าจองแล้ว' : 'ห้องนี้มีลูกค้าจองและชำระค่าจองแล้ว', `A customer has booked this ${uen} and paid`)} <b>{t(`${baht(booking.fee)} บาท`, `฿${baht(booking.fee)}`)}</b>
-            {target === 'rented' ? t(house ? ' ถ้าบ้านมีผู้เช่าจากที่อื่นแล้ว กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน' : ' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. If it was taken elsewhere, please tell the customer first; their fee is refunded in full.') : t(` การเปิด${house ? 'บ้าน' : 'ห้อง'}ให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน`, '. Making it available cancels this booking. Please tell the customer first; their fee is refunded in full.')}</div>
+            {target === 'rented' ? t(house ? ' ถ้าบ้านมีผู้เช่าจากที่อื่นแล้ว กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน' : ' ถ้าห้องเต็มจากที่อื่น กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน', '. If it was taken elsewhere, please tell the customer first; their fee is refunded in full.') : t(` การเปิด${nth}ให้ว่างจะยกเลิกการจองนี้ กรุณาติดต่อแจ้งลูกค้าก่อน ระบบจะคืนค่าจองให้ลูกค้าเต็มจำนวน`, '. Making it available cancels this booking. Please tell the customer first; their fee is refunded in full.')}</div>
           <div className="lock open">
             <div className="row"><span>{t('ลูกค้า', 'Customer')}</span><span>{contact?.name ?? booking.nickname}</span></div>
-            <div className="row"><span>{t('โทร', 'Phone')}</span><span>{contact ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : '...'}</span></div>
-            <div className="row"><span>LINE</span><span>{contact?.line_id ?? '...'}</span></div>
+            {contactErr ? <div className="err">{contactErr} <button type="button" className="linkbtn" onClick={loadContact}>{t('ลองใหม่', 'Try again')}</button></div> : <>
+              <div className="row"><span>{t('โทร', 'Phone')}</span><span>{contact ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : '...'}</span></div>
+              <div className="row"><span>LINE</span><span>{contact ? contact.line_id || '-' : '...'}</span></div>
+            </>}
           </div>
           <label className="chk" style={{ marginTop: 10 }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} /> {t('ติดต่อแจ้งลูกค้าแล้ว', 'I have told the customer')}</label>
           {err && <div className="err">{err}</div>}
           <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
             {target === 'rented' && <>
-              <button className="btn" disabled={busy || !told} onClick={() => run('rented', true)}>{t('ห้องเต็ม ลูกค้าไม่ได้ห้อง · คืนเงินลูกค้า', 'Taken, customer did not get it · refund customer')}</button>
-              <button className="btn sec" disabled={busy} onClick={() => run('rented', false)}>{t('ลูกค้าคนนี้เข้าพักแล้ว (ไม่ต้องคืนเงิน)', 'This customer moved in (no refund)')}</button>
+              <button className="btn" disabled={busy || !told} onClick={() => run('rented', true)}>{t(`${nth}เต็ม ลูกค้าไม่ได้${nth} · คืนเงินลูกค้า`, 'Taken, customer did not get it · refund customer')}</button>
+              <button className="btn sec" disabled={busy} onClick={() => run('rented', false)}>{t('ลูกค้าคนนี้เข้าอยู่แล้ว (ไม่ต้องคืนเงิน)', 'This customer moved in (no refund)')}</button>
             </>}
-            {target === 'available' && <button className="btn" disabled={busy || !told} onClick={() => run('available', true)}>{t('ยกเลิกการจอง · คืนเงินลูกค้า · เปิดห้องว่าง', 'Cancel booking · refund · make available')}</button>}
+            {target === 'available' && <button className="btn" disabled={busy || !told} onClick={() => run('available', true)}>{t(`ยกเลิกการจอง · คืนเงินลูกค้า · เปิด${nth}ว่าง`, 'Cancel booking · refund · make available')}</button>}
             <button className="btn sec" onClick={() => setTarget(null)}>{t('ยังไม่เปลี่ยน', 'Keep as is')}</button>
           </div>
         </div>}

@@ -70,7 +70,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
 
   const proof = cur?.owner_id ? ids[cur.owner_id] : undefined;
 
-  const done = async () => { await refreshAll(); router.refresh(); };
+  const done = async () => { await refreshAll().catch(() => {}); router.refresh(); };
   const saveCfg = async () => {
     if (cfg.open && (!openSvc.length || !openZones.length)) return setErr('เปิดรับสมัครต้องเปิดอย่างน้อย 1 บริการ และ 1 โซน');
     setBusy(true); setErr(''); setSaved(false);

@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { timeoutFetch } from './timeout-fetch';
 
@@ -30,14 +32,26 @@ export async function createClient() {
   });
 }
 
-/** ผู้ใช้ปัจจุบัน + profile (null ถ้ายังไม่ล็อกอิน) · cache: Header กับหน้าเว็บใช้คำตอบเดียวกันต่อ 1 การเปิดหน้า */
+/**
+ * ผู้ใช้ปัจจุบัน + profile (null ถ้ายังไม่ล็อกอิน) · cache: Header กับหน้าเว็บใช้คำตอบเดียวกันต่อ 1 การเปิดหน้า
+ * down = ระบบบัญชีไม่ตอบ (ไม่รู้ว่าล็อกอินอยู่ไหม) หน้าสาธารณะแสดงแบบยังไม่ล็อกอินไปก่อน
+ */
 export const getMe = cache(async () => {
   const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return { sb, user: null, profile: null, aal: null };
+  const { data: { user }, error } = await sb.auth.getUser();
+  if (!user) return { sb, user: null, profile: null, aal: null, down: isAuthRetryableFetchError(error) };
   const [{ data: profile }, { data: aal }] = await Promise.all([
     sb.from('profiles').select('*').eq('id', user.id).single(),
     sb.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
-  return { sb, user, profile, aal: aal?.currentLevel ?? 'aal1' };
+  return { sb, user, profile, aal: aal?.currentLevel ?? 'aal1', down: false };
 });
+
+/** หน้าที่ต้องล็อกอิน: ยังไม่ล็อกอิน → หน้าเข้าสู่ระบบแล้วกลับมาที่ next · ระบบไม่ตอบ → หน้า "โหลดไม่สำเร็จ ลองใหม่" */
+export async function requireMe(next: string) {
+  const { sb, user, profile, aal, down } = await getMe();
+  if (down) throw new Error('auth service unavailable');
+  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (!profile) throw new Error('profile unavailable');
+  return { sb, user, profile, aal };
+}

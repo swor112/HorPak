@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getMe } from '@/lib/supabase/server';
 import { AREAS } from '@/lib/config';
-import { POST_SELECT, baht, bookingFee, pct, photoUrl, roomPrice, type Post, type RequestRow, type Settings } from '@/lib/db';
+import { POST_SELECT, baht, bookingFee, must, pct, photoUrl, roomPrice, rowId, type Post, type RequestRow, type Settings } from '@/lib/db';
+import { SLIP_SELECT, myBookings, slipStates, type SlipRow, type SlipState } from '@/lib/bookings';
 import RequestBox from './RequestBox';
 import ReportPost from './ReportPost';
 import FavButton from '@/components/site/FavButton';
@@ -10,7 +11,7 @@ import PhotoGallery from '@/components/site/PhotoGallery';
 import UserReviews from '@/components/site/review/UserReviews';
 import { amenityLabel, isGoogleMapsUrl } from '@/lib/amenities';
 import { getLang, getT } from '@/lib/i18n-server';
-import { endedPaid, type PaidInfo } from '@/lib/moderation';
+import { endedPaid } from '@/lib/moderation';
 import { GENDER_L, KIND_L, amenEn, pick, place } from '@/lib/i18n';
 import { getAmenities } from '@/lib/amenities-server';
 import { getLockedRoomIds, getPublicPost, getSettings, getUserReviews, type PublicReview } from '@/lib/public-cache';
@@ -21,8 +22,9 @@ export const dynamic = 'force-dynamic';
 
 /** ชื่อ คำอธิบาย และรูปปกตอนแชร์ลิงก์ประกาศ (LINE/Facebook) และในผลค้นหา Google · อ่านจากแคชสาธารณะเดียวกับตัวหน้า */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params;
-  const [p, lang] = await Promise.all([getPublicPost(Number(id)).catch(() => null), getLang()]);
+  const pid = rowId((await params).id);
+  if (!pid) return { robots: { index: false } };
+  const [p, lang] = await Promise.all([getPublicPost(pid).catch(() => null), getLang()]);
   if (!p) return { robots: { index: false } };
   const m = postMeta(p, lang);
   const url = `/p/${p.id}`;
@@ -41,27 +43,31 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ room?: string }> }) {
-  const { id } = await params;
+  const pid = rowId((await params).id);
+  if (!pid) notFound();
   const { room: roomParam } = await searchParams;
   const [{ sb, user, profile, aal }, { lang, t }] = await Promise.all([getMe(), getT()]);
   const ac = (air: boolean) => (air ? t('แอร์', 'Air-con') : t('พัดลม', 'Fan'));
   const isAdmin = profile?.role === 'admin' && aal === 'aal2' && !profile.banned_at;
-  const pid = Number(id);
   // ข้อมูลสาธารณะอ่านจากแคช (ทุกคนเห็นเหมือนกัน) · ผู้ที่ล็อกอินอยู่เห็นสถานะห้องล็อกแบบสด เพราะอาจกำลังจะจอง
   const [pub, locked, s, { data: fav }] = await Promise.all([
-    getPublicPost(pid).catch(() => null),
+    getPublicPost(pid).catch(() => undefined),   // undefined = อ่านไม่สำเร็จ · null = ไม่มี หรือไม่เปิดให้คนทั่วไปเห็น
     user ? sb.rpc('locked_room_ids').then((r) => (r.data as number[] | null) ?? []) : getLockedRoomIds().catch(() => [] as number[]),
-    getSettings().catch(async () => (await sb.from('app_settings').select('*').single()).data as Settings),
+    getSettings().catch(async () => must(await sb.from('app_settings').select('*').single()) as Settings),
     user ? sb.from('favorites').select('post_id').eq('user_id', user.id).eq('post_id', pid).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  // เจ้าของโพสต์/แอดมิน หรือโพสต์ที่คนทั่วไปไม่เห็น (ซ่อน/ปิด) → อ่านสดตามสิทธิ์ของผู้ใช้ จะได้เห็นที่แก้ไปล่าสุดทันที
-  const live = !!user && (!pub || pub.owner_id === user.id || isAdmin);
-  const data = live ? ((await sb.from('posts').select(POST_SELECT).eq('id', pid).maybeSingle()).data as unknown as Post | null) : pub;
+  // เจ้าของโพสต์/แอดมิน หรือโพสต์ที่คนทั่วไปไม่เห็น (ซ่อน/ปิด) หรืออ่านแคชไม่สำเร็จ → อ่านสดตามสิทธิ์ของผู้ใช้ จะได้เห็นที่แก้ไปล่าสุดทันที
+  const live = pub === undefined || (!!user && (!pub || pub.owner_id === user.id || isAdmin));
+  const data = live ? (must(await sb.from('posts').select(POST_SELECT).eq('id', pid).maybeSingle()) as unknown as Post | null) : pub;
   const { labels: amenLabels, all: amenAll } = await getAmenities();
   // เรียงตามลำดับที่แอดมินตั้ง · มี (เขียว) ก่อน แล้วค่อยไม่มี (แดง)
   const amenRank = new Map(amenAll.map((a, i) => [a.key, i]));
   const byRank = (ks: string[] = []) => [...ks].sort((a, b) => (amenRank.get(a) ?? 1e9) - (amenRank.get(b) ?? 1e9));
-  if (!data) notFound();
+  if (!data) {
+    // เคยจองประกาศนี้ไว้ แต่ประกาศปิดหรือถูกซ่อนไปแล้ว → เบอร์เจ้าของ รหัสการจอง และปุ่มขอคืนเงินอยู่ที่หน้าการจองของฉัน
+    if (user && (await myBookings(sb)).some((b) => b.post_id === pid)) redirect('/mine');
+    notFound();
+  }
   const p = data;
   // รีวิวติดตัวผู้ลงประกาศ (รวมทุกประกาศของเขา) · ลูกค้า = เคยจองและชำระค่าจองกับประกาศใดก็ได้ของคนนี้
   const viewerIsOwner = user?.id === p.owner_id;
@@ -80,19 +86,16 @@ export default async function PostPage({ params, searchParams }: { params: Promi
 
   let mine: RequestRow[] = [];
   let activeCount = 0;
-  let pendingSlip = new Set<number>();
-  const paidOf = new Map<number, number>();
-  const payOf = new Map<number, PaidInfo>();
+  let slips = new Map<number, SlipState>();
   if (user) {
-    const [{ data: rq }, { data: pays }] = await Promise.all([
+    const [rq, pr] = await Promise.all([
       sb.from('requests').select('*').eq('student_id', user.id).order('created_at', { ascending: false }),
-      sb.from('payments').select('id,request_id,status,amount,refunded_amount').eq('payer_id', user.id).in('status', ['pending', 'approved']).order('id', { ascending: false }),
+      sb.from('payments').select(SLIP_SELECT).eq('payer_id', user.id).order('id', { ascending: false }),
     ]);
-    const all = (rq ?? []) as RequestRow[];
+    const all = (must(rq) ?? []) as RequestRow[];
     activeCount = all.filter((r) => r.status === 'stpay').length;
     mine = all.filter((r) => rooms.some((x) => x.id === r.room_id));
-    pendingSlip = new Set((pays ?? []).filter((x) => x.status === 'pending').map((x) => x.request_id as number));
-    for (const x of pays ?? []) if (x.status === 'approved' && x.request_id && !paidOf.has(x.request_id)) { paidOf.set(x.request_id, x.id); payOf.set(x.request_id, x); }
+    slips = slipStates(must(pr) as SlipRow[] | null);
   }
   const isOwner = user?.id === p.owner_id;
   // ห้องที่กำลังชำระค่าจองอยู่แสดงก่อน · ห้องที่จองสำเร็จแล้วกดดูได้จากตาราง (ห้องที่แสดงแรกคือห้องว่างห้องถัดไป)
@@ -103,6 +106,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     ?? rooms.find((r) => r.id === myActive?.room_id)
     ?? available.find((r) => !lockedSet.has(r.id)) ?? available[0] ?? rooms[0];
   const myReq = mine.find((r) => r.room_id === picked?.id);
+  const mySlip = (myReq && slips.get(myReq.id)) ?? null;
   // ขอห้องเดิมซ้ำต้องเว้นระยะ (ฐานข้อมูลบังคับซ้ำ) · ส่งเวลาที่ขอได้อีกไปให้ปุ่มนับถอยหลัง
   const lastAsk = mine.filter((r) => r.room_id === picked?.id).reduce((m, r) => Math.max(m, +new Date(r.created_at)), 0);
   const againAtMs = lastAsk ? lastAsk + (Number(s.rerequest_cooldown_h) || 0) * 3600e3 : 0;
@@ -160,7 +164,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
                   {p.kind === 'resale' && <td><b>{baht(roomPrice(p, r))} {t('บ.', '฿')}</b></td>}<td>{baht(r.month_price)} {t('บ.', '฿')}</td><td>{baht(r.deposit)} {t('บ.', '฿')}</td>
                   <td>{r.status === 'rented' ? <span className="pill red">{t('เต็ม', 'Taken')}</span>
                     : r.status === 'reserved' ? <span className="pill resv">{t('ติดจอง', 'Reserved')}{me?.status === 'open' ? t(' (คุณจอง)', ' (yours)') : ''}</span>
-                    : me ? <span className="pill lockp">{t('ล็อกไว้ให้คุณ รอชำระ', 'Held for you, awaiting payment')}</span>
+                    : me ? <span className="pill lockp">{slips.get(me.id)?.pending ? t('ล็อกไว้ให้คุณ กำลังตรวจสลิป', 'Held for you, checking your slip') : t('ล็อกไว้ให้คุณ รอชำระ', 'Held for you, awaiting payment')}</span>
                     : lk ? <span className="pill lockp">{t('มีผู้สนใจกำลังจอง', 'Someone is booking')}</span> : <span className="pill ok">{t('ว่าง', 'Available')}</span>}</td>
                 </tr>);
             })}</tbody></table></div>
@@ -187,7 +191,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             roomStatus={picked.status} holdH={s.reserve_hold_h}
             myReq={myReq ?? null} activeCount={activeCount} maxReq={s.max_active_requests} againAt={againAt}
             fee={myReq?.student_fee ?? bookingFee(s, p, picked)} ratePct={pct(s.booking_rate)} payMin={s.booking_pay_min}
-            uid={user?.id ?? null} pendingSlip={!!myReq && pendingSlip.has(myReq.id)} paidId={myReq ? paidOf.get(myReq.id) ?? null : null} ended={myReq ? endedPaid(myReq.status, payOf.get(myReq.id)) : null}
+            uid={user?.id ?? null} slip={mySlip} ended={endedPaid(myReq?.status, mySlip?.paid)}
             others={others.map((r) => ({ id: r.id, label: `${unitL} ${r.room_no} · ${ac(r.is_air)}`, price: roomPrice(p, r) }))}
           />
         </>}
