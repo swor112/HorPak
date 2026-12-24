@@ -52,6 +52,7 @@ supabase/
 tests/                 เทสต์ vitest ของหน้าเว็บและกติกา
 public/                รูปและไฟล์ยืนยัน Google Search Console (ห้ามลบ google*.html)
 legacy/, prototype/    โค้ดต้นแบบเดิม ใช้แค่หน้า /demo · screenshots/ รูปหน้าจอไว้อ้างอิง
+_config.yml, index.html GitHub Pages ให้เปิดโชว์แค่หน้าที่พาไปเว็บจริง (ไม่เกี่ยวกับเว็บบน Vercel)
 ```
 
 ### แก้อะไร ที่ไหน
