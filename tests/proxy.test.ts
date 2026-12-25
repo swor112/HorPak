@@ -27,12 +27,11 @@ it('ต่ออายุ session: มีคุกกี้ใหม่ ห้�
   expect(r.headers.get('cache-control')).toBe('private, no-store');
   expect(r.headers.get('x-middleware-request-content-security-policy')).toContain(nonce(r));
 });
-it('/demo ได้ CSP แต่ไม่เรียก Supabase', async () => { nonce(await run('/demo')); expect(getUser).not.toHaveBeenCalled(); });
 it('สคริปต์ไม่มี unsafe-inline / unsafe-eval ทุกแบบ', () => {
   for (const c of [buildCsp(), buildCsp('n')]) expect(c.split('; ').find((d) => d.startsWith('script-src'))).not.toMatch(/unsafe/);
 });
 it('matcher ยกเว้นเฉพาะไฟล์นิ่ง', () => {
   const re = new RegExp(`^${config.matcher[0]}$`);
-  for (const p of ['/', '/demo', '/admin', '/p/1', '/robots.txtx']) expect(re.test(p), p).toBe(true);
-  for (const p of ['/_next/static/a.js', '/rooms/a.jpg', '/hero.jpg', '/sitemap.xml', '/favicon.ico']) expect(re.test(p), p).toBe(false);
+  for (const p of ['/', '/admin', '/p/1', '/robots.txtx']) expect(re.test(p), p).toBe(true);
+  for (const p of ['/_next/static/a.js', '/hero.jpg', '/sitemap.xml', '/favicon.ico']) expect(re.test(p), p).toBe(false);
 });

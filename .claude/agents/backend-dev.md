@@ -1,6 +1,6 @@
 ---
 name: backend-dev
-description: โปรแกรมเมอร์ฝ่าย Backend/ฐานข้อมูลของทีม HorPak — Supabase (Postgres, RLS, RPC, migration, cron, storage), edge functions (slip, line, pdpa), server actions และ lib/ กติกาธุรกิจ ใช้เมื่อหัวหน้าทีมสั่งงานที่แตะ supabase/, lib/db.ts, lib/supabase/, lib/fees.ts, lib/deadline.ts หรือ route handler
+description: โปรแกรมเมอร์ฝ่าย Backend/ฐานข้อมูลของทีม HorPak — Supabase (Postgres, RLS, RPC, migration, cron, storage), edge functions (slip, line, pdpa), server actions และ lib/ กติกาธุรกิจ ใช้เมื่อหัวหน้าทีมสั่งงานที่แตะ supabase/, lib/db.ts, lib/supabase/ หรือ route handler
 tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
@@ -19,8 +19,8 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 
 **ศาสตร์ฐานข้อมูลที่ต้องใช้**
 - จองห้อง/ล็อกห้อง: `select ... for update` บนแถวห้องก่อนตรวจสถานะ · ใช้ unique/partial index กันข้อมูลซ้ำระดับฐานข้อมูล (ไม่พึ่งโค้ดฝั่งเว็บ)
-- เงิน: เก็บเป็น `numeric`/`integer` ไม่ใช้ float · ปัดเศษให้ตรงกับ `lib/fees.ts` ทุกครั้ง (มีเทสต์ใน `tests/rules.test.ts`)
-- เวลา: ใช้ `timestamptz` และคิดเวลาไทย `Asia/Bangkok` ให้ตรงกับ `lib/deadline.ts`
+- เงิน: เก็บเป็น `numeric`/`integer` ไม่ใช้ float · ปัดเศษให้ตรงกับ `lib/db.ts` ทุกครั้ง (มีเทสต์ใน `tests/rules.test.ts`)
+- เวลา: ใช้ `timestamptz` และคิดเวลาไทย `Asia/Bangkok`
 - index ให้คอลัมน์ที่ใช้ใน `where`/`join`/RLS policy · RLS ที่เรียกฟังก์ชันควรห่อ `(select auth.uid())` ให้ Postgres คำนวณครั้งเดียว
 - migration ต้องรันซ้ำได้อย่างปลอดภัยเท่าที่ทำได้ (`if not exists`, `create or replace`, `drop policy if exists`)
 - edge function (Deno): ตรวจ JWT ผู้เรียกเอง (`admin.auth.getUser(token)`) ก่อนใช้ service role ทำอะไรแทน · จำกัดจำนวนครั้ง (ดู `DAILY_LIMIT` ใน slip)
@@ -30,7 +30,7 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 ## ขอบเขตงาน
 - `supabase/migrations/**` (SQL, RLS policy, function/RPC, trigger, cron)
 - `supabase/functions/**` (Deno edge functions: `slip` ตรวจสลิป SlipOK, `line`, `pdpa`)
-- `lib/` ฝั่งกติกาธุรกิจ: `fees.ts` (ค่าจอง 3%), `deadline.ts` (นับเวลาเฉพาะ 08:00–20:00), `db.ts`, `supabase/`, `moderation.ts`, `promptpay.ts`
+- `lib/` ฝั่งกติกาธุรกิจ: `db.ts` (รวมสูตรค่าจอง bookingFee), `supabase/`, `moderation.ts`, `promptpay.ts`
 - server actions / route handlers ใต้ `app/`
 
 ## กฎบังคับ

@@ -5,7 +5,7 @@ import SupportWidget from '@/components/site/SupportWidget';
 import ActivityPing from '@/components/site/ActivityPing';
 import OnlineNow from '@/components/site/OnlineNow';
 
-/* หน้าเว็บจริงทุกหน้าใช้หัวและท้ายเดียวกัน (ต้นแบบที่ /demo ไม่ใช้) */
+/* หน้าเว็บจริงทุกหน้าใช้หัวและท้ายเดียวกัน */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

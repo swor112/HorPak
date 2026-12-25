@@ -10,7 +10,7 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 
 ## ความเชี่ยวชาญ (ระดับ Senior DevOps / Web Performance)
 **สถาปัตยกรรมปัจจุบันที่ต้องเข้าใจก่อนแก้**
-- Vercel `sin1` (ใกล้ฐานข้อมูล Supabase ในสิงคโปร์) · `proxy.ts` ต่ออายุ session ทุก request ยกเว้น static/`demo`/`rooms/`/`hero.jpg` — อย่าเพิ่ม path ที่หนักใน matcher
+- Vercel `sin1` (ใกล้ฐานข้อมูล Supabase ในสิงคโปร์) · `proxy.ts` ต่ออายุ session ทุก request ยกเว้น static/`hero.jpg` — อย่าเพิ่ม path ที่หนักใน matcher
 - แคช: `unstable_cache` ใน `lib/public-cache.ts` — โพสต์ 30 วินาที, ห้องที่ถูกล็อก 10 วินาที, tags `public`/`posts`/`reviews`/`locks` · ล้างด้วย `revalidateTag(tag, { expire: 0 })`
 - ข้อมูลส่วนตัว (ของฉัน, เจ้าของ, แอดมิน) **อ่านสดเสมอ ห้ามแคช**
 - security headers อยู่ใน `next.config.ts` · CSP อยู่ใน `lib/csp.ts` (ใส่โดย `proxy.ts`) — ห้ามลบ ถ้าเพิ่ม CSP ให้อ่าน `content-security-policy.md` ในคู่มือก่อน

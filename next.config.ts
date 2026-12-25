@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
       { source: '/:path*', headers: securityHeaders },
       // CSP ของหน้าเว็บมี nonce จึงใส่ใน proxy.ts · ที่นี่ใส่เฉพาะ path ที่ matcher ของ proxy ยกเว้นไว้ (ต้องตรงกัน)
       {
-        source: '/:path(_next/static.*|_next/image.*|rooms/.*|favicon\\.ico|hero\\.jpg|robots\\.txt|sitemap\\.xml)',
+        source: '/:path(_next/static.*|_next/image.*|favicon\\.ico|hero\\.jpg|robots\\.txt|sitemap\\.xml)',
         headers: [{ key: 'Content-Security-Policy', value: buildCsp() }],
       },
     ];
