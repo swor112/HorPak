@@ -14,7 +14,6 @@ export async function proxy(request: NextRequest) {
     return r;
   };
   let response = next();
-  if (/^\/demo(\/|$)/.test(request.nextUrl.pathname)) return response; // ต้นแบบไม่ใช้ฐานข้อมูล
 
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     // sameSite/secure ของคุกกี้ session ดูเหตุผลที่ lib/supabase/server.ts (ต้องตรงกัน)
@@ -42,5 +41,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // path ที่ยกเว้นต้องตรงกับ CSP ใน next.config.ts
-  matcher: ['/((?!_next/static|_next/image|rooms/|favicon\\.ico$|hero\\.jpg$|robots\\.txt$|sitemap\\.xml$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|hero\\.jpg$|robots\\.txt$|sitemap\\.xml$).*)'],
 };

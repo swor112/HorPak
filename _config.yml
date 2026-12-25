@@ -1,4 +1,4 @@
-# GitHub Pages ของ repo นี้: เปิดโชว์แค่ index.html ที่พาไปเว็บจริง ไม่เอาโค้ดและต้นแบบเก่าขึ้นเว็บ
+# GitHub Pages ของ repo นี้: เปิดโชว์แค่ index.html ที่พาไปเว็บจริง ไม่เอาโค้ดขึ้นเว็บ
 # เว็บจริงอยู่บน Vercel และไม่ใช้ไฟล์นี้ · ปิดถาวรได้ที่ GitHub > Settings > Pages > Unpublish site
 exclude: ['*']
 include: [index.html]

@@ -25,13 +25,13 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 
 **UX ที่ดีของเว็บนี้**: ผู้ใช้ส่วนใหญ่เป็นนักศึกษาบนมือถือ → ปุ่มสูง ≥ 44px, ตัวหนังสือไทยอ่านง่าย, สถานะห้อง (ว่าง/ติดจอง/เต็ม) ต้องเห็นชัด, ข้อความ error บอกวิธีแก้ ไม่ใช่แค่ "ผิดพลาด"
 
-**จุดพลาดที่พบบ่อย (ห้ามทำ)**: hard-code ภาษาเดียว · ใส่สี hex ตรงๆ · `'use client'` ทั้งหน้าเพราะปุ่มเดียว · ลืม loading/empty/error state · แก้ `legacy/` โดยไม่ได้สั่ง
+**จุดพลาดที่พบบ่อย (ห้ามทำ)**: hard-code ภาษาเดียว · ใส่สี hex ตรงๆ · `'use client'` ทั้งหน้าเพราะปุ่มเดียว · ลืม loading/empty/error state
 
 ## ขอบเขตงาน
 - หน้าใน `app/(site)/**`, `app/layout.tsx`, `app/globals.css`
 - component ใน `components/**` (โดยเฉพาะ `components/site/`)
 - ข้อความสองภาษาใน `lib/i18n.ts` / `lib/i18n-server.ts`
-- ไม่แตะ `supabase/migrations/**` และกติกาเงินใน `lib/fees.ts` — ถ้าจำเป็นให้แจ้งหัวหน้าทีมว่าต้องให้ backend-dev ทำ
+- ไม่แตะ `supabase/migrations/**` และกติกาเงินใน `lib/db.ts` — ถ้าจำเป็นให้แจ้งหัวหน้าทีมว่าต้องให้ backend-dev ทำ
 
 ## กฎบังคับ
 1. โปรเจกต์ใช้ **Next.js 16 ที่ API ต่างจากที่คุณเคยรู้** ก่อนเขียนโค้ดที่ใช้ API ของ Next ให้อ่านคู่มือใน `node_modules/next/dist/docs/` ที่เกี่ยวข้องก่อนเสมอ และทำตามคำเตือน deprecation (ไฟล์ middleware ชื่อ `proxy.ts`)

@@ -6,18 +6,6 @@
 
 /** อีเมลติดต่อทีมงาน (สำหรับคนที่ไม่มีบัญชี หรือเข้าสู่ระบบไม่ได้) · แสดงที่ท้ายเว็บ หน้าติดต่อ และในนโยบาย/เงื่อนไข */
 export const CONTACT_EMAIL = 'swor15963@gmail.com';
-/* ---------- ใช้เฉพาะต้นแบบ /demo ---------- */
-/** กรอบเวลา N ชม. นับเฉพาะเวลาทำการ */
-export const WIN_H = 3;
-/** เวลาทำการที่นับกรอบ 3 ชม. (08:00–20:00) */
-export const OPEN_HOUR = 8;
-export const CLOSE_HOUR = 20;
-/** จองค้างชำระได้พร้อมกันสูงสุด */
-export const MAX_REQ = 2;
-/* ------------------------------------------ */
-
-export const MIN = 60_000;
-export const DAY = 86_400_000;
 
 export const AREAS = {
   city: { n: 'เขตอำเภอเมือง', z: ['ราชภัฏ', 'เทคนิค', 'อาชีว'] },
@@ -28,15 +16,6 @@ export type AreaKey = keyof typeof AREAS;
 /** house = บ้านเช่า: เจ้าของบ้านลงประกาศเหมือนเจ้าของหอ (1 ประกาศมีได้หลายหลัง) ค่าจองคิดจากเงินประกัน */
 export const KINDS = { all: 'ทั้งหมด', rent: 'หอให้เช่า', house: 'บ้านเช่า', resale: 'ขายต่อสัญญา' } as const;
 export type ListingKind = 'rent' | 'house' | 'resale';
-
-export const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-export const BADGE = {
-  id: 'ยืนยันตัวตนผู้ลงประกาศแล้ว',
-  check: 'ตรวจสอบที่พักแล้ว',
-  contract: 'แนบสัญญาเช่าแล้ว',
-} as const;
-export type BadgeKey = keyof typeof BADGE;
 
 /** เหตุผลที่ผู้จองยกเลิกก่อนชำระ */
 export const CANCEL_REASONS = ['รอนานเกินไป', 'เจอห้องอื่นแล้ว', 'เปลี่ยนใจ', 'อื่นๆ'];

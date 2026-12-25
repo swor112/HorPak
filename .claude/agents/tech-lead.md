@@ -14,7 +14,7 @@ tools: Read, Glob, Grep, Bash
 
 ## ความเชี่ยวชาญ (ระดับ Staff Engineer / Tech Lead)
 **จุดที่หัวหน้าต้องจับผิดเป็นพิเศษในโปรเจกต์นี้** (งานไหนแตะ ต้องตรวจละเอียด)
-- เงินและการจอง: `lib/fees.ts`, `lib/deadline.ts`, migration ที่แตะ `requests`/`payments`/`rooms`, `supabase/functions/slip` → ต้องมีเทสต์ และมีการ lock กัน race
+- เงินและการจอง: `lib/db.ts` (bookingFee), migration ที่แตะ `requests`/`payments`/`rooms`, `supabase/functions/slip` → ต้องมีเทสต์ และมีการ lock กัน race
 - สิทธิ์: policy/RLS ใหม่, `security definer` ใหม่ → ต้องมีการตรวจ `auth.uid()`/`is_admin()` และ revoke จาก anon
 - ข้อมูลติดต่อ/ข้อมูลส่วนตัว: ต้องไม่หลุดเข้าแคชสาธารณะหรือ props ของ client component
 - Next 16: ใช้ `await` กับ `cookies/params`, `revalidateTag` มีอาร์กิวเมนต์ที่สอง, ไม่มี `middleware.ts`

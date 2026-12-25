@@ -27,14 +27,12 @@ CI (GitHub Actions ชื่อ `check`) รัน typecheck + test + build ท�
 app/
   (site)/              หน้าเว็บจริงทั้งหมด (ดูตารางด้านล่าง) · layout.tsx = หัว/ท้ายเว็บ
   auth/                รับ callback ตอนล็อกอิน Google/LINE
-  demo/                ต้นแบบเดิม (ข้อมูลจำลอง ไม่ต่อฐานข้อมูล ไม่ให้ Google เก็บ)
   layout.tsx           โครง HTML, ฟอนต์, SEO
   globals.css          หน้าตาทั้งเว็บ (สี, ฟอนต์, layout, dark mode) มีสารบัญอยู่บนสุดของไฟล์
   partner.css          หน้าตาหน้าบริการเสริม + สมัครพาร์ทเนอร์ (โหลดต่อจาก globals.css)
   robots.ts, sitemap.ts
 components/
   site/                ชิ้นส่วนที่หน้าเว็บจริงใช้ร่วมกัน (หัวเว็บ, การ์ดประกาศ, กล่องจอง, QR, แจ้งเตือน …)
-  demo/                ชิ้นส่วนของหน้า /demo เท่านั้น
 lib/                   กติกาธุรกิจและตัวช่วย (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์)
   config.ts            โซน ประเภทประกาศ เหตุผลต่างๆ
   db.ts                รูปแบบข้อมูล · สูตรค่าจอง (bookingFee) · must() = อ่านข้อมูลหลักไม่สำเร็จให้ขึ้นหน้าลองใหม่ · errText() = ข้อความ error ที่ผู้ใช้อ่านได้
@@ -51,7 +49,6 @@ supabase/
   tests/               เทสต์กติกาฝั่งฐานข้อมูล (SQL)
 tests/                 เทสต์ vitest ของหน้าเว็บและกติกา
 public/                รูปและไฟล์ยืนยัน Google Search Console (ห้ามลบ google*.html)
-legacy/, prototype/    โค้ดต้นแบบเดิม ใช้แค่หน้า /demo · screenshots/ รูปหน้าจอไว้อ้างอิง
 _config.yml, index.html GitHub Pages ให้เปิดโชว์แค่หน้าที่พาไปเว็บจริง (ไม่เกี่ยวกับเว็บบน Vercel)
 ```
 

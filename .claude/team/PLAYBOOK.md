@@ -8,13 +8,12 @@
 | ส่วน | ที่อยู่ |
 |---|---|
 | หน้าเว็บจริง | `app/(site)/**` (account, admin, line, login, mine, p, post, privacy, saved, seller, support, verify, welcome) |
-| ต้นแบบเดิม (ไม่ต่อฐานข้อมูล) | `app/demo`, `legacy/`, `prototype/` — **อย่าแก้ถ้าไม่ได้สั่ง** |
 | component | `components/site/*` |
 | Supabase client | `lib/supabase/server.ts` (`createClient`, `getMe()` → `{sb,user,profile,aal}`), `lib/supabase/client.ts` |
 | ชนิดข้อมูล + select | `lib/db.ts` (`Post`, `Room`, `Settings`, `POST_SELECT`) |
 | แคชข้อมูลสาธารณะ | `lib/public-cache.ts` (`unstable_cache` + anon client, tags `public`/`posts`/`reviews`/`locks`) · ล้างด้วย `lib/refresh-cache.ts` |
 | สองภาษา | `lib/i18n.ts` (`tr(lang)` → `t('ไทย','English')`), `lib/i18n-server.ts` (`getT()`) |
-| กติกาเงิน/เวลา | `lib/fees.ts`, `lib/deadline.ts`, ตั้งค่าจริงในตาราง `app_settings` |
+| กติกาเงิน/เวลา | `lib/db.ts` (bookingFee), ตั้งค่าจริงในตาราง `app_settings` |
 | ความปลอดภัยฝั่งเว็บ | `lib/safe-next.ts` (กัน open redirect), `lib/image.ts` (ตรวจหัวไฟล์รูป), `lib/md.tsx` (markdown ปลอดภัย), `next.config.ts` (security headers) |
 | ฐานข้อมูล | `supabase/migrations/*.sql` · เทสต์ SQL `supabase/tests/rules_test.sql` (รันใน SQL Editor, จบด้วย ROLLBACK) |
 | edge functions (Deno) | `supabase/functions/slip` (SlipOK), `pdpa` — ใช้ service role, ตั้ง secret ใน Supabase |

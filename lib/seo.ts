@@ -15,7 +15,7 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
 }
 
 /** หน้าที่ไม่ควรขึ้นผลค้นหา: ข้อมูลส่วนตัว หลังบ้าน ฟอร์ม และต้นแบบที่เป็นข้อมูลตัวอย่าง */
-export const NO_INDEX_PATHS = ['/admin', '/account', '/mine', '/seller', '/saved', '/login', '/verify', '/welcome', '/support', '/post/', '/auth/', '/demo'];
+export const NO_INDEX_PATHS = ['/admin', '/account', '/mine', '/seller', '/saved', '/login', '/verify', '/welcome', '/support', '/post/', '/auth/'];
 
 /** หน้าสาธารณะที่ไม่ใช่ประกาศ */
 const STATIC_PAGES: { path: string; freq: 'daily' | 'weekly' | 'monthly'; priority: number }[] = [
