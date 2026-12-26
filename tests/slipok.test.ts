@@ -7,7 +7,7 @@ const order = { fee: 90, ref: 'HS12' };
 const slip = (o: object = {}) => ({
   success: true, message: '✅', transRef: '010092101507665143', sendingBank: '004', receivingBank: '014', transDate: '20261224', transTime: '10:15:07', amount: 90,
   sender: { displayName: 'นาย ธนาคาร ก', name: 'Mr. Thanakarn K', proxy: { type: null, value: null }, account: { type: 'BANKAC', value: 'xxx-x-x0209-x' } },
-  receiver: { displayName: 'อินรูม', name: 'INROOM', proxy: { type: 'MSISDN', value: '063xxx4102' }, account: { type: 'BANKAC', value: 'xxx-x-x3109-x' } }, ...o,
+  receiver: { displayName: 'หอชัวร์', name: 'HorSure', proxy: { type: 'MSISDN', value: '063xxx4102' }, account: { type: 'BANKAC', value: 'xxx-x-x3109-x' } }, ...o,
 });
 const to = (proxy: string, account = '') => ({ receiver: { displayName: 'ผู้รับ ท', name: '', proxy: { type: 'MSISDN', value: proxy }, account: { type: 'BANKAC', value: account } } });
 const ok = (o?: object) => judge(200, { success: true, data: slip(o) }, order, own);
@@ -33,7 +33,7 @@ describe('เลขบัญชีที่ปิดบางหลัก', () =
 describe('สลิปผ่าน', () => {
   it('ยอดตรง ผู้รับตรง มีเลขอ้างอิง → อนุมัติ', () => {
     expect(ok()).toEqual({ act: 'approve', transRef: '010092101507665143', amount: 90, check: {
-      transRef: '010092101507665143', amount: 90, transDate: '20261224', transTime: '10:15:07', sendingBank: '004', receivingBank: '014', sender: 'นาย ธนาคาร ก', receiver: 'อินรูม' } });
+      transRef: '010092101507665143', amount: 90, transDate: '20261224', transTime: '10:15:07', sendingBank: '004', receivingBank: '014', sender: 'นาย ธนาคาร ก', receiver: 'หอชัวร์' } });
   });
   it('SlipOK ว่าผ่าน แต่ยอดหรือผู้รับไม่ใช่ของเรา → ไม่อนุมัติ', () => {
     expect(ok({ amount: 89.5 })).toMatchObject({ act: 'reject', code: 1013 });

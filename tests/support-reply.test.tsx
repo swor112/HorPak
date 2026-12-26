@@ -59,7 +59,7 @@ import AutoRefresh from '@/app/(site)/admin/AutoRefresh';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis });
 
-const BASE_TITLE = 'แอดมิน · INROOM';
+const BASE_TITLE = 'แอดมิน · HorSure';
 const m = (id: number, from_admin: boolean, body: string, min: number): Msg =>
   ({ id, from_admin, body, created_at: new Date(Date.UTC(2026, 11, 17, 3, min)).toISOString() });
 

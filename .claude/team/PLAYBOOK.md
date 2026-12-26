@@ -1,4 +1,4 @@
-# คู่มือทีม IT INROOM (HorPak) — ทุกคนต้องอ่านก่อนเริ่มงาน
+# คู่มือทีม IT HorSure (HorPak) — ทุกคนต้องอ่านก่อนเริ่มงาน
 
 ## โปรเจกต์นี้คืออะไร
 เว็บรวมหอพัก/ขายต่อสัญญาในมหาสารคาม · Next.js 16 + React 19 + TypeScript 7 + Supabase · deploy Vercel region `sin1`

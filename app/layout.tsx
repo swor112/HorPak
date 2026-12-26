@@ -10,7 +10,7 @@ import { siteUrl } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLang()) === 'en';
-  const title = en ? 'INROOM Maha Sarakham' : 'INROOM มหาสารคาม';
+  const title = en ? 'HorSure Maha Sarakham' : 'HorSure มหาสารคาม';
   const description = en
     ? 'Find dorms and houses for rent in Maha Sarakham: vacant rooms from dorm owners, houses from landlords and lease resales from students. Every poster is ID-verified.'
     : 'หาหอพักและบ้านเช่าในมหาสารคาม ห้องว่างจากเจ้าของหอ บ้านเช่าจากเจ้าของบ้าน และสัญญาขายต่อจากรุ่นพี่ ผู้ลงประกาศทุกรายยืนยันตัวตนแล้ว';

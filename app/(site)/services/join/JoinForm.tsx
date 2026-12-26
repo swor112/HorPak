@@ -135,8 +135,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
       <p className="note jf-hint">{t('รูปเหล่านี้จะแสดงให้ทุกคนเห็นหลังทีมงานอนุมัติ ห้ามใส่รูปบัตรประชาชน รูปใบหน้าลูกค้า เบอร์โทร หรือ QR · รูปบัตรส่งในขั้นยืนยันตัวตน ซึ่งไม่แสดงต่อสาธารณะ', 'Everyone sees these photos once approved. No ID cards, customer faces, phone numbers or QR codes. ID photos go in the identity step and stay private.')}</p>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        <span>{t('ยินยอมให้ INROOM แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that INROOM may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
+        <span>{t('ยินยอมให้ HorSure แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that HorSure may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       <Bar icon="shield">{t('ยืนยันตัวตนด้วยบัตรประชาชน', 'Verify with your ID card')} {needVerify && <em>*</em>}</Bar>
       {idStatus === 'approved' ? <div className="alert ok">{t('บัญชีนี้ยืนยันบัตรประชาชนและรูปคู่บัตรผ่านแล้ว ไม่ต้องส่งซ้ำ', 'Your ID card and selfie are already approved. No need to send them again.')}</div>

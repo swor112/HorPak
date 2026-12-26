@@ -9,8 +9,8 @@ export default function NoContactNotice({ holdH = 72, lang }: { holdH?: number; 
     <div className="box" role="note">
       <h2>{t('ลูกค้าจองแล้วติดต่อไม่ได้ เรามีค่าเสียเวลาให้', "Booker won't respond? We compensate your time")}</h2>
       <p>{t(
-        `ถ้าลูกค้าจองแล้วคุณติดต่อไม่ได้เลยภายใน ${holdH} ชั่วโมงหลังจอง INROOM ยินดีมอบค่าจองที่ลูกค้าคนนั้นชำระไว้ให้คุณเต็มจำนวน เป็นค่าเสียเวลาที่กันห้องไว้`,
-        `If you can't reach a booker at all within ${holdH} hours of the booking, INROOM will give you the full booking fee they paid, for the time you held the room.`)}</p>
+        `ถ้าลูกค้าจองแล้วคุณติดต่อไม่ได้เลยภายใน ${holdH} ชั่วโมงหลังจอง HorSure ยินดีมอบค่าจองที่ลูกค้าคนนั้นชำระไว้ให้คุณเต็มจำนวน เป็นค่าเสียเวลาที่กันห้องไว้`,
+        `If you can't reach a booker at all within ${holdH} hours of the booking, HorSure will give you the full booking fee they paid, for the time you held the room.`)}</p>
       <ul>
         <li>{t('โทรและทัก LINE หาลูกค้า แล้วแคปหน้าจอไว้เป็นหลักฐาน', 'Call and message the booker on LINE, and keep screenshots as proof')}</li>
         <li>{t(`ครบ ${holdH} ชม. แล้วแจ้งทีมงานภายใน ${CLAIM_DAYS} วัน ที่เมนู "ประกาศของฉัน"`, `After ${holdH} h, tell us within ${CLAIM_DAYS} days from "My listings"`)}</li>
