@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     env:
       SITE: https://horpak-beta.vercel.app # เปลี่ยนโดเมนแล้วแก้ตรงนี้
-      TITLE: เว็บ INROOM มีปัญหา
+      TITLE: เว็บ HorSure มีปัญหา
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -31,7 +31,7 @@ jobs:
           for try in 1 2 3; do
             home=$(curl -sL -m 20 -o home.html -w '%{http_code}' "$SITE/" || true)
             db=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$SITE/api/health" || true)
-            grep -q INROOM home.html 2>/dev/null || home="$home (เนื้อหาไม่ครบ)"
+            grep -q HorSure home.html 2>/dev/null || home="$home (เนื้อหาไม่ครบ)"
             echo "ครั้งที่ $try: หน้าแรก $home · ฐานข้อมูล $db"
             if [ "$home" = 200 ] && [ "$db" = 200 ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; exit 0; fi
             [ "$try" = 3 ] || sleep 30

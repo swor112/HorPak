@@ -7,7 +7,7 @@ import { useT } from './LangProvider';
 export const ONLINE_MS = 60_000;
 /** โชว์ป้ายเมื่อมีคนออนไลน์ตั้งแต่เท่านี้ขึ้นไป */
 export const SHOW_FROM = 100;
-const KEY = 'inroom-online';
+const KEY = 'horsure-online';
 const DAY = 86_400_000;
 const FAILS_TO_HIDE = 3;
 let memo = '';

@@ -60,7 +60,7 @@ it('รหัสเครื่องเดิมภายในวัน เป
   const a = visitorId(1000);
   expect(visitorId(2000)).toBe(a);
   expect(visitorId(1000 + 86_400_000)).not.toBe(a);
-  localStorage.setItem('inroom-online', 'พัง');
+  localStorage.setItem('horsure-online', 'พัง');
   expect(visitorId(5)).toMatch(/^[0-9a-f-]{36}$/);
   const g = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
   expect(visitorId()).toBe(visitorId());

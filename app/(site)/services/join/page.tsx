@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
   const { t } = await getT();
-  return { title: t('สมัครเป็นพาร์ทเนอร์บริการเสริม · INROOM มหาสารคาม', 'Become a service partner · INROOM Maha Sarakham'), robots: { index: false } };
+  return { title: t('สมัครเป็นพาร์ทเนอร์บริการเสริม · HorSure มหาสารคาม', 'Become a service partner · HorSure Maha Sarakham'), robots: { index: false } };
 }
 
 type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; phone: string | null; line_id: string | null; price_text: string | null; active: boolean; applied_at: string | null;
@@ -74,8 +74,8 @@ export default async function JoinPage() {
         ))}
       </ol>
       <p className="note jp-note">
-        {t(`${shown.map((c) => c.th).join(' ')} ในมหาสารคาม · INROOM ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
-          `${shown.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. INROOM charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
+        {t(`${shown.map((c) => c.th).join(' ')} ในมหาสารคาม · HorSure ไม่เก็บค่าสมัครหรือค่านายหน้า ลูกค้าติดต่อคุณโดยตรง · พาร์ทเนอร์ทุกรายต้องยืนยันตัวตนก่อนขึ้นหน้าเว็บ`,
+          `${shown.map((c) => c.en || c.th).join(', ')} in Maha Sarakham. HorSure charges no sign-up fee or commission; customers contact you directly. Every partner verifies their identity before appearing on the site.`)}
       </p>
 
       {mine.length > 0 && (

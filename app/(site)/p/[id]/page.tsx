@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     // ประกาศที่ปิดหรือถูกซ่อน: เปิดดูได้แต่ไม่ให้ขึ้นผลค้นหา
     robots: m.indexable ? undefined : { index: false },
     openGraph: {
-      type: 'website', url, siteName: lang === 'en' ? 'INROOM Maha Sarakham' : 'INROOM มหาสารคาม', locale: lang === 'en' ? 'en_US' : 'th_TH',
+      type: 'website', url, siteName: lang === 'en' ? 'HorSure Maha Sarakham' : 'HorSure มหาสารคาม', locale: lang === 'en' ? 'en_US' : 'th_TH',
       title: m.title, description: m.description, images: [m.image],
     },
     twitter: { card: 'summary_large_image', title: m.title, description: m.description, images: [m.image] },

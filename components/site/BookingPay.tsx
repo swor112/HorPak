@@ -190,7 +190,7 @@ export default function BookingPay({ requestId, amount, deadline, uid, resale, h
         <div className="alert lock-a" style={{ textAlign: 'center' }}>{t(`ล็อก${u}ไว้ให้คุณ ชำระภายใน`, `${house ? 'House' : 'Room'} held for you. Pay within`)} <b suppressHydrationWarning>{mmss(left)}</b> {t('นาที', 'min')}<br /><span className="note">{t('ถึง', 'until')} {fmtTimeL(lang, deadline)}</span></div>
         <PromptPayQR amount={amount} />
         <p className="note" style={{ textAlign: 'center' }}>
-          {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (INROOM)</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
+          {PROMPTPAY ? <>{t('สแกน QR หรือโอนพร้อมเพย์', 'Scan the QR or transfer via PromptPay')} <b style={{ color: 'var(--ink)' }}>{PROMPTPAY}</b> (HorSure)</> : t('เลขพร้อมเพย์ของเว็บจะแสดงที่นี่ (ยังไม่ได้ตั้งค่า)', 'Our PromptPay number will appear here (not set yet)')}
           <br />{t('โอนยอด', 'Transfer exactly')} <b style={{ color: 'var(--ink)' }}>{t(`${baht(amount)} บาท`, `฿${baht(amount)}`)}</b> {t('พอดี ไม่ปัดเศษ', 'with no rounding')}
         </p>
         <BookingTerms amount={amount} resale={resale} house={house} />
