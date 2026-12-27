@@ -34,13 +34,31 @@ describe('confirmState: ยืนยันสถานะห้องทุก N
 
 describe('กล่องปุ่มแดง "ยืนยันสถานะห้อง" (หน้าประกาศของฉัน)', () => {
   it('มีปุ่มแดงปุ่มเดียว ยืนยันทุกประกาศ และบอกจำนวนวัน', () => {
-    const html = renderToStaticMarkup(<ConfirmStatusBox posts={[{ id: 1, dorm_name: 'หอ A', status_confirmed_at: new Date().toISOString() }]} days={7} lang="th" />);
+    const html = renderToStaticMarkup(<ConfirmStatusBox posts={[{ id: 1, dorm_name: 'หอ A', status_confirmed_at: new Date(Date.now() - 6 * DAY).toISOString() }]} days={7} lang="th" />);
     expect(html).toContain('btn red big');
     expect(html).toContain('ยืนยันสถานะห้อง');
     expect(html).toContain('ทุก 7 วัน');
     expect(html).toContain('ปิดเป็นส่วนตัว');
     expect((html.match(/<button/g) ?? []).length).toBe(1);
   });
+  const box = (posts: { ago: number; createdAgo?: number }[], days = 7) => renderToStaticMarkup(<ConfirmStatusBox days={days} lang="th"
+    posts={posts.map((p, i) => ({ id: i, dorm_name: `หอ ${i}`, status_confirmed_at: new Date(Date.now() - p.ago * DAY).toISOString(), created_at: new Date(Date.now() - (p.createdAgo ?? 30) * DAY).toISOString() }))} />);
+  const green = (html: string) => html.includes('confirm-box done') && !html.includes('btn red') && !html.includes('ปุ่มแดง');
+  it('กดยืนยันครบทุกประกาศแล้ว → กรอบเขียว ยังกดซ้ำได้', () => {
+    const html = box([{ ago: 0 }, { ago: 1 }]);
+    expect(green(html)).toBe(true);
+    expect(html).toContain('ยืนยันสถานะห้องแล้ว');
+    expect((html.match(/<button/g) ?? []).length).toBe(1);
+  });
+  it('เหลือไม่เกิน 2 วัน / มีประกาศหมดอายุ → กลับเป็นแดง', () => {
+    expect(green(box([{ ago: 5.5 }]))).toBe(false);
+    expect(green(box([{ ago: 0 }, { ago: 8 }]))).toBe(false);
+  });
+  it('เพิ่งลงประกาศ ยังไม่เคยกด → แดง', () => {
+    const at = new Date().toISOString();
+    expect(renderToStaticMarkup(<ConfirmStatusBox posts={[{ id: 1, dorm_name: 'ใหม่', status_confirmed_at: at, created_at: at }]} days={7} lang="th" />)).toContain('btn red big');
+  });
+  it('แอดมินตั้งรอบ 1 วัน กดแล้วยังเป็นเขียวได้', () => expect(green(box([{ ago: 0 }], 1))).toBe(true));
   it('ประกาศที่หมดอายุ บอกชื่อว่าถูกปิดแล้ว', () => {
     const html = renderToStaticMarkup(<ConfirmStatusBox posts={[{ id: 1, dorm_name: 'หอ B', status_confirmed_at: new Date(Date.now() - 8 * DAY).toISOString() }]} days={7} lang="th" />);
     expect(html).toContain('1 ประกาศถูกปิดเป็นส่วนตัวแล้ว');
