@@ -6,7 +6,7 @@ import { photoUrl } from '@/lib/db';
 import { Lightbox } from './PhotoGallery';
 import { useT } from './LangProvider';
 
-/** รูปพาร์ทเนอร์: หน้าร้านรูปใหญ่ + ผลงานไม่เกิน 3 รูป กดดูเต็มจอ · onRemove = ปุ่มเอารูปออกของแอดมิน */
+/** รูปพาร์ทเนอร์: หน้าร้านรูปใหญ่ + ผลงานไม่เกิน 4 รูป กดดูเต็มจอ · onRemove = ปุ่มเอารูปออกของแอดมิน */
 export default function PartnerPhotos({ name, shop, work, onRemove, busy }: { name: string; shop: string | null; work: string[] | null; onRemove?: (path: string) => void; busy?: boolean }) {
   const { t } = useT();
   const [at, setAt] = useState<number | null>(null);

@@ -71,7 +71,7 @@ export const getServicePartners = unstable_cache(
   async () => {
     const sb = anon();
     const [list, names] = await Promise.all([
-      sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,shop_photo,work_photos').eq('active', true).order('sort').order('id'),
+      sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,facebook,sort,active,shop_photo,work_photos').eq('active', true).order('sort').order('id'),
       sb.rpc('partner_owner_names'),
     ]);
     // โหลดชื่อไม่ได้ → แสดงการ์ดต่อโดยไม่มีชื่อ

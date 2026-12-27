@@ -287,6 +287,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <div className="row"><span>โซน</span><span>{(p.zones ?? []).join(', ')}</span></div>
                 <div className="row"><span>ราคา</span><span>{p.price_text ?? '-'}</span></div>
                 <div className="row"><span>เบอร์ / LINE ที่แสดง</span><span>{p.phone ?? '-'} / {p.line_id ?? '-'}</span></div>
+                {p.facebook && <div className="row"><span>Facebook ที่แสดง</span><span style={{ overflowWrap: 'anywhere' }}><a href={p.facebook} target="_blank" rel="noopener noreferrer">{p.facebook}</a></span></div>}
                 <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{p.detail ?? '-'}</span></div>
                 <div style={{ marginTop: 8 }}><b style={{ fontSize: 14 }}>รูปหน้าร้าน/ผลงานที่ลูกค้าจะเห็น</b>
                   {p.shop_photo || p.work_photos?.length ? <><PartnerPhotos name={p.name} shop={p.shop_photo} work={p.work_photos} /><p className="note" style={{ margin: 0 }}>เอารูปที่ไม่เหมาะออกได้ที่ <a href="/admin?tab=services">แท็บบริการเสริม</a></p></> : <p className="note" style={{ margin: 0 }}>ไม่ได้แนบรูป</p>}</div>

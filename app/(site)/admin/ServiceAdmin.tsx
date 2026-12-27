@@ -18,7 +18,7 @@ export type PartnerAccount = {
   review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; reviewed_at: string | null;
   owner_id: string | null; verified_name: string | null; verify_status: string | null; banned: boolean | null;
   owner_phone: string | null; owner_line: string | null; verified_at: string | null;
-  shop_photo: string | null; work_photos: string[] | null;
+  shop_photo: string | null; work_photos: string[] | null; facebook?: string | null;
 };
 /** หลักฐานยืนยันตัวตนล่าสุดของเจ้าของร้าน (ตาราง verifications) */
 export type IdProof = { id: number; status: string; full_name: string; card_path: string | null; selfie_path: string | null; submitted_at: string };
@@ -199,6 +199,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
               <button type="button" className="btn sec" style={sm} disabled={busy || price.trim() === (cur.price_text ?? '')} onClick={() => savePrice(cur)}>บันทึกราคา</button></span></div>
             <div className="row"><span>เบอร์ที่แสดง</span><span>{cur.phone ?? '-'}</span></div>
             <div className="row"><span>LINE ที่แสดง</span><span>{cur.line_id ?? '-'}</span></div>
+            <div className="row"><span>Facebook ที่แสดง</span><span style={{ overflowWrap: 'anywhere' }}>{cur.facebook ? <a href={cur.facebook} target="_blank" rel="noopener noreferrer">{cur.facebook}</a> : '-'}</span></div>
             <div className="row"><span>รายละเอียด</span><span style={{ whiteSpace: 'pre-wrap' }}>{cur.detail ?? '-'}</span></div>
             <div className="row"><span>ยินยอมแสดงข้อมูล</span><span>{cur.consent_at ? fmtTime(cur.consent_at) : 'ยังไม่ยินยอม'}</span></div>
             <div className="row"><span>สมัครเมื่อ</span><span>{cur.applied_at ? fmtTime(cur.applied_at) : '-'}</span></div>
