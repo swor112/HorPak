@@ -17,7 +17,6 @@ export type AreaKey = keyof typeof AREAS;
 
 /** house = บ้านเช่า: เจ้าของบ้านลงประกาศเหมือนเจ้าของหอ (1 ประกาศมีได้หลายหลัง) ค่าจองคิดจากเงินประกัน */
 export const KINDS = { all: 'ทั้งหมด', rent: 'หอให้เช่า', house: 'บ้านเช่า', resale: 'ขายต่อสัญญา' } as const;
-export type ListingKind = 'rent' | 'house' | 'resale';
 
 /** เหตุผลที่ผู้จองยกเลิกก่อนชำระ */
 export const CANCEL_REASONS = ['รอนานเกินไป', 'เจอห้องอื่นแล้ว', 'เปลี่ยนใจ', 'อื่นๆ'];

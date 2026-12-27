@@ -155,7 +155,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
                 <span className="note">{t('จองเมื่อ', 'Booked')} {fmtTime(q.created_at)}</span><br />
                 {q.status === 'stpay' && <span className="pill lockp">{t('กำลังชำระค่าจอง · ถึง', 'Paying booking fee · until')} {fmtTime(q.student_deadline!)}</span>}
                 {q.status === 'open' && <span className="pill resv">{t(`ติดจอง · ชำระค่าจอง ${baht(q.student_fee)} บาทแล้ว`, `Reserved · ฿${baht(q.student_fee)} fee paid`)}</span>}
-                {q.status === 'expired' && <span className="pill">{q.discount_code ? t('ยกเลิกแล้ว · คืนเงินผู้จอง', 'Cancelled · booker refunded') : t('ไม่ได้ชำระค่าจอง', 'Fee not paid')}</span>}
+                {q.status === 'expired' && <span className="pill">{q.discount_code ? t('ยกเลิกแล้ว · คืนเงินผู้จอง', 'Cancelled · booker refunded')
+                  : q.expire_reason === 'closed' ? t('สิ้นสุดแล้ว · ปิดห้องหรือปิดประกาศก่อนชำระ', 'Ended · room or listing closed before payment') : t('ไม่ได้ชำระค่าจอง', 'Fee not paid')}</span>}
                 {q.status === 'wait' && <span className="pill">{t('คำขอแบบเก่า', 'Old-style request')}</span>}
                 {q.status === 'done' && <span className="pill ok">{t('การจองสำเร็จ · ผู้จองได้ห้องแล้ว', 'Completed · booker got the room')}</span>}
                 {q.status === 'cancelled' && <span className="pill">{t('ผู้จองยกเลิก', 'Cancelled by booker')} · {fixed(lang, q.cancel_reason)}</span>}

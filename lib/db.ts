@@ -21,7 +21,6 @@ export type Settings = {
 
 /** สถานะห้อง: ว่าง · ติดจอง (มีผู้ชำระค่าจองแล้ว หรือเจ้าของตั้งเอง) · เต็ม */
 export type RoomStatus = 'available' | 'reserved' | 'rented';
-export const ROOM_STATUS: Record<RoomStatus, string> = { available: 'ว่าง', reserved: 'ติดจอง', rented: 'เต็ม' };
 
 export type Room = {
   id: number; post_id: number; room_no: string; floor: number; is_air: boolean;

@@ -50,8 +50,8 @@ export default async function MinePage() {
     <div className="wrap form">
       <h1>{t('การจองของฉัน', 'My bookings')}</h1>
       <p className="note" style={{ marginBottom: 16 }}>
-        {t(`ค่าจอง ${pct(s.booking_rate)}% ของเงินประกัน (ขายต่อ: มูลค่าสัญญา) ใช้ลดค่าห้องได้ · ห้องเต็ม ผิดพลาด หรือไม่พอใจ ขอคืนได้เต็มจำนวน`,
-          `Booking fee is ${pct(s.booking_rate)}% of the deposit (resale: lease price) and is deducted from your rent · full refund if the room is taken, there is a mistake, or you are not satisfied`)}
+        {t(`ค่าจอง ${pct(s.booking_rate)}% ของเงินประกัน (ขายต่อ: มูลค่าสัญญา) ใช้ลดค่าห้องได้ · ห้องเต็ม ผิดพลาด หรือไม่พอใจ ขอคืนได้เต็มจำนวน (ไม่พอใจ ขอภายใน ${hold} ชม. หลังชำระ)`,
+          `Booking fee is ${pct(s.booking_rate)}% of the deposit (resale: lease price) and is deducted from your rent · full refund if the room is taken, there is a mistake, or you are not satisfied (within ${hold} h of payment)`)}
         {' · '}{t(`จองค้างชำระได้พร้อมกัน ${s.max_active_requests} ห้อง ตอนนี้`, `Up to ${s.max_active_requests} unpaid bookings at a time, now`)} <b style={{ color: 'var(--ink)' }}>{active}</b>
       </p>
       <div className="box">
