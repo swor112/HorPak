@@ -68,9 +68,17 @@ export const getServiceCategoriesSafe = () => getServiceCategories().catch(() =>
 
 /** พาร์ทเนอร์บริการเสริมที่เปิดแสดง · 60 วินาที */
 export const getServicePartners = unstable_cache(
-  async () => (must(await anon().from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,sort,active,shop_photo,work_photos')
-    .eq('active', true).order('sort').order('id')) as ServicePartner[] | null) ?? [],
-  ['public-service-partners-v2'],
+  async () => {
+    const sb = anon();
+    const [list, names] = await Promise.all([
+      sb.from('service_partners').select('id,service,name,detail,price_text,zones,phone,line_id,facebook,sort,active,shop_photo,work_photos').eq('active', true).order('sort').order('id'),
+      sb.rpc('partner_owner_names'),
+    ]);
+    // โหลดชื่อไม่ได้ → แสดงการ์ดต่อโดยไม่มีชื่อ
+    const by = new Map(((names.data ?? []) as { id: number; owner_name: string }[]).map((n) => [n.id, n.owner_name]));
+    return ((must(list) as ServicePartner[] | null) ?? []).map((p) => ({ ...p, owner_name: by.get(p.id) ?? null }));
+  },
+  ['public-service-partners-v3'],
   { revalidate: 60, tags: ['public', 'services'] },
 );
 

@@ -1993,8 +1993,8 @@ begin
       begin insert into storage.objects (bucket_id, name, owner) values ('room-photos', tx, u7); bad := bad || ' [อัปโหลดได้: ' || tx || ']';
       exception when others then null; end;
     end loop;
-    begin perform public.apply_service_partner('clean', 'รูปเกิน', null, null, array['ขามเรียง'], '0811111111', null, true, null, f[1:4]); bad := bad || ' [ผลงาน 4 รูปได้]';
-    exception when others then get stacked diagnostics e = message_text; if e not like 'ใส่รูปผลงานได้ไม่เกิน 3%' then bad := bad || ' [4 รูป: ' || e || ']'; end if; end;
+    begin perform public.apply_service_partner('clean', 'รูปเกิน', null, null, array['ขามเรียง'], '0811111111', null, true, null, f[1:5]); bad := bad || ' [ผลงาน 5 รูปได้]';
+    exception when others then get stacked diagnostics e = message_text; if e not like 'ใส่รูปผลงานได้ไม่เกิน 4%' then bad := bad || ' [5 รูป: ' || e || ']'; end if; end;
     begin perform public.apply_service_partner('clean', 'รูปซ้ำ', null, null, array['ขามเรียง'], '0811111111', null, true, f[1], f[1:2]); bad := bad || ' [รูปซ้ำได้]';
     exception when others then get stacked diagnostics e = message_text; if e not like 'รูปไม่ถูกต้อง%' then bad := bad || ' [ซ้ำ: ' || e || ']'; end if; end;
     begin perform public.apply_service_partner('clean', 'ไม่มีไฟล์', null, null, array['ขามเรียง'], '0811111111', null, true, u7 || '/partner-1734567899999-0.jpg'); bad := bad || ' [ไฟล์ไม่มีจริงได้]';
@@ -2026,7 +2026,7 @@ begin
     if not exists (select 1 from public.service_partners where id = pp and shop_photo is null and work_photos = f[3:4]) then bad := bad || ' [เอารูปออกไม่ถูก]'; end if;
   exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']'; execute 'reset role';
   end;
-  msg := msg || case when bad = '' then E'\n[107] รูปพาร์ทเนอร์: อัปโหลดก่อนยืนยันตัวตนได้เฉพาะ partner-* ของตัวเอง ≤ 32 · ผลงาน ≤ 3 · ใช้รูปคนอื่น/รูปที่ไม่มีไม่ได้ · รูปที่ใช้อยู่เจ้าของลบไม่ได้ · แอดมินเอาออกได้ ✓' else E'\n[107] FAIL รูปพาร์ทเนอร์' || bad end;
+  msg := msg || case when bad = '' then E'\n[107] รูปพาร์ทเนอร์: อัปโหลดก่อนยืนยันตัวตนได้เฉพาะ partner-* ของตัวเอง ≤ 32 · ผลงาน ≤ 4 · ใช้รูปคนอื่น/รูปที่ไม่มีไม่ได้ · รูปที่ใช้อยู่เจ้าของลบไม่ได้ · แอดมินเอาออกได้ ✓' else E'\n[107] FAIL รูปพาร์ทเนอร์' || bad end;
 
   -- [108] จำนวนคนออนไลน์
   bad := '';
@@ -2383,6 +2383,45 @@ begin
   exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
   end;
   msg := msg || case when bad = '' then E'\n[118] สลิปที่ธนาคารส่งข้อมูลช้าตรวจซ้ำเอง (สูงสุด 5 ครั้ง) · โอนแล้วหมดเวลายังส่งสลิปได้ · สลิปไม่ผ่านแจ้งเหตุผลให้ผู้จอง ✓' else E'\n[118] FAIL' || bad end;
+
+  -- [119] ชื่อ-นามสกุลพาร์ทเนอร์บนหน้าบริการเสริม: เฉพาะร้านที่แสดงอยู่และยินยอมให้แสดงชื่อ
+  declare u119 uuid := gen_random_uuid(); bad text := ''; e text; py bigint; pn bigint; ph bigint; got bigint[];
+  begin
+    insert into auth.users (id, email) values (u119, 'pn119@example.test');
+    update public.profiles set terms_accepted_at = now(), birth_date = '2000-01-01', verify_status = 'approved', verified_name = 'ทดสอบ หนึ่งเก้า' where id = u119;
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    execute format(as_user, u119); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) select 'room-photos', u119 || '/partner-1734567890119-' || g || '.jpg', u119 from generate_series(0, 3) g;
+    py := public.apply_service_partner('clean', 'ยินยอม', null, null, array['ขามเรียง'], '0811111119', null, true, null, array(select u119 || '/partner-1734567890119-' || g || '.jpg' from generate_series(0, 3) g), true, 'https://www.facebook.com/profile.php?id=100012345678901');
+    pn := public.apply_service_partner('laundry', 'ไม่ยินยอมชื่อ', null, null, array['ขามเรียง'], '0811111119', null, true);
+    foreach e in array array['https://evil.example/x', 'javascript:alert(1)', 'https://www.facebook.com.evil.example/x', 'https://www.facebook.com/x?next=y'] loop
+      begin perform public.apply_service_partner('move', 'ลิงก์ปลอม', null, null, array['ขามเรียง'], '0811111119', null, true, null, '{}', true, e); bad := bad || ' [ลิงก์ปลอมได้: ' || e || ']';
+      exception when others then if sqlerrm not like 'ลิงก์ Facebook%' then bad := bad || ' [ลิงก์: ' || sqlerrm || ']'; end if; end;
+    end loop;
+    ph := public.apply_service_partner('move', 'รอตรวจ', null, null, array['ขามเรียง'], '0811111119', null, true, null, '{}', true);
+    execute 'reset role';
+    update public.service_partners set review_status = 'approved', active = true where id in (py, pn);
+    perform set_config('request.jwt.claims', '', true); execute 'set local role anon';
+    got := array(select q.id from public.partner_owner_names() q where q.id in (py, pn, ph));
+    if got is distinct from array[py] then bad := bad || ' [แสดงชื่อผิดร้าน]'; end if;
+    if (select q.owner_name from public.partner_owner_names() q where q.id = py) is distinct from 'ทดสอบ หนึ่งเก้า' then bad := bad || ' [ชื่อไม่ตรงบัตร]'; end if;
+    if (select cardinality(work_photos) from public.service_partners where id = py) is distinct from 4 then bad := bad || ' [ผลงาน 4 รูปไม่ได้]'; end if;
+    if (select facebook from public.service_partners where id = py) is distinct from 'https://www.facebook.com/profile.php?id=100012345678901' then bad := bad || ' [ไม่เห็น Facebook]'; end if;
+    begin perform name_consent_at from public.service_partners limit 1; bad := bad || ' [คนทั่วไปอ่านเวลายินยอมได้]';
+    exception when insufficient_privilege then null; end;
+    execute 'reset role';
+    update public.profiles set banned_at = now() where id = u119;
+    execute 'set local role anon';
+    if exists (select 1 from public.partner_owner_names() q where q.id = py) then bad := bad || ' [บัญชีถูกระงับยังแสดงชื่อ]'; end if;
+    execute 'reset role';
+    update public.profiles set banned_at = null where id = u119;
+    update public.service_partners set active = false where id = py;
+    execute 'set local role anon';
+    if exists (select 1 from public.partner_owner_names() q where q.id = py) then bad := bad || ' [ร้านที่ซ่อนยังแสดงชื่อ]'; end if;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[119] ชื่อ-นามสกุลพาร์ทเนอร์: เห็นเฉพาะร้านที่แสดงอยู่และยินยอมให้แสดงชื่อ · ซ่อน/ระงับแล้วไม่เห็น · ผลงาน 4 รูป · Facebook รับเฉพาะลิงก์ facebook.com ✓' else E'\n[119] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

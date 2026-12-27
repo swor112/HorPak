@@ -163,6 +163,10 @@
   margin: 0 0 2px;
   font-size: 17px;
 }
+.svc-owner {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
 .svc-d {
   margin: 10px 0 6px;
   white-space: pre-line;
@@ -177,15 +181,18 @@
 }
 
 /* ปุ่มโทรและ LINE: พื้นขาว ขอบน้ำเงินบางๆ เหมือนกัน */
+/* ปุ่มติดต่อเรียงลงมา กว้างเท่ากันทุกปุ่ม */
 .svc-act {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
   margin-top: 12px;
 }
 .svc-act .btn.sec {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: 6px;
   margin: 0;
   border-color: var(--p);
@@ -226,6 +233,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+/* ครบ 4 รูป จัดเป็น 2 x 2 */
+.pp-work:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pp-w .pp-img {
   aspect-ratio: 1;
@@ -306,6 +317,9 @@
 }
 .svc-page .pp-w:nth-child(3) {
   animation-delay: 0.84s;
+}
+.svc-page .pp-w:nth-child(4) {
+  animation-delay: 0.96s;
 }
 .svc-act .ic {
   animation: ring 1s 1.5s ease-in-out 2;

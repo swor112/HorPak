@@ -10,9 +10,9 @@ import { AREAS } from '@/lib/config';
 import { place } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/site/Icon';
 import { useT } from '@/components/site/LangProvider';
-import { DEFAULT_CATEGORIES, activeCategories, catName, catOf, catSub, type ServiceCategory, type ServiceKey } from '@/lib/services';
+import { DEFAULT_CATEGORIES, activeCategories, catName, catOf, catSub, fbUrl, MAX_WORK_PHOTOS, type ServiceCategory, type ServiceKey } from '@/lib/services';
 
-export type JoinIn = { service: ServiceKey | ''; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; consent: boolean };
+export type JoinIn = { service: ServiceKey | ''; name: string; detail: string; price: string; zones: string[]; phone: string; line: string; facebook: string; consent: boolean };
 
 const Bar = ({ icon, children }: { icon: IconName; children: React.ReactNode }) => <h3 className="jf-bar"><Icon name={icon} size={20} />{children}</h3>;
 const In = ({ icon, children }: { icon: IconName; children: React.ReactNode }) => <div className="jf-in"><Icon name={icon} size={18} />{children}</div>;
@@ -24,7 +24,8 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
   if (!f.name.trim()) miss.push(t('ชื่อร้าน/ชื่อที่ใช้รับงาน', 'business name'));
   if (!f.zones.length) miss.push(t('โซนที่ให้บริการ', 'service zones'));
   if (!f.phone.trim() && !f.line.trim()) miss.push(t('เบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'phone or LINE'));
-  if (!f.consent) miss.push(t('ความยินยอมให้แสดงข้อมูลติดต่อ', 'consent to show your contact details'));
+  if (f.facebook.trim() && !fbUrl(f.facebook)) miss.push(t('ลิงก์ Facebook ที่ถูกต้อง', 'a valid Facebook link'));
+  if (!f.consent) miss.push(t('ความยินยอมให้แสดงชื่อและข้อมูลติดต่อ', 'consent to show your name and contact details'));
   return miss;
 }
 
@@ -39,7 +40,7 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
   const { lang, t } = useT();
   const free = activeCategories(cats).map((c) => c.key).filter((k) => services.includes(k));
   const areas = Object.entries(AREAS).map(([k, a]) => [k, { n: a.n, z: (a.z as readonly string[]).filter((z) => !closedZones.includes(z)) }] as const).filter(([, a]) => a.z.length > 0);
-  const [f, setF] = useState<JoinIn>({ service: free.length === 1 ? free[0] : '', name: '', detail: '', price: '', zones: [], phone, line, consent: false });
+  const [f, setF] = useState<JoinIn>({ service: free.length === 1 ? free[0] : '', name: '', detail: '', price: '', zones: [], phone, line, facebook: '', consent: false });
   const [shop, setShop] = useState<File[]>([]);
   const [work, setWork] = useState<File[]>([]);
   const [shrinking, setShrinking] = useState(0);
@@ -72,7 +73,7 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
     const { error } = await sb.rpc('apply_service_partner', {
       p_service: f.service, p_name: f.name, p_detail: f.detail, p_price: f.price, p_zones: f.zones,
       p_phone: f.phone, p_line: f.line, p_consent: f.consent,
-      p_shop_photo: shop.length ? paths[0] : null, p_work_photos: paths.slice(shop.length),
+      p_shop_photo: shop.length ? paths[0] : null, p_work_photos: paths.slice(shop.length), p_name_consent: f.consent, p_facebook: fbUrl(f.facebook),
     });
     if (error) await drop();
     setBusy(false);
@@ -108,6 +109,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
           <In icon="phone"><input id="jT" maxLength={20} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="08x-xxx-xxxx" /></In></div>
         <div><label htmlFor="jL">LINE ID</label>
           <In icon="chat"><input id="jL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder={t('@ร้าน หรือ ไอดีส่วนตัว', '@shop or personal ID')} /></In></div>
+        <div><label htmlFor="jF">{t('Facebook (ไม่บังคับ)', 'Facebook (optional)')}</label>
+          <In icon="facebook"><input id="jF" maxLength={500} value={f.facebook} onChange={(e) => set('facebook', e.target.value)} placeholder={t('วางลิงก์เพจหรือโปรไฟล์', 'Paste your page or profile link')} /></In></div>
         <div><label htmlFor="jP">{t('ราคา (ไม่บังคับ)', 'Price (optional)')}</label>
           <In icon="tag"><input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น เริ่ม 500 บาท/เที่ยว', 'e.g. from ฿500 per trip')} /></In></div>
       </div>
@@ -130,13 +133,13 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
       <Bar icon="store">{t('รูปให้ลูกค้าดู (ไม่บังคับ)', 'Photos for customers (optional)')}</Bar>
       <label htmlFor="jShop" className="jf-lb">{t('รูปหน้าร้าน (1 รูป)', 'Storefront photo (1)')}</label>
       <PhotoPick id="jShop" max={1} files={shop} onFiles={setShop} onBusy={picking} />
-      <label htmlFor="jWork" className="jf-lb">{t('รูปผลงาน (ไม่เกิน 3 รูป)', 'Past work (up to 3)')}</label>
-      <PhotoPick id="jWork" max={3} files={work} onFiles={setWork} onBusy={picking} />
+      <label htmlFor="jWork" className="jf-lb">{t('รูปผลงาน (ไม่เกิน 4 รูป)', 'Past work (up to 4)')}</label>
+      <PhotoPick id="jWork" max={MAX_WORK_PHOTOS} files={work} onFiles={setWork} onBusy={picking} />
       <p className="note jf-hint">{t('รูปเหล่านี้จะแสดงให้ทุกคนเห็นหลังทีมงานอนุมัติ ห้ามใส่รูปบัตรประชาชน รูปใบหน้าลูกค้า เบอร์โทร หรือ QR · รูปบัตรส่งในขั้นยืนยันตัวตน ซึ่งไม่แสดงต่อสาธารณะ', 'Everyone sees these photos once approved. No ID cards, customer faces, phone numbers or QR codes. ID photos go in the identity step and stay private.')}</p>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        <span>{t('ยินยอมให้ HorSure แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that HorSure may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
+        <span>{t('ยินยอมให้ HorSure แสดงชื่อ-นามสกุลตามบัตรประชาชน ชื่อร้าน เบอร์โทร LINE Facebook และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้ารู้ว่าใครเป็นผู้ให้บริการและติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that HorSure may show my full name as on my ID card, this business name, phone, LINE, Facebook and the photos attached here on the services page so customers know who provides the service and can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       <Bar icon="shield">{t('ยืนยันตัวตนด้วยบัตรประชาชน', 'Verify with your ID card')} {needVerify && <em>*</em>}</Bar>
       {idStatus === 'approved' ? <div className="alert ok">{t('บัญชีนี้ยืนยันบัตรประชาชนและรูปคู่บัตรผ่านแล้ว ไม่ต้องส่งซ้ำ', 'Your ID card and selfie are already approved. No need to send them again.')}</div>

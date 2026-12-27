@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { getT } from '@/lib/i18n-server';
-import { CONTACT_EMAIL } from '@/lib/config';
+import { CONTACT_EMAIL, CONTACT_LINE } from '@/lib/config';
+import { lineUrl } from '@/lib/services';
+import Icon from './Icon';
 
 export default async function Footer() {
   const { t } = await getT();
@@ -16,8 +18,11 @@ export default async function Footer() {
         <Link href="/terms">{t('เงื่อนไขการใช้งาน', 'Terms of use')}</Link>
         <Link href="/privacy">{t('นโยบายความเป็นส่วนตัว', 'Privacy policy')}</Link>
         <Link href="/support">{t('แจ้งทีมงาน', 'Contact us')}</Link>
-        <a href={`mailto:${CONTACT_EMAIL}`}>{t('อีเมล', 'Email')} {CONTACT_EMAIL}</a>
       </nav>
+      <div className="fcontact">
+        <a href={`mailto:${CONTACT_EMAIL}`}><Icon name="mail" size={18} />Email</a>
+        <a href={lineUrl(CONTACT_LINE)} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />LINE</a>
+      </div>
     </div></footer>
   );
 }

@@ -50,9 +50,11 @@ export const isServiceKey = (k: unknown, cats: ServiceCategory[] = DEFAULT_CATEG
 
 export interface ServicePartner {
   id: number; service: ServiceKey; name: string; detail: string | null; price_text: string | null; zones: string[];
-  phone: string | null; line_id: string | null; sort: number; active: boolean;
-  /** path ใน bucket room-photos: หน้าร้าน 1 รูป · ผลงานไม่เกิน 3 รูป */
+  phone: string | null; line_id: string | null; /** ลิงก์เต็ม https://www.facebook.com/... */ facebook?: string | null; sort: number; active: boolean;
+  /** path ใน bucket room-photos: หน้าร้าน 1 รูป · ผลงานไม่เกิน 4 รูป (MAX_WORK_PHOTOS) */
   shop_photo: string | null; work_photos: string[];
+  /** ชื่อ-นามสกุลตามบัตร จาก partner_owner_names() · มีเฉพาะร้านที่ยินยอมให้แสดงชื่อ */
+  owner_name?: string | null;
   /** เวลาที่พาร์ทเนอร์ยินยอมให้แสดงข้อมูล (PDPA) · มีเฉพาะฝั่งแอดมิน หน้าสาธารณะไม่ได้ select */
   consent_at?: string | null;
 }
@@ -62,6 +64,23 @@ export const lineUrl = (id: string) => {
   const v = id.trim();
   return v.startsWith('@') ? `https://line.me/R/ti/p/${encodeURIComponent(v)}` : `https://line.me/ti/p/~${encodeURIComponent(v)}`;
 };
+/** รูปผลงานสูงสุดต่อร้าน (ฐานข้อมูลตรวจซ้ำ) */
+export const MAX_WORK_PHOTOS = 4;
+/**
+ * แปลงลิงก์หรือชื่อผู้ใช้ Facebook ที่พาร์ทเนอร์กรอก เป็นลิงก์เต็ม https://www.facebook.com/... · null = ไม่ใช่ Facebook
+ * ตัด query ที่ติดมาตอนกดแชร์ทิ้ง เหลือแค่ id ของ profile.php (รูปแบบเดียวกับ check ในฐานข้อมูล)
+ */
+export function fbUrl(input: string): string | null {
+  const v = input.trim();
+  if (/^@?[A-Za-z0-9.]{3,50}$/.test(v) && !/^(www\.)?(facebook|fb)\.com$/i.test(v)) return `https://www.facebook.com/${v.replace(/^@/, '')}`;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`); } catch { return null; }
+  if (!/^((www|m|web|th-th)\.)?(facebook|fb)\.com$/i.test(u.hostname)) return null;
+  const id = u.searchParams.get('id');
+  const path = u.pathname === '/profile.php' ? (id ? `/profile.php?id=${id}` : '') : u.pathname.replace(/\/+$/, '');
+  const url = `https://www.facebook.com${path}`;
+  return url.length <= 300 && /^https:\/\/www\.facebook\.com\/(profile\.php\?id=[0-9]{5,20}|[A-Za-z0-9._%/-]+)$/.test(url) ? url : null;
+}
 /** ลิงก์โทร: เหลือเฉพาะตัวเลขและ + */
 export const telUrl = (phone: string) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
 

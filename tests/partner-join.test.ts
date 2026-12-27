@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
+import { fbUrl } from '@/lib/services';
 import { joinMissing, type JoinIn } from '@/app/(site)/services/join/JoinForm';
 
 const th = (a: string) => a;
 const ok = (o: Partial<JoinIn> = {}): JoinIn => ({
-  service: 'move', name: 'ขนย้ายพี่เอก', detail: '', price: '', zones: ['ราชภัฏ'], phone: '0812345678', line: '', consent: true, ...o,
+  service: 'move', name: 'ขนย้ายพี่เอก', detail: '', price: '', zones: ['ราชภัฏ'], phone: '0812345678', line: '', facebook: '', consent: true, ...o,
 });
 
 describe('joinMissing: ใบสมัครพาร์ทเนอร์', () => {
@@ -16,7 +17,7 @@ describe('joinMissing: ใบสมัครพาร์ทเนอร์', () 
   it('มีแค่ LINE ก็พอ', () => expect(joinMissing(ok({ phone: '', line: '@ake' }), th)).toEqual([]));
   it('ขาดทุกช่อง → บอกครบทุกข้อ', () => {
     expect(joinMissing(ok({ service: '', name: '  ', zones: [], phone: ' ', line: '', consent: false }), th)).toEqual([
-      'ประเภทบริการ', 'ชื่อร้าน/ชื่อที่ใช้รับงาน', 'โซนที่ให้บริการ', 'เบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'ความยินยอมให้แสดงข้อมูลติดต่อ',
+      'ประเภทบริการ', 'ชื่อร้าน/ชื่อที่ใช้รับงาน', 'โซนที่ให้บริการ', 'เบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'ความยินยอมให้แสดงชื่อและข้อมูลติดต่อ',
     ]);
   });
   it('ไม่ติ๊กยินยอม → ไม่ผ่าน', () => expect(joinMissing(ok({ consent: false }), th)).toHaveLength(1));
@@ -161,4 +162,16 @@ describe('migration 11: ลบข้อมูลพาร์ทเนอร์�
     const sql = readFileSync('supabase/migrations/20261220000011_partner_delete_with_account.sql', 'utf8');
     expect(sql).toMatch(/foreign key \(owner_id\) references public\.profiles \(id\) on delete cascade/);
   });
+});
+
+describe('fbUrl: ลิงก์ Facebook ที่พาร์ทเนอร์กรอก', () => {
+  it.each([
+    ['https://www.facebook.com/oat.moving/?mibextid=abc', 'https://www.facebook.com/oat.moving'],
+    ['m.facebook.com/profile.php?id=100012345678901&ref=x', 'https://www.facebook.com/profile.php?id=100012345678901'],
+    ['fb.com/oatmoving', 'https://www.facebook.com/oatmoving'],
+    ['https://www.facebook.com/share/1AbC-d_/'.replace('_', ''), 'https://www.facebook.com/share/1AbC-d'],
+    ['@oat.moving', 'https://www.facebook.com/oat.moving'],
+  ])('%s', (a, b) => expect(fbUrl(a)).toBe(b));
+  it.each(['', 'ขนย้ายพี่โอ๊ต', 'https://evil.example/facebook.com', 'https://facebook.com.evil.example/x', 'javascript:alert(1)', 'https://www.facebook.com/', 'facebook.com', 'facebook.com/profile.php'])('ไม่รับ: %s', (a) => expect(fbUrl(a)).toBeNull());
+  it('กรอกลิงก์ผิด → แจ้งในใบสมัคร', () => expect(joinMissing(ok({ facebook: 'https://evil.example' }), th)).toEqual(['ลิงก์ Facebook ที่ถูกต้อง']));
 });

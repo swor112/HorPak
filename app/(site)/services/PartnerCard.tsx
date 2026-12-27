@@ -20,6 +20,7 @@ export default function PartnerCard({ p, cats, lang, t }: Props) {
         <span className="si"><Icon name={catIcon(cat)} size={20} /></span>
         <div>
           <h3>{p.name}</h3>
+          {p.owner_name && <p className="svc-owner">{t('ผู้ให้บริการ', 'Provider')}: {p.owner_name}</p>}
           <span className="pill">{catName(cat, lang, p.service)}</span>
           <span className="svc-ok"><Icon name="shield" size={14} />{t('ยืนยันตัวตนแล้ว', 'ID verified')}</span>
         </div>
@@ -38,7 +39,8 @@ export default function PartnerCard({ p, cats, lang, t }: Props) {
       {/* ปุ่มติดต่อ */}
       <div className="svc-act">
         {p.phone && <a className="btn sec" href={telUrl(p.phone)}><Icon name="phone" size={17} />{p.phone}</a>}
-        {p.line_id && <a className="btn sec" href={lineUrl(p.line_id)} target="_blank" rel="noopener noreferrer">LINE {p.line_id}</a>}
+        {p.line_id && <a className="btn sec" href={lineUrl(p.line_id)} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={17} />LINE {p.line_id}</a>}
+        {p.facebook && <a className="btn sec" href={p.facebook} target="_blank" rel="noopener noreferrer"><Icon name="facebook" size={17} />Facebook</a>}
       </div>
     </div>
   );
