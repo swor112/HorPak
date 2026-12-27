@@ -37,7 +37,7 @@ function Welcome() {
 
   const first = useFirstLoad(async () => {
     const user = await currentUser(sb);
-    if (!user) return router.replace('/login');
+    if (!user) return router.replace(`/login?next=${encodeURIComponent(next)}${typeParam ? `&type=${encodeURIComponent(typeParam)}` : ''}`);
     setEmail(user.email ?? '');
     const p = must(await sb.from('profiles').select('id,account_type,nickname,phone,line_id,dorm_name,verify_status,role').eq('id', user.id).single()) as P;
     const t = (['seeker', 'owner', 'resale'].includes(typeParam ?? '') ? typeParam : p.account_type) as AcctType | null;

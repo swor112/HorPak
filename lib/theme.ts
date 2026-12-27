@@ -59,7 +59,6 @@ export function themeCss(t: SiteTheme | null) {
     parts.push(
       `--p:light-dark(${c},${shade(c, 0.35)})`,
       `--pd:light-dark(${shade(c, -0.18)},${shade(c, 0.5)})`,
-      `--hero:${shade(c, -0.45)}`,
     );
   }
   if (t.hero_path && isHeroPath(t.hero_path)) parts.push(`--hero-img:url("${heroUrl(t.hero_path)}")`);
