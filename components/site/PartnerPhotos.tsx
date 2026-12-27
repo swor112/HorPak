@@ -6,7 +6,7 @@ import { photoUrl } from '@/lib/db';
 import { Lightbox } from './PhotoGallery';
 import { useT } from './LangProvider';
 
-/** รูปพาร์ทเนอร์: หน้าร้านรูปใหญ่ + ผลงานไม่เกิน 4 รูป กดดูเต็มจอ · onRemove = ปุ่มเอารูปออกของแอดมิน */
+/** รูปพาร์ทเนอร์: หน้าร้านรูปใหญ่ + ผลงานไม่เกิน 4 รูป กดดูเต็มจอ · onRemove = ปุ่มเอารูปออก (แอดมินและเจ้าของร้าน) */
 export default function PartnerPhotos({ name, shop, work, onRemove, busy }: { name: string; shop: string | null; work: string[] | null; onRemove?: (path: string) => void; busy?: boolean }) {
   const { t } = useT();
   const [at, setAt] = useState<number | null>(null);
@@ -19,7 +19,7 @@ export default function PartnerPhotos({ name, shop, work, onRemove, busy }: { na
     return (
       <div key={p} className={cls}>
         <button type="button" className="pp-img" onClick={() => setAt(i)} aria-label={t(`ดูรูป: ${alt(i)}`, `View: ${alt(i)}`)}><img src={photoUrl(p)} alt={alt(i)} loading="lazy" /></button>
-        {onRemove && <button type="button" className="linkbtn" disabled={busy} onClick={() => onRemove(p)}>เอารูปออก</button>}
+        {onRemove && <button type="button" className="linkbtn" disabled={busy} onClick={() => onRemove(p)}>{t('เอารูปออก', 'Remove')}</button>}
       </div>
     );
   };

@@ -6,6 +6,7 @@ import { must } from '@/lib/db';
 import { fixed, fmtTimeL, place } from '@/lib/i18n';
 import { activeCategories, catName, catOf, openPartnerServices, type ServiceKey } from '@/lib/services';
 import Icon, { type IconName } from '@/components/site/Icon';
+import PartnerPhotoEdit from '@/components/site/PartnerPhotoEdit';
 import JoinForm, { type IdStatus } from './JoinForm';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export async function generateMetadata() {
 }
 
 type Mine = { id: number; service: ServiceKey; name: string; zones: string[]; phone: string | null; line_id: string | null; price_text: string | null; active: boolean; applied_at: string | null;
-  review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null };
+  review_status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; shop_photo: string | null; work_photos: string[] | null };
 
 /**
  * สมัครเป็นพาร์ทเนอร์บริการเสริม (หมวดที่แอดมินเปิดรับ)
@@ -83,14 +84,18 @@ export default async function JoinPage() {
           <h2>{t('ใบสมัครของคุณ', 'Your applications')}</h2>
           {mine.map((m) => (
             <div className="adm-row" key={m.id}>
-              <div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <b>{m.name}</b> · {svc(m.service)} <span className={`pill ${mineState(m).cls}`}>{mineState(m).l}</span><br />
                 <span className="note">{t('โซน', 'Zones')}: {m.zones.map((z) => place(lang, z)).join(', ')}{m.applied_at ? ` · ${t('สมัครเมื่อ', 'Applied')} ${fmtTimeL(lang, m.applied_at)}` : ''}</span>
                 {m.review_status === 'rejected' && m.reject_reason && <div className="note" style={{ color: 'var(--ink)' }}>{t('เหตุผล', 'Reason')}: {m.reject_reason} · {t('แก้ไขแล้วสมัครใหม่ได้', 'You can fix it and apply again')}</div>}
+                {user && !banned && m.review_status !== 'rejected' && (
+                  <details className="join-more"><summary>{t('แก้ไขรูปร้าน', 'Edit photos')} ({(m.shop_photo ? 1 : 0) + (m.work_photos?.length ?? 0)})</summary>
+                    <PartnerPhotoEdit id={m.id} name={m.name} shop={m.shop_photo} work={m.work_photos} folder={user.id} />
+                  </details>)}
               </div>
             </div>
           ))}
-          <p className="note">{t('อยากแก้ข้อมูลหรือหยุดรับงาน', 'Need to change details or pause?')} <Link href="/support">{t('แจ้งทีมงาน', 'Tell our team')}</Link></p>
+          <p className="note">{t('อยากแก้ข้อมูลอื่นหรือหยุดรับงาน', 'Need to change other details or pause?')} <Link href="/support">{t('แจ้งทีมงาน', 'Tell our team')}</Link></p>
         </div>
       )}
 

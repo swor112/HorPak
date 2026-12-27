@@ -214,7 +214,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const ids = Object.fromEntries((proofs ?? []).map((v) => [v.user_id, v])) as Record<string, IdProof>;
     body = (
       <div className="box"><h2>บริการเสริม</h2>
-        <ServiceAdmin ids={ids} items={sv} cats={(sc?.length ? sc : DEFAULT_CATEGORIES) as ServiceCategory[]}
+        <ServiceAdmin ids={ids} me={user?.id ?? ''} items={sv} cats={(sc?.length ? sc : DEFAULT_CATEGORIES) as ServiceCategory[]}
           signup={{ open: !!st?.partner_signup_open, services: (st?.partner_services_closed ?? []) as string[], zones: (st?.partner_zones_closed ?? []) as string[] }} />
       </div>
     );

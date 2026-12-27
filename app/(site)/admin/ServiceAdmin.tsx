@@ -7,7 +7,7 @@ import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime } from '@/lib/db';
 import { AREAS } from '@/lib/config';
 import { activeCategories, catName, catOf, ownerOk, type ServiceCategory, type ServiceKey } from '@/lib/services';
-import PartnerPhotos from '@/components/site/PartnerPhotos';
+import PartnerPhotoEdit from '@/components/site/PartnerPhotoEdit';
 import ServiceCategoryAdmin from './ServiceCategoryAdmin';
 import PartnerEditForm, { type PartnerEdit } from './PartnerEditForm';
 import SecureFile from './SecureFile';
@@ -20,6 +20,8 @@ export type PartnerAccount = {
   owner_id: string | null; verified_name: string | null; verify_status: string | null; banned: boolean | null;
   owner_phone: string | null; owner_line: string | null; verified_at: string | null;
   shop_photo: string | null; work_photos: string[] | null; facebook?: string | null;
+  /** เจ้าของร้านแก้รูปเองล่าสุด (ไม่นับที่แอดมินแก้) */
+  photos_changed_at?: string | null;
 };
 /** หลักฐานยืนยันตัวตนล่าสุดของเจ้าของร้าน (ตาราง verifications) */
 export type IdProof = { id: number; status: string; full_name: string; card_path: string | null; selfie_path: string | null; submitted_at: string };
@@ -48,7 +50,7 @@ const sm = { padding: '6px 12px', minHeight: 36 } as const;
  *  2) ใบสมัคร/พาร์ทเนอร์: ตรวจสอบข้อมูล → อนุมัติ (ขึ้นหน้าเว็บ) / ไม่อนุมัติ (มีเหตุผล) · ซ่อน/แสดง · ลบ
  * เว็บไม่เก็บค่าบริการจากพาร์ทเนอร์
  */
-export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items: PartnerAccount[]; signup: SignupConfig; cats: ServiceCategory[]; ids?: Record<string, IdProof> }) {
+export default function ServiceAdmin({ items, signup, cats, ids = {}, me = '' }: { items: PartnerAccount[]; signup: SignupConfig; cats: ServiceCategory[]; ids?: Record<string, IdProof>; me?: string }) {
   const SERVICE_KEYS = activeCategories(cats).map((c) => c.key);
   const svcTh = (k: string) => catName(catOf(cats, k), 'th', k);
   const router = useRouter();
@@ -102,16 +104,6 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
     if (error) return setErr(errText(error));
     setView(null);
     await done();
-  };
-  const delPhoto = async (p: PartnerAccount, path: string) => {
-    if (!window.confirm('เอารูปนี้ออกถาวร?')) return;
-    setBusy(true); setErr('');
-    const { error } = await sb.rpc('admin_remove_partner_photo', { p_id: p.id, p_path: path });
-    const gone = error ? null : await sb.storage.from('room-photos').remove([path]);
-    setBusy(false);
-    if (error) return setErr(errText(error));
-    await done();
-    if (gone && (gone.error || !gone.data?.length)) setErr('เอารูปออกจากหน้าเว็บแล้ว แต่ลบไฟล์ไม่สำเร็จ แจ้งผู้ดูแลระบบ');
   };
   const saveEdit = async (p: PartnerAccount, v: PartnerEdit) => {
     setBusy(true); setErr('');
@@ -207,7 +199,8 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
           </div>
           <button type="button" className="btn sec" style={{ width: '100%', marginTop: 8 }} disabled={busy} onClick={() => { setErr(''); setEditing(true); }}>แก้ไขข้อมูล</button>
           <h4 style={{ margin: '12px 0 4px' }}>รูปที่ลูกค้าจะเห็น</h4>
-          {cur.shop_photo || cur.work_photos?.length ? <PartnerPhotos name={cur.name} shop={cur.shop_photo} work={cur.work_photos} busy={busy} onRemove={(x) => delPhoto(cur, x)} /> : <p className="note">ไม่ได้แนบรูป</p>}
+          {cur.photos_changed_at && <p className="note">เจ้าของร้านแก้รูปเองล่าสุด {fmtTime(cur.photos_changed_at)}</p>}
+          <PartnerPhotoEdit key={cur.id} admin id={cur.id} name={cur.name} shop={cur.shop_photo} work={cur.work_photos} folder={cur.owner_id ?? me} />
           <h4 style={{ margin: '12px 0 4px' }}>บัญชีผู้สมัคร</h4>
           <div className="lock open svc-review">
             <div className="row"><span>ยืนยันตัวตน</span><span className={`pill ${ownerOk(cur) ? 'ok' : 'red'}`}>{ownerLabel(cur)}</span></div>
