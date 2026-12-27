@@ -2,7 +2,7 @@ import PartnerPhotos from '@/components/site/PartnerPhotos';
 import Icon from '@/components/site/Icon';
 import type { getT } from '@/lib/i18n-server';
 import { place } from '@/lib/i18n';
-import { catIcon, catName, catOf, catPriceText, lineUrl, telUrl, type ServiceCategory, type ServicePartner } from '@/lib/services';
+import { catIcon, catName, catOf, catPriceText, lineUrl, partnerPriceText, telUrl, type ServiceCategory, type ServicePartner } from '@/lib/services';
 
 type T = Awaited<ReturnType<typeof getT>>;
 type Props = { p: ServicePartner; cats: ServiceCategory[]; lang: T['lang']; t: T['t'] };
@@ -10,7 +10,7 @@ type Props = { p: ServicePartner; cats: ServiceCategory[]; lang: T['lang']; t: T
 /** การ์ดร้านพาร์ทเนอร์ที่ลูกค้าเห็น · แสดงเฉพาะข้อมูลที่พาร์ทเนอร์ยินยอมให้เผยแพร่ · หน้าตาอยู่ที่ app/partner.css ข้อ 3-5 */
 export default function PartnerCard({ p, cats, lang, t }: Props) {
   const cat = catOf(cats, p.service);
-  const price = p.price_text || catPriceText(cat, lang); // ร้านไม่ใส่ราคา ใช้ราคาเริ่มต้นของหมวด
+  const price = partnerPriceText(p.price_text, lang) || catPriceText(cat, lang); // ร้านไม่ใส่ราคา ใช้ราคาเริ่มต้นของหมวด
   const zones = (p.zones ?? []).map((z) => place(lang, z)).join(', ');
 
   return (
@@ -27,12 +27,14 @@ export default function PartnerCard({ p, cats, lang, t }: Props) {
       </div>
       {p.detail && <p className="svc-d">{p.detail}</p>}
 
+      {/* ราคา: อยู่เหนือรูป ให้เห็นทันทีโดยไม่ต้องเลื่อน */}
+      {price && <div className="svc-cost"><span>{t('ราคา', 'Price')}</span><b>{price}</b></div>}
+
       {/* รูปหน้าร้านและผลงาน */}
       <PartnerPhotos name={p.name} shop={p.shop_photo} work={p.work_photos} />
 
-      {/* ราคาและโซน */}
+      {/* โซน */}
       <div className="facts">
-        {price && <span><i>{t('ราคา', 'Price')}</i> {price}</span>}
         <span><i>{t('โซนที่ให้บริการ', 'Serves')}</i> {zones}</span>
       </div>
 

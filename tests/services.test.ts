@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CATEGORIES, activeCategories, catIcon, catName, catPriceText, catPhotoUrl, isServiceKey, lineUrl, telUrl } from '@/lib/services';
+import { DEFAULT_CATEGORIES, activeCategories, catIcon, catName, catPriceText, catPhotoUrl, isServiceKey, lineUrl, partnerPriceText, telUrl } from '@/lib/services';
 
 describe('บริการเสริม', () => {
   it('หมวดตั้งต้น 4 หมวด: ย้ายหอ ทำความสะอาด ซักผ้า ช่างซ่อมรถจักรยานยนต์ (ตรงกับ migration)', () => {
@@ -35,4 +35,9 @@ describe('บริการเสริม', () => {
   it('ลิงก์โทรเหลือแต่ตัวเลข', () => {
     expect(telUrl('081-234 5678')).toBe('tel:0812345678');
   });
+});
+
+describe('partnerPriceText: ราคาที่ร้านกรอก', () => {
+  it.each([['350', '350 บาท'], [' 1,500 ', '1,500 บาท'], ['เริ่ม 500 บาท/เที่ยว', 'เริ่ม 500 บาท/เที่ยว'], ['300-500', '300-500'], ['', null], [null, null]])('%s', (a, b) => expect(partnerPriceText(a, 'th')).toBe(b));
+  it('อังกฤษใช้ ฿', () => expect(partnerPriceText('350', 'en')).toBe('฿350'));
 });
