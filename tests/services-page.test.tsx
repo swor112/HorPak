@@ -117,6 +117,15 @@ describe('/services: สมัครพาร์ทเนอร์ + ป้า�
   });
 });
 
+describe('/services: ชื่อ-นามสกุลผู้ให้บริการ', () => {
+  it('แสดงเฉพาะร้านที่มี owner_name (ยินยอมแล้ว)', async () => {
+    partners = [{ ...partners[0], owner_name: 'เอก ใจดี' }, { ...partners[1], owner_name: null }];
+    const { html } = await render();
+    expect(html).toContain('ผู้ให้บริการ: เอก ใจดี');
+    expect(html.match(/class="svc-owner"/g)).toHaveLength(1);
+  });
+});
+
 describe('/services: หมวดที่แอดมินตั้ง (รูป ราคาเริ่มต้น เพิ่ม/ปิดหมวด)', () => {
   it('หมวดใหม่ที่แอดมินเพิ่มแสดงพร้อมรูปและราคาเริ่มต้น', async () => {
     cats = [...DEFAULT_CATEGORIES, { ...DEFAULT_CATEGORIES[0], key: 'aircon', th: 'ล้างแอร์', en: 'A/C cleaning', photo_path: 'services/aircon-1766200000000.jpg', price_from: 500, sort: 40 }];

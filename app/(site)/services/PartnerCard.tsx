@@ -20,6 +20,7 @@ export default function PartnerCard({ p, cats, lang, t }: Props) {
         <span className="si"><Icon name={catIcon(cat)} size={20} /></span>
         <div>
           <h3>{p.name}</h3>
+          {p.owner_name && <p className="svc-owner">{t('ผู้ให้บริการ', 'Provider')}: {p.owner_name}</p>}
           <span className="pill">{catName(cat, lang, p.service)}</span>
           <span className="svc-ok"><Icon name="shield" size={14} />{t('ยืนยันตัวตนแล้ว', 'ID verified')}</span>
         </div>

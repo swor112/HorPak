@@ -163,6 +163,10 @@
   margin: 0 0 2px;
   font-size: 17px;
 }
+.svc-owner {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
 .svc-d {
   margin: 10px 0 6px;
   white-space: pre-line;

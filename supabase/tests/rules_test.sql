@@ -2384,5 +2384,37 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[118] สลิปที่ธนาคารส่งข้อมูลช้าตรวจซ้ำเอง (สูงสุด 5 ครั้ง) · โอนแล้วหมดเวลายังส่งสลิปได้ · สลิปไม่ผ่านแจ้งเหตุผลให้ผู้จอง ✓' else E'\n[118] FAIL' || bad end;
 
+  -- [119] ชื่อ-นามสกุลพาร์ทเนอร์บนหน้าบริการเสริม: เฉพาะร้านที่แสดงอยู่และยินยอมให้แสดงชื่อ
+  declare u119 uuid := gen_random_uuid(); bad text := ''; e text; py bigint; pn bigint; ph bigint; got bigint[];
+  begin
+    insert into auth.users (id, email) values (u119, 'pn119@example.test');
+    update public.profiles set terms_accepted_at = now(), birth_date = '2000-01-01', verify_status = 'approved', verified_name = 'ทดสอบ หนึ่งเก้า' where id = u119;
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    execute format(as_user, u119); execute 'set local role authenticated';
+    py := public.apply_service_partner('clean', 'ยินยอม', null, null, array['ขามเรียง'], '0811111119', null, true, null, '{}', true);
+    pn := public.apply_service_partner('laundry', 'ไม่ยินยอมชื่อ', null, null, array['ขามเรียง'], '0811111119', null, true);
+    ph := public.apply_service_partner('move', 'รอตรวจ', null, null, array['ขามเรียง'], '0811111119', null, true, null, '{}', true);
+    execute 'reset role';
+    update public.service_partners set review_status = 'approved', active = true where id in (py, pn);
+    perform set_config('request.jwt.claims', '', true); execute 'set local role anon';
+    got := array(select q.id from public.partner_owner_names() q where q.id in (py, pn, ph));
+    if got is distinct from array[py] then bad := bad || ' [แสดงชื่อผิดร้าน]'; end if;
+    if (select q.owner_name from public.partner_owner_names() q where q.id = py) is distinct from 'ทดสอบ หนึ่งเก้า' then bad := bad || ' [ชื่อไม่ตรงบัตร]'; end if;
+    begin perform name_consent_at from public.service_partners limit 1; bad := bad || ' [คนทั่วไปอ่านเวลายินยอมได้]';
+    exception when insufficient_privilege then null; end;
+    execute 'reset role';
+    update public.profiles set banned_at = now() where id = u119;
+    execute 'set local role anon';
+    if exists (select 1 from public.partner_owner_names() q where q.id = py) then bad := bad || ' [บัญชีถูกระงับยังแสดงชื่อ]'; end if;
+    execute 'reset role';
+    update public.profiles set banned_at = null where id = u119;
+    update public.service_partners set active = false where id = py;
+    execute 'set local role anon';
+    if exists (select 1 from public.partner_owner_names() q where q.id = py) then bad := bad || ' [ร้านที่ซ่อนยังแสดงชื่อ]'; end if;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[119] ชื่อ-นามสกุลพาร์ทเนอร์: เห็นเฉพาะร้านที่แสดงอยู่และยินยอมให้แสดงชื่อ · ซ่อน/ระงับแล้วไม่เห็น ✓' else E'\n[119] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

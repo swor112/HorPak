@@ -53,6 +53,8 @@ export interface ServicePartner {
   phone: string | null; line_id: string | null; sort: number; active: boolean;
   /** path ใน bucket room-photos: หน้าร้าน 1 รูป · ผลงานไม่เกิน 3 รูป */
   shop_photo: string | null; work_photos: string[];
+  /** ชื่อ-นามสกุลตามบัตร จาก partner_owner_names() · มีเฉพาะร้านที่ยินยอมให้แสดงชื่อ */
+  owner_name?: string | null;
   /** เวลาที่พาร์ทเนอร์ยินยอมให้แสดงข้อมูล (PDPA) · มีเฉพาะฝั่งแอดมิน หน้าสาธารณะไม่ได้ select */
   consent_at?: string | null;
 }

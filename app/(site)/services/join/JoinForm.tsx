@@ -24,7 +24,7 @@ export function joinMissing(f: JoinIn, t: (th: string, en: string) => string): s
   if (!f.name.trim()) miss.push(t('ชื่อร้าน/ชื่อที่ใช้รับงาน', 'business name'));
   if (!f.zones.length) miss.push(t('โซนที่ให้บริการ', 'service zones'));
   if (!f.phone.trim() && !f.line.trim()) miss.push(t('เบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'phone or LINE'));
-  if (!f.consent) miss.push(t('ความยินยอมให้แสดงข้อมูลติดต่อ', 'consent to show your contact details'));
+  if (!f.consent) miss.push(t('ความยินยอมให้แสดงชื่อและข้อมูลติดต่อ', 'consent to show your name and contact details'));
   return miss;
 }
 
@@ -72,7 +72,7 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
     const { error } = await sb.rpc('apply_service_partner', {
       p_service: f.service, p_name: f.name, p_detail: f.detail, p_price: f.price, p_zones: f.zones,
       p_phone: f.phone, p_line: f.line, p_consent: f.consent,
-      p_shop_photo: shop.length ? paths[0] : null, p_work_photos: paths.slice(shop.length),
+      p_shop_photo: shop.length ? paths[0] : null, p_work_photos: paths.slice(shop.length), p_name_consent: f.consent,
     });
     if (error) await drop();
     setBusy(false);
@@ -135,8 +135,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
       <p className="note jf-hint">{t('รูปเหล่านี้จะแสดงให้ทุกคนเห็นหลังทีมงานอนุมัติ ห้ามใส่รูปบัตรประชาชน รูปใบหน้าลูกค้า เบอร์โทร หรือ QR · รูปบัตรส่งในขั้นยืนยันตัวตน ซึ่งไม่แสดงต่อสาธารณะ', 'Everyone sees these photos once approved. No ID cards, customer faces, phone numbers or QR codes. ID photos go in the identity step and stay private.')}</p>
       <label className="chk" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />{' '}
-        <span>{t('ยินยอมให้ HorSure แสดงชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้าติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
-          'I agree that HorSure may show this name, phone, LINE and the photos attached here on the services page so customers can contact me (ask our team to stop at any time)')} <em>*</em></span>
+        <span>{t('ยินยอมให้ HorSure แสดงชื่อ-นามสกุลตามบัตรประชาชน ชื่อร้าน เบอร์โทร LINE และรูปที่แนบในใบสมัครนี้บนหน้าบริการเสริม เพื่อให้ลูกค้ารู้ว่าใครเป็นผู้ให้บริการและติดต่อได้ (ขอให้ทีมงานหยุดแสดงได้ทุกเมื่อ)',
+          'I agree that HorSure may show my full name as on my ID card, this business name, phone, LINE and the photos attached here on the services page so customers know who provides the service and can contact me (ask our team to stop at any time)')} <em>*</em></span>
       </label>
       <Bar icon="shield">{t('ยืนยันตัวตนด้วยบัตรประชาชน', 'Verify with your ID card')} {needVerify && <em>*</em>}</Bar>
       {idStatus === 'approved' ? <div className="alert ok">{t('บัญชีนี้ยืนยันบัตรประชาชนและรูปคู่บัตรผ่านแล้ว ไม่ต้องส่งซ้ำ', 'Your ID card and selfie are already approved. No need to send them again.')}</div>
