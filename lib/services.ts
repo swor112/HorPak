@@ -31,6 +31,12 @@ export const catPhotoUrl = (path: string | null | undefined) =>
 /** "เริ่มต้น 300 บาท" */
 export const catPriceText = (c: Pick<ServiceCategory, 'price_from'> | undefined, lang: 'th' | 'en') =>
   c?.price_from == null ? null : lang === 'en' ? `From ฿${c.price_from.toLocaleString('en-US')}` : `เริ่มต้น ${c.price_from.toLocaleString('th-TH')} บาท`;
+/** ราคาที่ร้านกรอก · กรอกมาแต่ตัวเลข ("350", "1,500") เติมหน่วยบาทให้ */
+export const partnerPriceText = (v: string | null, lang: 'th' | 'en') => {
+  const p = v?.trim();
+  if (!p) return null;
+  return /^[0-9][0-9,]*(\.[0-9]+)?$/.test(p) ? (lang === 'en' ? `฿${p}` : `${p} บาท`) : p;
+};
 /** หมวดที่เปิดอยู่ เรียงตามลำดับที่แอดมินตั้ง */
 export const activeCategories = (cats: ServiceCategory[]) => cats.filter((c) => c.active).sort((a, b) => a.sort - b.sort || a.key.localeCompare(b.key));
 export const catOf = (cats: ServiceCategory[], key: string) => cats.find((c) => c.key === key);
