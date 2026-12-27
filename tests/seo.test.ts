@@ -25,7 +25,7 @@ describe('siteUrl', () => {
     expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'horpak-beta.vercel.app' })).toBe('https://horpak-beta.vercel.app');
   });
   it('ไม่มีอะไรเลย: ใช้โดเมนเดิม', () => {
-    expect(siteUrl({})).toBe('https://horpak-beta.vercel.app');
+    expect(siteUrl({})).toBe('https://horsure.com');
   });
 });
 

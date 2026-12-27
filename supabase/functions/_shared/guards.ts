@@ -2,7 +2,7 @@
 // ห้าม import npm: หรือใช้ Deno.* ในไฟล์นี้ เพื่อให้ vitest ฝั่ง Node ทดสอบได้ (tests/edge-guards.test.ts)
 
 /** โดเมนเว็บที่เรียก edge function ได้ เมื่อยังไม่ได้ตั้ง secret ALLOWED_ORIGINS */
-export const DEFAULT_ORIGINS = 'https://horpak-beta.vercel.app,http://localhost:3000';
+export const DEFAULT_ORIGINS = 'https://horsure.com,https://www.horsure.com,https://horpak-beta.vercel.app,http://localhost:3000';
 
 /** แปลงค่า ALLOWED_ORIGINS (คั่นด้วย ,) เป็นรายการ · ค่าว่าง = ใช้ DEFAULT_ORIGINS */
 export function parseOrigins(raw: string | null | undefined): string[] {

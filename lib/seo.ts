@@ -10,7 +10,7 @@ import { KIND_L, pick, place, type Lang } from './i18n';
 export function siteUrl(env: Record<string, string | undefined> = process.env): string {
   const own = env.NEXT_PUBLIC_SITE_URL?.trim();
   const vercel = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  const url = own || (vercel ? `https://${vercel}` : 'https://horpak-beta.vercel.app');
+  const url = own || (vercel ? `https://${vercel}` : 'https://horsure.com');
   return url.replace(/\/+$/, '');
 }
 

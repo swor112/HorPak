@@ -161,7 +161,7 @@ Edge Function `supabase/functions/slip` ส่งสลิปไปตรวจ�
    | `SLIPOK_API_KEY` | API key ของสาขานั้น |
    | `PROMPTPAY_ID` (ไม่บังคับ) | ใส่เมื่อเปลี่ยนเลขพร้อมเพย์ ต้องตรงกับ `NEXT_PUBLIC_PROMPTPAY_ID` (ค่าเริ่มต้นอยู่ใน `slip/index.ts`) |
    | `RECEIVER_ACCOUNT` (ไม่บังคับ) | เลขบัญชีธนาคารที่ผูกพร้อมเพย์นี้ ใช้ยืนยันสลิปที่แสดงแต่เลขบัญชี |
-   | `ALLOWED_ORIGINS` (ไม่บังคับ) | โดเมนเว็บที่เรียก `slip` และ `pdpa` ได้ คั่นด้วย `,` ไม่มีช่องว่าง · ไม่ตั้ง = `https://horpak-beta.vercel.app` และ `http://localhost:3000` (`_shared/guards.ts`) |
+   | `ALLOWED_ORIGINS` (ไม่บังคับ) | โดเมนเว็บที่เรียก `slip` และ `pdpa` ได้ คั่นด้วย `,` ไม่มีช่องว่าง · ไม่ตั้ง = `https://horsure.com` `https://www.horsure.com` `https://horpak-beta.vercel.app` และ `http://localhost:3000` (`_shared/guards.ts`) |
 
 3. Deploy: `supabase functions deploy slip pdpa` · **ต้องปิด verify_jwt** (`supabase/config.toml` ปิดให้แล้ว) เพราะตัวตั้งเวลาไม่มี JWT ฟังก์ชันตรวจผู้เรียกเอง
 4. หน้าแอดมิน → ตรวจสลิป → กด "ตรวจการเชื่อมต่อ SlipOK" ต้องขึ้นสีเขียวและเลขพร้อมเพย์ตรงกัน
