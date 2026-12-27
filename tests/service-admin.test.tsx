@@ -148,6 +148,36 @@ describe('ServiceAdmin: ตรวจสอบข้อมูลการสม�
     expect(rpcs[0]).toEqual({ fn: 'admin_review_service_partner', args: { p_id: 7, p_action: 'reject', p_reason: 'เบอร์โทรติดต่อไม่ได้' } });
   });
 
+  const put = (id: string, v: string) => type(host!.querySelector<HTMLInputElement>(id)!, v);
+  it('แก้ไขข้อมูล: เบอร์ LINE Facebook ราคา ชื่อ โซน บันทึกครั้งเดียว แล้วกลับหน้าดูข้อมูล', async () => {
+    await mount([row()]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    await click(btn('แก้ไขข้อมูล'));
+    await put('#peT', ' 0899999999 '); await put('#peL', '@new'); await put('#peF', 'facebook.com/nunclean?ref=share'); await put('#peP', '400'); await put('#peN', 'ร้านใหม่');
+    await click([...host!.querySelectorAll<HTMLInputElement>('.svc-edit input[type=checkbox]')].find((x) => x.parentElement!.textContent!.trim() === 'หน้าป้าย')!);
+    await click(btn('บันทึกข้อมูล'));
+    expect(rpcs).toEqual([{ fn: 'admin_edit_service_partner', args: { p_id: 7, p_service: 'clean', p_name: 'ร้านใหม่', p_detail: 'ทำความสะอาด', p_price: '400', p_zones: ['ท่าขอนยาง'], p_phone: '0899999999', p_line: '@new', p_facebook: 'https://www.facebook.com/nunclean' } }]);
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    expect(host!.querySelector('.svc-edit')).toBeNull();
+  });
+  it('แก้ไขข้อมูล: ลิงก์ Facebook ปลอม หรือไม่มีทั้งเบอร์และ LINE → ไม่บันทึก · ฐานข้อมูลปฏิเสธ → ฟอร์มยังอยู่', async () => {
+    await mount([row()]);
+    await click(btn('ตรวจสอบข้อมูล'));
+    await click(btn('แก้ไขข้อมูล'));
+    await put('#peF', 'https://evil.example/x');
+    await click(btn('บันทึกข้อมูล'));
+    expect(errBox()).toContain('Facebook');
+    await put('#peF', ''); await put('#peT', ''); await put('#peL', '');
+    await click(btn('บันทึกข้อมูล'));
+    expect(errBox()).toContain('เบอร์โทรหรือ LINE');
+    expect(rpcs).toHaveLength(0);
+    rpcError = { message: 'เบอร์โทรไม่ถูกต้อง' };
+    await put('#peT', '12');
+    await click(btn('บันทึกข้อมูล'));
+    expect(errBox()).toContain('เบอร์โทรไม่ถูกต้อง');
+    expect(host!.querySelector('.svc-edit')).not.toBeNull();
+  });
+
   it('เบอร์ที่แสดงไม่ตรงกับเบอร์ในบัญชี → เตือน', async () => {
     await mount([row({ phone: '0899999999' })]);
     await click(btn('ตรวจสอบข้อมูล'));

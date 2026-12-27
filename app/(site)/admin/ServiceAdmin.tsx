@@ -9,6 +9,7 @@ import { AREAS } from '@/lib/config';
 import { activeCategories, catName, catOf, ownerOk, type ServiceCategory, type ServiceKey } from '@/lib/services';
 import PartnerPhotos from '@/components/site/PartnerPhotos';
 import ServiceCategoryAdmin from './ServiceCategoryAdmin';
+import PartnerEditForm, { type PartnerEdit } from './PartnerEditForm';
 import SecureFile from './SecureFile';
 
 /** แถวจาก admin_service_partner_accounts(): ใบสมัคร/พาร์ทเนอร์ + ข้อมูลบัญชีเจ้าของ */
@@ -59,7 +60,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
-  const [price, setPrice] = useState('');
+  const [editing, setEditing] = useState(false);
   const allZones = Object.values(AREAS).flatMap((a) => a.z as readonly string[]);
   const dirty = cfg.open !== signup.open || [...cfg.services].sort().join() !== [...signup.services].sort().join() || [...cfg.zones].sort().join() !== [...signup.zones].sort().join();
   const openSvc = SERVICE_KEYS.filter((k) => !cfg.services.includes(k));
@@ -112,11 +113,12 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
     await done();
     if (gone && (gone.error || !gone.data?.length)) setErr('เอารูปออกจากหน้าเว็บแล้ว แต่ลบไฟล์ไม่สำเร็จ แจ้งผู้ดูแลระบบ');
   };
-  const savePrice = async (p: PartnerAccount) => {
+  const saveEdit = async (p: PartnerAccount, v: PartnerEdit) => {
     setBusy(true); setErr('');
-    const { error } = await sb.rpc('admin_set_partner_price', { p_id: p.id, p_price: price });
+    const { error } = await sb.rpc('admin_edit_service_partner', { p_id: p.id, ...v });
     setBusy(false);
     if (error) return setErr(errText(error));
+    setEditing(false);
     await done();
   };
   const flip = (k: 'services' | 'zones', v: string) => { setSaved(false); setCfg({ ...cfg, [k]: cfg[k].includes(v) ? cfg[k].filter((x) => x !== v) : [...cfg[k], v] }); };
@@ -181,22 +183,21 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
                 <td className="note">{(p.zones ?? []).join(', ')}</td>
                 <td className="note">{p.applied_at ? fmtTime(p.applied_at) : '-'}</td>
                 <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
-                <td><button type="button" className="btn sec" style={sm} disabled={busy} onClick={() => { setView(p.id); setReason(''); setErr(''); setPrice(p.price_text ?? ''); }}>ตรวจสอบข้อมูล</button></td>
+                <td><button type="button" className="btn sec" style={sm} disabled={busy} onClick={() => { setView(p.id); setReason(''); setErr(''); setEditing(false); }}>ตรวจสอบข้อมูล</button></td>
               </tr>
             );
           })}
         </tbody>
       </table></div>
 
-      <div className={`modal svc-pmodal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget) setView(null); }}>
+      <div className={`modal svc-pmodal${cur ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="ตรวจสอบข้อมูลพาร์ทเนอร์" onClick={(e) => { if (e.target === e.currentTarget && !editing) setView(null); }}>
         {cur && <div className="mbox" style={{ width: 'min(520px,100%)' }}>
           <h3 style={{ marginTop: 0 }}>{cur.name} <span className={`pill ${partnerState(cur).cls}`}>{partnerState(cur).label}</span></h3>
+          {editing ? <PartnerEditForm key={cur.id} p={cur} cats={cats} busy={busy} onSave={(v) => saveEdit(cur, v)} onCancel={() => { setEditing(false); setErr(''); }} /> : <>
           <div className="lock open svc-review">
             <div className="row"><span>บริการ</span><span>{svcTh(cur.service)}</span></div>
             <div className="row"><span>โซน</span><span>{(cur.zones ?? []).join(', ')}</span></div>
-            <div className="row"><span>ราคา</span><span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input aria-label="ราคาของพาร์ทเนอร์" maxLength={80} value={price} onChange={(e) => setPrice(e.target.value)} placeholder={catOf(cats, cur.service)?.price_from != null ? `ว่าง = ใช้ราคาเริ่มต้นของหมวด (${catOf(cats, cur.service)!.price_from} บาท)` : 'เช่น เริ่ม 300 บาท'} style={{ flex: 1, minWidth: 160 }} />
-              <button type="button" className="btn sec" style={sm} disabled={busy || price.trim() === (cur.price_text ?? '')} onClick={() => savePrice(cur)}>บันทึกราคา</button></span></div>
+            <div className="row"><span>ราคา</span><span>{cur.price_text ?? '-'}</span></div>
             <div className="row"><span>เบอร์ที่แสดง</span><span>{cur.phone ?? '-'}</span></div>
             <div className="row"><span>LINE ที่แสดง</span><span>{cur.line_id ?? '-'}</span></div>
             <div className="row"><span>Facebook ที่แสดง</span><span style={{ overflowWrap: 'anywhere' }}>{cur.facebook ? <a href={cur.facebook} target="_blank" rel="noopener noreferrer">{cur.facebook}</a> : '-'}</span></div>
@@ -204,6 +205,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
             <div className="row"><span>ยินยอมแสดงข้อมูล</span><span>{cur.consent_at ? fmtTime(cur.consent_at) : 'ยังไม่ยินยอม'}</span></div>
             <div className="row"><span>สมัครเมื่อ</span><span>{cur.applied_at ? fmtTime(cur.applied_at) : '-'}</span></div>
           </div>
+          <button type="button" className="btn sec" style={{ width: '100%', marginTop: 8 }} disabled={busy} onClick={() => { setErr(''); setEditing(true); }}>แก้ไขข้อมูล</button>
           <h4 style={{ margin: '12px 0 4px' }}>รูปที่ลูกค้าจะเห็น</h4>
           {cur.shop_photo || cur.work_photos?.length ? <PartnerPhotos name={cur.name} shop={cur.shop_photo} work={cur.work_photos} busy={busy} onRemove={(x) => delPhoto(cur, x)} /> : <p className="note">ไม่ได้แนบรูป</p>}
           <h4 style={{ margin: '12px 0 4px' }}>บัญชีผู้สมัคร</h4>
@@ -229,8 +231,9 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
             <label htmlFor="svR" style={{ marginTop: 10 }}>เหตุผลถ้าไม่อนุมัติ <span className="note">(พาร์ทเนอร์จะเห็น)</span></label>
             <input id="svR" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="เช่น เบอร์โทรติดต่อไม่ได้ / ข้อมูลไม่ตรงกับบัตร" />
           </>}
+          </>}
           {err && <div className="err">{err}</div>}
-          <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+          {!editing && <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
             {cur.review_status === 'pending' && <>
               <button className="btn" disabled={busy || !ownerOk(cur)} onClick={() => act(cur, 'approve')}>อนุมัติ · ขึ้นหน้าบริการเสริม</button>
               <button className="btn sec" disabled={busy} onClick={() => act(cur, 'reject')}>ไม่อนุมัติ</button>
@@ -241,7 +244,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {} }: { items:
             {cur.review_status === 'approved' && <button className="btn sec" disabled={busy} onClick={() => act(cur, 'reject')}>ยกเลิกการอนุมัติ (ใส่เหตุผล)</button>}
             <button className="btn sec" disabled={busy} onClick={() => del(cur)}>ลบรายการนี้</button>
             <button className="btn sec" onClick={() => setView(null)}>ปิด</button>
-          </div>
+          </div>}
         </div>}
       </div>
     </div>

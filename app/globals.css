@@ -898,6 +898,9 @@ body:has(.hold-bar) .sw-box{bottom:calc(164px + env(safe-area-inset-bottom));hei
 .confirm-box{border:2px solid #d32f2f;border-radius:10px;padding:16px;margin:0 0 16px;background:light-dark(#fff5f5,#2a1414);text-align:center}
 .confirm-box h2{margin:0 0 6px;color:light-dark(#b71c1c,#ffb4ab)}
 .confirm-box p{margin:6px 0}
+.confirm-box.done{border-color:light-dark(#2e7d32,#66bb6a);background:light-dark(#f1faf2,#12261a)}
+.confirm-box.done h2{color:light-dark(#1b5e20,#a5d6a7)}
+.confirm-box.done .btn.sec{border-color:light-dark(#2e7d32,#66bb6a);color:light-dark(#1b5e20,#a5d6a7)}
 .confirm-box .ok-t{color:light-dark(#1b5e20,#a5d6a7);font-weight:600}
 
 /* หน้าต่างยอมรับเงื่อนไขและวันเกิด (ครั้งแรกที่เข้าใช้) */

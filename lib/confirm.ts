@@ -13,7 +13,7 @@ export type ConfirmState = {
   daysLeft: number;
   /** ถูกปิดเป็นส่วนตัวแล้ว */
   expired: boolean;
-  /** ใกล้ครบกำหนด (เหลือไม่เกิน 2 วัน) */
+  /** ใกล้ครบกำหนด (เหลือไม่เกิน 2 วัน · ตั้งรอบสั้นกว่า 4 วัน ใช้ครึ่งรอบ) */
   soon: boolean;
 };
 
@@ -23,5 +23,5 @@ export const confirmState = (confirmedAt: string | null | undefined, days = CONF
   const left = due - now;
   const expired = left <= 0;
   const daysLeft = expired ? 0 : Math.ceil(left / DAY);
-  return { dueAt: new Date(due), daysLeft, expired, soon: !expired && left <= 2 * DAY };
+  return { dueAt: new Date(due), daysLeft, expired, soon: !expired && left <= Math.min(2, days / 2) * DAY };
 };

@@ -734,6 +734,25 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
+.svc-edit input:not([type='checkbox']),
+.svc-edit select,
+.svc-edit textarea {
+  width: 100%;
+}
+.svc-edit > label {
+  display: block;
+  margin-top: 12px;
+}
+.svc-edit-act .btn {
+  min-height: 52px;
+  margin: 0;
+}
+.svc-edit-act {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
 .svc-cfg {
   margin: 12px 0;
 }
