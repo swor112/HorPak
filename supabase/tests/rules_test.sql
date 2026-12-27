@@ -2423,5 +2423,36 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[119] ชื่อ-นามสกุลพาร์ทเนอร์: เห็นเฉพาะร้านที่แสดงอยู่และยินยอมให้แสดงชื่อ · ซ่อน/ระงับแล้วไม่เห็น · ผลงาน 4 รูป · Facebook รับเฉพาะลิงก์ facebook.com ✓' else E'\n[119] FAIL' || bad end;
 
+  -- [120] แอดมินแก้ข้อมูลพาร์ทเนอร์ที่ลูกค้าเห็นได้ทุกช่อง · คนอื่นแก้ไม่ได้ · ไม่แตะสถานะ/ความยินยอม
+  declare u120 uuid := gen_random_uuid(); bad text := ''; e text; p bigint; b public.service_partners; r public.service_partners; c text[];
+  begin
+    insert into auth.users (id, email) values (u120, 'pe120@example.test');
+    update public.profiles set terms_accepted_at = now(), birth_date = '2000-01-01', verify_status = 'approved', verified_name = 'ทดสอบ สองศูนย์' where id = u120;
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    execute format(as_user, u120); execute 'set local role authenticated';
+    p := public.apply_service_partner('clean', 'เดิม', null, '300', array['ขามเรียง'], '0811111120', null, true);
+    begin perform public.admin_edit_service_partner(p, 'clean', 'แฮก', null, null, array['ขามเรียง'], '0811111120', null, null); bad := bad || ' [เจ้าของร้านแก้ผ่านคำสั่งแอดมินได้]';
+    exception when others then if sqlerrm not like 'เฉพาะแอดมิน%' then bad := bad || ' [ผู้ใช้: ' || sqlerrm || ']'; end if; end;
+    execute 'reset role';
+    if has_function_privilege('anon', 'public.admin_edit_service_partner(bigint,text,text,text,text,text[],text,text,text)', 'execute') then bad := bad || ' [anon เรียกได้]'; end if;
+    update public.service_partners set review_status = 'approved', active = true where id = p returning * into b;
+    execute format(as_adm, a); execute 'set local role authenticated';
+    perform public.admin_edit_service_partner(p, 'laundry', ' ใหม่ ', 'ซักด่วน', '400', array['ราชภัฏ', 'ขามเรียง'], '0822222220', '@new120', 'https://www.facebook.com/new120');
+    begin perform public.admin_edit_service_partner(p, 'laundry', 'x', null, null, array['ขามเรียง'], null, ' ', 'https://www.facebook.com/x'); bad := bad || ' [ไม่มีเบอร์/LINE ผ่าน]';
+    exception when others then if sqlerrm not like 'ใส่เบอร์โทรหรือ LINE%' then bad := bad || ' [ติดต่อ: ' || sqlerrm || ']'; end if; end;
+    begin perform public.admin_edit_service_partner(p, 'laundry', 'x', null, null, array['ขามเรียง'], '0822222220', null, 'https://evil.example/x'); bad := bad || ' [ลิงก์ปลอมผ่าน]';
+    exception when others then if sqlerrm not like 'ลิงก์ Facebook%' then bad := bad || ' [ลิงก์: ' || sqlerrm || ']'; end if; end;
+    execute 'reset role';
+    select * into r from public.service_partners where id = p;
+    if (r.service, r.name, r.detail, r.price_text, r.phone, r.line_id, r.facebook) is distinct from ('laundry', 'ใหม่', 'ซักด่วน', '400', '0822222220', '@new120', 'https://www.facebook.com/new120')
+      or cardinality(r.zones) <> 2 then bad := bad || ' [ค่าไม่ถูกบันทึก]'; end if;
+    if (r.active, r.review_status, r.consent_at, r.name_consent_at, r.owner_id) is distinct from (b.active, b.review_status, b.consent_at, b.name_consent_at, b.owner_id) then bad := bad || ' [แตะสถานะ/ความยินยอม]'; end if;
+    select array(select jsonb_array_elements_text(l.detail -> 'changed')) into c from public.admin_log l where l.action = 'service_partner_edit' and l.target = 'service_partners:' || p;
+    if c is null or not c @> array['phone', 'line_id', 'facebook', 'service', 'zones'] then bad := bad || ' [ไม่บันทึกประวัติ]'; end if;
+    if exists (select 1 from public.admin_log l where l.action = 'service_partner_edit' and l.detail::text like '%0822222220%') then bad := bad || ' [ประวัติเก็บเบอร์]'; end if;
+  exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[120] แอดมินแก้ข้อมูลพาร์ทเนอร์ได้ทุกช่อง · คนอื่นแก้ไม่ได้ · สถานะและความยินยอมไม่เปลี่ยน · ประวัติไม่เก็บเบอร์ ✓' else E'\n[120] แก้ข้อมูลพาร์ทเนอร์: FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
