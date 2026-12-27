@@ -49,17 +49,18 @@ describe('corsFor', () => {
   const allowed = parseOrigins(undefined);
 
   it('default list is the production site and localhost:3000', () => {
-    expect(allowed).toEqual(['https://horpak-beta.vercel.app', 'http://localhost:3000']);
+    expect(allowed).toEqual(['https://horsure.com', 'https://www.horsure.com', 'https://horpak-beta.vercel.app', 'http://localhost:3000']);
     expect(parseOrigins(' https://a.example , https://b.example ,')).toEqual(['https://a.example', 'https://b.example']);
   });
 
   it('listed origin gets its own value', () => {
     expect(corsFor('https://horpak-beta.vercel.app', allowed)['Access-Control-Allow-Origin']).toBe('https://horpak-beta.vercel.app');
+    expect(corsFor('https://horsure.com', allowed)['Access-Control-Allow-Origin']).toBe('https://horsure.com');
     expect(corsFor('http://localhost:3000', allowed)['Access-Control-Allow-Origin']).toBe('http://localhost:3000');
   });
 
   it('unlisted origin never gets an ACAO matching itself, and Vary: Origin is set', () => {
-    for (const o of ['https://evil.example', 'https://horpak-beta.vercel.app.evil.example', 'null', '', null]) {
+    for (const o of ['https://horsure.com.evil.example', 'https://evil.example', 'https://horpak-beta.vercel.app.evil.example', 'null', '', null]) {
       const h = corsFor(o, allowed);
       expect(h['Access-Control-Allow-Origin']).not.toBe(o);
       expect(h['Access-Control-Allow-Origin']).not.toBe('*');

@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SITE: https://horpak-beta.vercel.app # เปลี่ยนโดเมนแล้วแก้ตรงนี้
+      SITE: https://horsure.com # เปลี่ยนโดเมนแล้วแก้ตรงนี้
       TITLE: เว็บ HorSure มีปัญหา
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
