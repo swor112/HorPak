@@ -231,6 +231,7 @@ a.item{color:inherit;text-decoration:none}
 .amen-yn.yes{border-color:#1f9d55;background:color-mix(in srgb,#1f9d55 8%,var(--card))}
 .amen-yn.no{border-color:color-mix(in srgb,#d13c2f 50%,var(--line))}
 .amen-yn.no .nm{color:var(--mute)}
+.amen-yn.miss{border-color:#d13c2f;box-shadow:0 0 0 1px #d13c2f}
 .amen-mini{font-size:13px;color:var(--mute)}
 .desc{white-space:pre-line;margin:0;line-height:1.7;overflow-wrap:anywhere}
 .amen-filter{margin-top:10px}.amen-filter summary{cursor:pointer;font-weight:500;color:var(--mute)}

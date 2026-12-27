@@ -46,14 +46,14 @@ export function ContactWarn({ text, review = false }: { text: string; review?: b
 }
 
 /** ช่องข้อมูลโพสต์ที่ใช้ร่วมกันระหว่าง "ลงประกาศ" และ "แก้ไขประกาศ" */
-export default function PostFields({ v, onChange, rs, house = false, amenities = AMENITIES as Amenity[] }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; house?: boolean; amenities?: Amenity[] }) {
+export default function PostFields({ v, onChange, rs, house = false, amenities = AMENITIES as Amenity[], showMissing = false }: { v: PostFieldsValue; onChange: (v: PostFieldsValue) => void; rs: boolean; house?: boolean; amenities?: Amenity[]; /** กดส่งแล้วยังตอบไม่ครบ: เน้นข้อที่ยังไม่ได้ตอบ */ showMissing?: boolean }) {
   const { lang, t } = useT();
   const set = <K extends keyof PostFieldsValue>(k: K, val: PostFieldsValue[K]) => onChange({ ...v, [k]: val });
-  /** ✓ = มี, ✗ = ไม่มี, กดซ้ำ = ไม่ระบุ */
+  const left = amenitiesLeft(v, amenities);
+  /** ✓ = มี, ✗ = ไม่มี · ต้องตอบทุกข้อ กดสลับได้แต่ยกเลิกไม่ได้ */
   const mark = (key: string, has: boolean) => {
     const yes = v.amenities.filter((a) => a !== key), no = v.amenitiesNo.filter((a) => a !== key);
-    const cur = v.amenities.includes(key) ? true : v.amenitiesNo.includes(key) ? false : null;
-    if (cur !== has) (has ? yes : no).push(key);
+    (has ? yes : no).push(key);
     onChange({ ...v, amenities: yes, amenitiesNo: no });
   };
   const mapBad = v.mapUrl.trim() !== '' && !isGoogleMapsUrl(v.mapUrl.trim());
@@ -91,14 +91,15 @@ export default function PostFields({ v, onChange, rs, house = false, amenities =
             {Object.keys(GENDERS).map((k) => <option key={k} value={k}>{pick(lang, GENDER_L[k as Gender])}</option>)}
           </select>
         </>}
-        <label style={{ marginTop: 10 }}>{t('สิ่งอำนวยความสะดวก', 'Amenities')}</label>
-        <div className="note" style={{ margin: '0 0 4px' }}>{t('กด ✓ ถ้ามี · กด ✗ ถ้าไม่มี · กดซ้ำเพื่อยกเลิก', 'Tap ✓ if available, ✗ if not; tap again to clear')}</div>
+        <label style={{ marginTop: 10 }}>{t('สิ่งอำนวยความสะดวก', 'Amenities')} <em>*</em></label>
+        <div className="note" style={{ margin: '0 0 4px' }}>{t('ต้องตอบทุกข้อ · กด ✓ ถ้ามี · กด ✗ ถ้าไม่มี', 'Answer every item: ✓ if available, ✗ if not')} · <b>{t(`ตอบแล้ว ${amenities.length - left.length}/${amenities.length}`, `${amenities.length - left.length}/${amenities.length} answered`)}</b></div>
+        {showMissing && left.length > 0 && <div className="err" role="alert">{t(`เหลืออีก ${left.length} ข้อที่ยังไม่ได้ตอบ (กรอบแดง)`, `${left.length} left to answer (red outline)`)}</div>}
         <div className="amen-pick">
           {amenities.length === 0 && <span className="note">{t('ยังไม่มีรายการให้เลือก', 'Nothing to choose yet')}</span>}
           {amenities.map((a) => {
             const yes = v.amenities.includes(a.key), no = v.amenitiesNo.includes(a.key), name = amenEn(lang, a.key, a.label);
             return (
-              <div key={a.key} className={`amen-yn ${yes ? 'yes' : no ? 'no' : ''}`} role="group" aria-label={name}>
+              <div key={a.key} className={`amen-yn ${yes ? 'yes' : no ? 'no' : showMissing ? 'miss' : ''}`} role="group" aria-label={name}>
                 <span className="nm">{name}</span>
                 <button type="button" className="y" aria-pressed={yes} aria-label={t(`มี${name}`, `Has ${name}`)} onClick={() => mark(a.key, true)}>✓</button>
                 <button type="button" className="n" aria-pressed={no} aria-label={t(`ไม่มี${name}`, `No ${name}`)} onClick={() => mark(a.key, false)}>✗</button>
@@ -137,12 +138,21 @@ export const postFieldsToRow = (v: PostFieldsValue, rs: boolean) => ({
   description: v.description.trim() || null,
 });
 
-/** ตรวจช่องบังคับ คืนรายการที่ขาด */
-export const postFieldsMissing = (v: PostFieldsValue, lang: Lang = 'th') => {
+/** สิ่งอำนวยความสะดวกที่ยังไม่ได้ตอบว่ามีหรือไม่มี */
+export const amenitiesLeft = (v: PostFieldsValue, amenities: readonly Amenity[]) =>
+  amenities.filter((a) => !v.amenities.includes(a.key) && !v.amenitiesNo.includes(a.key));
+
+/** เลื่อนไปข้อแรกที่ยังไม่ได้ตอบ (เรียกหลังตั้ง showMissing) */
+export const scrollToMissingAmenity = () => setTimeout(() => document.querySelector('.amen-yn.miss')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+
+/** ตรวจช่องบังคับ คืนรายการที่ขาด · amenities = รายการที่ต้องตอบให้ครบทุกข้อ */
+export const postFieldsMissing = (v: PostFieldsValue, lang: Lang, amenities: readonly Amenity[]) => {
   const t = tr(lang);
   const miss: string[] = [];
   if (!v.dorm.trim()) miss.push(t('ชื่อหอพัก', 'dorm name'));
   if (v.water === '' || v.elec === '') miss.push(t('ค่าน้ำ/ค่าไฟ', 'water/electricity rates'));
   if (v.mapUrl.trim() && !isGoogleMapsUrl(v.mapUrl.trim())) miss.push(t('ลิงก์ Google Maps ให้ถูกต้อง', 'a valid Google Maps link'));
+  const left = amenitiesLeft(v, amenities).length;
+  if (left) miss.push(t(`สิ่งอำนวยความสะดวกอีก ${left} ข้อ (กด ✓ มี หรือ ✗ ไม่มี)`, `${left} amenities (tap ✓ or ✗)`));
   return miss;
 };

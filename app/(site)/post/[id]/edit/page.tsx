@@ -9,7 +9,7 @@ import { refreshListings } from '@/lib/refresh-cache';
 import { errText, must, photoUrl, rowId, type Post, type Room } from '@/lib/db';
 import type { AreaKey } from '@/lib/config';
 import type { Gender } from '@/lib/amenities';
-import PostFields, { postFieldsMissing, postFieldsToRow, type PostFieldsValue } from '@/components/site/PostFields';
+import PostFields, { amenitiesLeft, postFieldsMissing, postFieldsToRow, scrollToMissingAmenity, type PostFieldsValue } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import ConfirmNotice from '@/components/site/ConfirmNotice';
@@ -37,6 +37,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const [newPhotos, setNewPhotos] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [tried, setTried] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [confirmDays, setConfirmDays] = useState<number | undefined>(undefined);
@@ -98,8 +99,12 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang, post.kind === 'house')];
+    // แอดมินแก้ประกาศคนอื่น ไม่รู้ว่าที่พักมีอะไรบ้าง จึงไม่บังคับ
+    const required = isAdmin ? [] : amenities;
+    const miss = [...postFieldsMissing(f, lang, required), ...roomsMissing(rooms, rs, lang, post.kind === 'house')];
     if (photos.length + newPhotos.length === 0) miss.push(tx('รูปห้องอย่างน้อย 1 รูป', 'at least 1 room photo'));
+    setTried(true);
+    if (miss.length === 1 && amenitiesLeft(f, required).length) scrollToMissingAmenity();
     if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
     setBusy(true);
     // ตรวจว่าเป็นรูปจริงและวาดใหม่ก่อนบันทึกอะไร
@@ -167,7 +172,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
       <h1>{post.dorm_name}</h1>
       {isAdmin && <div className="alert lock-a">{tx('กำลังแก้ประกาศของคนอื่นในฐานะแอดมิน กดบันทึกแล้วมีผลทันที', 'Editing someone else\'s listing as admin. Changes apply as soon as you save.')}</div>}
       <form onSubmit={save} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} house={post.kind === 'house'} amenities={amenities} />
+        <PostFields v={f} onChange={setF} rs={rs} house={post.kind === 'house'} amenities={amenities} showMissing={tried && !isAdmin} />
         <div className="sec"><h3><span>3</span>{tx('ห้อง', 'Rooms')}</h3><div className="in">
           <RoomRows rooms={rooms} onChange={setRooms} rs={rs} house={post.kind === 'house'} />
         </div></div>

@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { currentUser } from '@/lib/supabase/current-user';
 import { refreshListings } from '@/lib/refresh-cache';
 import { baht, errText, must, pct, type Settings } from '@/lib/db';
-import PostFields, { emptyPostFields, postFieldsMissing, postFieldsToRow } from '@/components/site/PostFields';
+import PostFields, { emptyPostFields, amenitiesLeft, postFieldsMissing, postFieldsToRow, scrollToMissingAmenity } from '@/components/site/PostFields';
 import type { Amenity } from '@/lib/amenities';
 import RoomRows, { blankRoom, roomToRow, roomsMissing, type RoomIn } from '@/components/site/RoomRows';
 import ConfirmNotice from '@/components/site/ConfirmNotice';
@@ -38,6 +38,7 @@ function PostForm() {
   const [real, setReal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [tried, setTried] = useState(false);
 
   const first = useFirstLoad(async () => {
     const user = await currentUser(sb);
@@ -99,11 +100,14 @@ function PostForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const miss = [...postFieldsMissing(f, lang), ...roomsMissing(rooms, rs, lang, kind === 'house')];
+    const miss = [...postFieldsMissing(f, lang, amenities), ...roomsMissing(rooms, rs, lang, kind === 'house')];
     if (rs && !end) miss.push(tx('วันสิ้นสุดสัญญา', 'lease end date'));
     if (rs && !consent) miss.push(tx('ความยินยอมจากหอพัก', 'dorm consent'));
     if (!photos.length) miss.push(tx('รูปห้อง', 'room photos'));
     if (!real) miss.push(tx('การยืนยันข้อมูล', 'confirmation that the info is real'));
+    setTried(true);
+    // ขาดแค่สิ่งอำนวยความสะดวก: พาไปที่ข้อนั้นเลย
+    if (miss.length === 1 && amenitiesLeft(f, amenities).length) scrollToMissingAmenity();
     if (miss.length) return setErr(tx('ยังขาด: ', 'Missing: ') + miss.join(', '));
 
     setBusy(true);
@@ -146,7 +150,7 @@ function PostForm() {
       <h1>{rs ? tx('ลงประกาศขายต่อสัญญา', 'Post a lease resale') : kind === 'house' ? tx('ลงประกาศบ้านเช่า', 'Post a house for rent') : tx('ลงประกาศหอพัก', 'Post a dorm')}</h1>
       <p className="note" style={{ marginBottom: 14 }}>{tx('เลือกผิดแบบ?', 'Wrong type?')} <button type="button" className="linkbtn" onClick={() => setKind(null)}>{tx('เปลี่ยน', 'Change')}</button></p>
       <form onSubmit={submit} noValidate>
-        <PostFields v={f} onChange={setF} rs={rs} house={kind === 'house'} amenities={amenities} />
+        <PostFields v={f} onChange={setF} rs={rs} house={kind === 'house'} amenities={amenities} showMissing={tried} />
 
         <div className="sec"><h3><span>3</span>{rs ? tx('ห้องและสัญญา', 'Room & lease') : tx(`ห้อง (${rooms.length})`, `Rooms (${rooms.length})`)}</h3><div className="in">
           {!rs && <p className="note" style={{ marginTop: 0 }}>{tx('มีคนจองห้องไหน ระบบกันไว้เฉพาะห้องนั้น ห้องอื่นยังจองได้ตามปกติ', 'When a room is booked, only that room is held; the others stay bookable.')}</p>}
