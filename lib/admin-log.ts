@@ -26,7 +26,7 @@ export const ADMIN_ACTIONS: Record<string, string> = {
   service_partner_approve: 'อนุมัติพาร์ทเนอร์', service_partner_reject: 'ไม่อนุมัติพาร์ทเนอร์',
   service_partner_hide: 'ซ่อนพาร์ทเนอร์', service_partner_show: 'เปิดแสดงพาร์ทเนอร์',
   service_partner_save: 'บันทึกข้อมูลพาร์ทเนอร์', service_partner_delete: 'ลบพาร์ทเนอร์',
-  service_partner_edit: 'แก้ข้อมูลพาร์ทเนอร์', service_partner_price: 'แก้ราคาพาร์ทเนอร์', service_partner_photo_remove: 'เอารูปพาร์ทเนอร์ออก',
+  service_partner_edit: 'แก้ข้อมูลพาร์ทเนอร์', service_partner_price: 'แก้ราคาพาร์ทเนอร์', service_partner_photo_add: 'เพิ่มรูปพาร์ทเนอร์', service_partner_photo_remove: 'เอารูปพาร์ทเนอร์ออก',
   // ตั้งค่าเว็บ
   settings_update: 'แก้ตั้งค่าระบบ', theme_update: 'แก้หน้าตาเว็บ', page_update: 'แก้หน้านโยบาย/เงื่อนไข',
   amenity_save: 'บันทึกสิ่งอำนวยความสะดวก', amenity_delete: 'ลบสิ่งอำนวยความสะดวก',

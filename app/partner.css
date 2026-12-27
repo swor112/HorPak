@@ -262,6 +262,29 @@
 .pp-w .pp-img {
   aspect-ratio: 1;
 }
+/* ปุ่มเพิ่ม/เปลี่ยนรูป (แอดมินและเจ้าของร้าน) */
+.pp-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pp-add {
+  position: relative;
+  flex: 1 1 180px;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  cursor: pointer;
+}
+.pp-add.off {
+  opacity: 0.55;
+  cursor: default;
+}
+.pp-add:focus-within {
+  outline: 2px solid var(--p);
+  outline-offset: 2px;
+}
 
 /* ===== 5. แอนิเมชันหน้าบริการเสริม ===== */
 

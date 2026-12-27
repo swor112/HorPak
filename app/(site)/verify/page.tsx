@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { currentUser } from '@/lib/supabase/current-user';
 import { errText, must } from '@/lib/db';
-import { NotImageError, VERIFY_MAX_BYTES, fmtSize, shrinkImage, sniffFile } from '@/lib/image';
+import { VERIFY_MAX_BYTES, fmtSize, imageErrText, shrinkImage, sniffFile } from '@/lib/image';
 import { useT } from '@/components/site/LangProvider';
 import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { fixed } from '@/lib/i18n';
@@ -16,7 +16,7 @@ type Profile = { id: string; verify_status: string; verify_reason: string | null
 
 /** ช่องเลือกไฟล์: ย่อรูปให้ไม่เกิน 200 KB ทันทีที่เลือก แล้วแสดงขนาดที่จะส่ง */
 function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: string; file: File | null; onFile: (f: File | null) => void; pdf?: boolean }) {
-  const { t } = useT();
+  const { lang, t } = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const pick = async (f: File | undefined) => {
@@ -24,21 +24,22 @@ function FilePick({ id, accept, file, onFile, pdf }: { id: string; accept: strin
     onFile(null);
     if (!f) return;
     // ตรวจชนิดจากหัวไฟล์จริง ไม่เชื่อนามสกุล
-    const kind = await sniffFile(f);
+    const kind = await sniffFile(f).catch(() => 'unread' as const);
     if (kind === 'pdf' && pdf) {
       if (f.size > VERIFY_MAX_BYTES) return setErr(t(`ไฟล์ PDF ใหญ่ ${fmtSize(f.size)} เกิน 2 MB · ถ่ายเป็นรูปแทน ระบบจะย่อให้เอง`, `This PDF is ${fmtSize(f.size)}, over 2 MB · take a photo instead and we will shrink it`));
       return onFile(new File([f], 'doc.pdf', { type: 'application/pdf' }));
     }
-    if (kind !== 'jpeg' && kind !== 'png' && kind !== 'webp') {
+    // อ่านหัวไฟล์ไม่ได้ → ให้ shrinkImage ลองอ่านซ้ำเอง
+    if (kind !== 'jpeg' && kind !== 'png' && kind !== 'webp' && kind !== 'unread') {
       return setErr(pdf ? t('ไฟล์นี้ไม่ใช่รูปหรือ PDF เลือกไฟล์ JPG, PNG, WebP หรือ PDF', 'This is not an image or PDF. Choose a JPG, PNG, WebP or PDF file.') : t('ไฟล์นี้ไม่ใช่รูปภาพ เลือกรูป JPG, PNG หรือ WebP', 'This is not an image. Choose a JPG, PNG or WebP photo.'));
     }
     setBusy(true);
-    try { onFile(await shrinkImage(f)); } catch (e) { setErr(e instanceof NotImageError ? t('อ่านรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'Could not read this image. Try another one.') : t('ย่อรูปให้ไม่เกิน 200 KB ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น', 'Could not shrink it under 200 KB. Retake or choose another image.')); } finally { setBusy(false); }
+    try { onFile(await shrinkImage(f)); } catch (e) { setErr(imageErrText(e, lang)); } finally { setBusy(false); }
   };
   return (
     <>
-      <input id={id} type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0])} />
-      <p className="note">{busy ? t('กำลังย่อรูป...', 'Shrinking image...') : file ? t(`พร้อมส่ง · ${fmtSize(file.size)}`, `Ready · ${fmtSize(file.size)}`) : pdf ? t('รูปไม่เกิน 200 KB หรือ PDF ไม่เกิน 2 MB · รูปที่ใหญ่กว่านี้ระบบย่อให้อัตโนมัติ', 'Images up to 200 KB or PDF up to 2 MB · larger images are shrunk automatically') : t('รูปไม่เกิน 200 KB · ถ้าใหญ่กว่านี้ระบบย่อให้อัตโนมัติ ตัวหนังสือบนบัตรยังอ่านชัด', 'Images up to 200 KB · larger ones are shrunk automatically and the ID text stays readable')}</p>
+      <input id={id} type="file" accept={accept} disabled={busy} onClick={(e) => { e.currentTarget.value = ''; /* เลือกรูปเดิมซ้ำได้ */ }} onChange={(e) => pick(e.target.files?.[0])} />
+      <p className="note">{busy ? t('กำลังย่อรูป...', 'Shrinking image...') : file ? t(`พร้อมส่ง · ${fmtSize(file.size)}`, `Ready · ${fmtSize(file.size)}`) : pdf ? t('รูปขนาดเท่าไรก็ได้ ระบบย่อให้อัตโนมัติ · PDF ไม่เกิน 2 MB', 'Any photo size, we shrink it for you · PDF up to 2 MB') : t('เลือกรูปขนาดเท่าไรก็ได้ ระบบย่อให้อัตโนมัติ', 'Any photo size works. We shrink it for you.')}</p>
       {err && <div className="err">{err}</div>}
     </>
   );

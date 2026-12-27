@@ -2454,5 +2454,83 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[120] แอดมินแก้ข้อมูลพาร์ทเนอร์ได้ทุกช่อง · คนอื่นแก้ไม่ได้ · สถานะและความยินยอมไม่เปลี่ยน · ประวัติไม่เก็บเบอร์ ✓' else E'\n[120] แก้ข้อมูลพาร์ทเนอร์: FAIL' || bad end;
 
+  -- [121] แก้รูปพาร์ทเนอร์ (20261227000004): เจ้าของแก้ร้านตัวเองได้แม้ปิดรับสมัคร · คนอื่น/ถูกระงับ/ใบสมัครไม่ผ่าน แก้ไม่ได้ · แอดมินเพิ่มให้ได้
+  bad := '';
+  declare u121 uuid := gen_random_uuid(); v121 uuid := gen_random_uuid(); p bigint; f text[]; g text; old text; k int; r public.service_partners;
+    as_adm text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'', ''aal'', ''aal2'')::text, true)';
+  begin
+    insert into auth.users (id, email) values (u121, 'pp121@example.test'), (v121, 'pq121@example.test');
+    update public.profiles set terms_accepted_at = now(), birth_date = '2000-01-01' where id in (u121, v121);
+    update public.app_settings set partner_signup_open = true, partner_services_closed = '{}', partner_zones_closed = '{}';
+    f := array(select u121 || '/partner-1734567890121-' || x || '.jpg' from generate_series(0, 7) x);
+    g := v121 || '/partner-1734567890121-0.jpg';
+    execute format(as_user, v121); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) values ('room-photos', g, v121);
+    execute 'reset role'; execute format(as_user, u121); execute 'set local role authenticated';
+    p := public.apply_service_partner('clean', 'แก้รูป', null, null, array['ขามเรียง'], '0811111121', null, true);
+    execute 'reset role';
+    update public.app_settings set partner_signup_open = false;
+    -- ปิดรับสมัคร: คนไม่มีร้านอัปโหลดไม่ได้ เจ้าของร้านอัปโหลดได้
+    execute format(as_user, v121); execute 'set local role authenticated';
+    begin insert into storage.objects (bucket_id, name, owner) values ('room-photos', v121 || '/partner-1734567890121-1.jpg', v121); bad := bad || ' [ปิดรับสมัครแล้วคนไม่มีร้านอัปโหลดได้]';
+    exception when others then null; end;
+    execute 'reset role'; execute format(as_user, u121); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) select 'room-photos', x, u121 from unnest(f) x;
+    execute 'reset role';
+    update public.profiles set verify_status = 'approved', verified_name = 'ทดสอบ 121' where id = u121;
+    update public.service_partners set review_status = 'approved', active = true where id = p;
+    execute format(as_user, u121); execute 'set local role authenticated';
+    if public.add_partner_photo(p, 'shop', f[1]) is not null then bad := bad || ' [รูปแรกคืนรูปเดิม]'; end if;
+    old := public.add_partner_photo(p, 'shop', f[2]);
+    if old is distinct from f[1] then bad := bad || ' [เปลี่ยนหน้าร้านไม่คืนรูปเดิม]'; end if;
+    delete from storage.objects where bucket_id = 'room-photos' and name = f[1]; get diagnostics k = row_count;
+    if k <> 1 then bad := bad || ' [ลบไฟล์รูปเดิมไม่ได้]'; end if;
+    for i in 3..6 loop perform public.add_partner_photo(p, 'work', f[i]); end loop;
+    begin perform public.add_partner_photo(p, 'work', f[7]); bad := bad || ' [ผลงาน 5 รูปได้]';
+    exception when others then if sqlerrm not like 'ใส่รูปผลงานได้ไม่เกิน 4%' then bad := bad || ' [5 รูป: ' || sqlerrm || ']'; end if; end;
+    foreach old in array array[f[3], f[1], g] loop -- ใช้อยู่แล้ว · ไม่มีไฟล์ · รูปคนอื่น
+      begin perform public.add_partner_photo(p, 'shop', old); bad := bad || ' [รูปไม่ถูกต้องผ่าน: ' || old || ']';
+      exception when others then if sqlerrm not like 'รูปไม่ถูกต้อง%' then bad := bad || ' [รูป: ' || sqlerrm || ']'; end if; end;
+    end loop;
+    perform public.remove_my_partner_photo(p, f[3]);
+    if (select cardinality(m.work_photos) from public.my_service_partners() m where m.id = p) <> 3 then bad := bad || ' [เจ้าของไม่เห็นรูปล่าสุด]'; end if;
+    -- คนอื่น
+    execute 'reset role'; execute format(as_user, v121); execute 'set local role authenticated';
+    begin perform public.add_partner_photo(p, 'work', f[7]); bad := bad || ' [คนอื่นเพิ่มรูปได้]';
+    exception when others then if sqlerrm not like 'ไม่พบร้านนี้%' then bad := bad || ' [คนอื่น: ' || sqlerrm || ']'; end if; end;
+    begin perform public.remove_my_partner_photo(p, f[4]); bad := bad || ' [คนอื่นลบรูปได้]';
+    exception when others then if sqlerrm not like 'ไม่พบรูปนี้%' then bad := bad || ' [คนอื่นลบ: ' || sqlerrm || ']'; end if; end;
+    execute 'reset role';
+    if has_function_privilege('anon', 'public.add_partner_photo(bigint,text,text)', 'execute') or has_function_privilege('anon', 'public.remove_my_partner_photo(bigint,text)', 'execute')
+      or has_function_privilege('anon', 'public.my_service_partners()', 'execute') or has_function_privilege('anon', 'public.admin_service_partner_accounts()', 'execute') then bad := bad || ' [anon เรียกได้]'; end if;
+    -- แอดมินเพิ่มรูปให้ (ไฟล์อยู่ในโฟลเดอร์เจ้าของ) มีประวัติ และไม่นับเป็นเจ้าของแก้
+    update public.service_partners set photos_changed_at = '2026-01-01' where id = p;
+    execute format(as_adm, a); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) values ('room-photos', u121 || '/partner-1734567899121-0.jpg', a);
+    perform public.add_partner_photo(p, 'work', u121 || '/partner-1734567899121-0.jpg');
+    if (select q.photos_changed_at from public.admin_service_partner_accounts() q where q.id = p) is distinct from '2026-01-01'::timestamptz then bad := bad || ' [แอดมินแก้แล้วนับเป็นเจ้าของ]'; end if;
+    execute 'reset role';
+    if not exists (select 1 from public.admin_log l where l.action = 'service_partner_photo_add' and l.target = 'service_partners:' || p) then bad := bad || ' [ไม่บันทึกประวัติแอดมิน]'; end if;
+    select * into r from public.service_partners where id = p;
+    if r.shop_photo is distinct from f[2] or r.work_photos is distinct from f[4:6] || (u121 || '/partner-1734567899121-0.jpg') then bad := bad || ' [รูปไม่ตรง]'; end if;
+    if not r.active or r.review_status <> 'approved' then bad := bad || ' [สถานะเปลี่ยน]'; end if;
+    -- ไม่ผ่าน / ถูกระงับ
+    update public.service_partners set review_status = 'rejected', active = false where id = p;
+    execute format(as_user, u121); execute 'set local role authenticated';
+    begin perform public.add_partner_photo(p, 'shop', f[7]); bad := bad || ' [ใบสมัครไม่ผ่านแก้ได้]';
+    exception when others then if sqlerrm not like 'ใบสมัครนี้ไม่ผ่าน%' then bad := bad || ' [ไม่ผ่าน: ' || sqlerrm || ']'; end if; end;
+    execute 'reset role';
+    update public.service_partners set review_status = 'approved' where id = p;
+    update public.profiles set banned_at = now() where id = u121;
+    execute format(as_user, u121); execute 'set local role authenticated';
+    begin perform public.add_partner_photo(p, 'shop', f[7]); bad := bad || ' [ถูกระงับเพิ่มได้]';
+    exception when others then if sqlerrm not like 'บัญชีถูกระงับ%' then bad := bad || ' [ระงับ: ' || sqlerrm || ']'; end if; end;
+    begin perform public.remove_my_partner_photo(p, f[2]); bad := bad || ' [ถูกระงับลบได้]';
+    exception when others then if sqlerrm not like 'บัญชีถูกระงับ%' then bad := bad || ' [ระงับลบ: ' || sqlerrm || ']'; end if; end;
+    execute 'reset role';
+  exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[121] แก้รูปพาร์ทเนอร์: เจ้าของแก้ร้านตัวเองได้ คนอื่น/ถูกระงับ/ไม่ผ่าน แก้ไม่ได้ · แอดมินเพิ่มให้ได้ มีประวัติ ✓' else E'\n[121] FAIL แก้รูปพาร์ทเนอร์' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
