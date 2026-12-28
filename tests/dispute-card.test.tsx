@@ -47,4 +47,9 @@ describe('การ์ดข้อพิพาทของแอดมิน', (
     const t = await show({ ...base, payments: null, opened_by: null }, null);
     expect(t).toContain('ไม่พบรายการชำระ'); expect(t).toContain('บัญชีถูกลบแล้ว');
   });
+  it('ขอเงินคืน: เห็นบัญชีรับเงินคืน · ไม่มีเลขให้ถามทางแชต', async () => {
+    const t = await show({ ...base, kind: 'refund', refund_bank: 'kbank', refund_account: '1234567890', refund_name: 'เอ บี' });
+    expect(t).toContain('กสิกรไทย 1234567890'); expect(t).toContain('ชื่อบัญชี เอ บี');
+    expect(await show({ ...base, kind: 'refund' })).toContain('ถามทางแชตได้');
+  });
 });

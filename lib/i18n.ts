@@ -73,6 +73,25 @@ export const RSTATUS_EN = { open: 'Pending review', actioned: 'Hidden', dismisse
 export const DISPUTE_EN = {
   refund: 'Refund request', no_contact: 'Paid but cannot reach the other party', scam: 'Scammed / dishonest party', wrong_info: 'Room does not match listing', other: 'Other',
 } as const;
+export const REFUND_BANK_EN: Record<string, string> = {
+  promptpay: 'PromptPay',
+  kbank: 'Kasikornbank (KBank)',
+  scb: 'Siam Commercial Bank (SCB)',
+  ktb: 'Krungthai Bank',
+  bbl: 'Bangkok Bank',
+  gsb: 'Government Savings Bank',
+  bay: 'Krungsri (BAY)',
+  ttb: 'ttb',
+  baac: 'BAAC',
+  ghb: 'GH Bank',
+  uob: 'UOB',
+  cimb: 'CIMB Thai',
+  kkp: 'Kiatnakin Phatra',
+  tisco: 'TISCO',
+  lhb: 'LH Bank',
+  ibank: 'Islamic Bank of Thailand',
+  tcrb: 'Thai Credit Bank',
+};
 export const REFUND_REASON_EN = {
   room_taken: 'Room already taken / owner says it is not available', no_contact_owner: 'Cannot reach the owner',
   not_as_listed: 'Room does not match the photos or listing', price_mismatch: 'Actual price differs from the listing',

@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import type { KINDS } from '@/lib/config';
 import { baht, fmtTime } from '@/lib/db';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, isRefundReason } from '@/lib/moderation';
+import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_BANKS, REFUND_REASONS, isRefundBank, isRefundReason } from '@/lib/moderation';
 import { DisputeActions } from './Cases';
 import SecureFile from './SecureFile';
 
 type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
   requests: { nickname: string; discount_code: string | null; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
-export type AdminDispute = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; opened_by: string | null; created_at: string; payments: Pay | null };
+export type AdminDispute = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; refund_bank?: string | null; refund_account?: string | null; refund_name?: string | null; opened_by: string | null; created_at: string; payments: Pay | null };
 type Who = { nickname: string | null; verified_name: string | null; phone: string | null; line_id: string | null };
 
 /** ข้อพิพาท 1 เรื่องในหน้าแอดมิน */
@@ -36,6 +36,9 @@ export default function DisputeCard({ d, who }: { d: AdminDispute; who: Who | nu
           <dt>ชำระเมื่อ</dt><dd>{fmtTime(pay.reviewed_at)}</dd>
           <dt>เลขสลิปลูกค้า</dt><dd>{pay.ref}</dd>
         </> : <><dt>การชำระ</dt><dd>ไม่พบรายการชำระ</dd></>}
+        {d.kind === 'refund' && <><dt>โอนคืนเข้า</dt><dd>{d.refund_account
+          ? <>{isRefundBank(d.refund_bank) ? REFUND_BANKS[d.refund_bank] : d.refund_bank} <b className="dsp-acc">{d.refund_account}</b><br />ชื่อบัญชี {d.refund_name}</>
+          : active ? 'ลูกค้ายังไม่ได้ให้เลขบัญชี ถามทางแชตได้' : 'ไม่มีข้อมูล หรือลบแล้วตามกำหนด'}</dd></>}
         {d.refund_ref && <><dt>เลขอ้างอิงคืนเงิน</dt><dd>{d.refund_ref}</dd></>}
         {d.admin_note && <><dt>บันทึกทีมงาน</dt><dd>{d.admin_note}</dd></>}
       </dl>

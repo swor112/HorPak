@@ -2573,5 +2573,38 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[122] แนบรูปในแชต: เฉพาะไฟล์ตัวเองที่อัปโหลดแล้ว คนอื่นเปิดไม่ได้ แอดมินต้องบันทึกก่อน ไม่เกิน 50 รูป ครบ 180 วันลบ ✓' else E'\n[122] FAIL' || bad end;
 
+  -- [123] บัญชีรับเงินคืน: เลขผิด/ธนาคารแปลก/ไม่มีชื่อไม่ผ่าน · ตัดขีดให้ · คนอื่นอ่านไม่ได้ · ครบ 180 วันหลังปิดเรื่องหรือบัญชีถูกลบ เลขหายไป
+  bad := '';
+  declare u123 uuid := gen_random_uuid(); v123 uuid := gen_random_uuid(); pp bigint; dd bigint; j jsonb; d public.disputes; k int;
+  begin
+    insert into auth.users (id, email, aud, role) values (u123, 't-u123@example.test', 'authenticated', 'authenticated'), (v123, 't-v123@example.test', 'authenticated', 'authenticated');
+    insert into public.payments (payer_id, kind, amount, ref, slip_path, status, reviewed_at) values (u123, 'booking_fee', 90, 'x123', u123 || '/s123.jpg', 'approved', now()) returning id into pp;
+    execute format(as_user, u123); execute 'set local role authenticated';
+    foreach j in array array['{"bank":"xx","account":"1234567890","name":"เอ บี"}', '{"bank":"kbank","account":"12345","name":"เอ บี"}', '{"bank":"promptpay","account":"1234567890","name":"เอ บี"}',
+      '{"bank":"kbank","account":"12345678ab","name":"เอ บี"}', '{"bank":"kbank","account":"1234567890","name":" "}', '{}']::jsonb[] loop
+      begin perform public.open_dispute(pp, 'refund', '', 'room_taken', j); bad := bad || ' [ผ่าน: ' || j::text || ']'; exit;
+      exception when others then if sqlstate <> 'P0001' then bad := bad || ' [' || sqlerrm || ']'; end if; end;
+    end loop;
+    dd := public.open_dispute(pp, 'refund', '', 'room_taken', '{"bank":"kbank","account":"123-4 56789-0","name":" เอ บี "}');
+    select * into d from public.disputes where id = dd;
+    if (d.refund_bank, d.refund_account, d.refund_name) is distinct from ('kbank'::text, '1234567890'::text, 'เอ บี'::text) then bad := bad || ' [เก็บไม่ตรง]'; end if;
+    execute 'reset role'; execute format(as_user, v123); execute 'set local role authenticated';
+    select count(*) into k from public.disputes where id = dd; if k <> 0 then bad := bad || ' [คนอื่นอ่านได้]'; end if;
+    execute 'reset role';
+    if has_function_privilege('anon', 'public.open_dispute(bigint,text,text,text,jsonb)', 'execute') then bad := bad || ' [anon เรียกได้]'; end if;
+    update public.disputes set status = 'closed', resolved_at = now() - interval '179 days' where id = dd;
+    perform public.pdpa_mark_purged('[]');
+    if (select refund_account from public.disputes where id = dd) is null then bad := bad || ' [ลบก่อนกำหนด]'; end if;
+    update public.disputes set resolved_at = now() - interval '181 days' where id = dd;
+    perform public.pdpa_mark_purged('[]');
+    if (select num_nonnulls(refund_bank, refund_account, refund_name) from public.disputes where id = dd) <> 0 then bad := bad || ' [ครบกำหนดไม่ลบ]'; end if;
+    update public.disputes set refund_bank = 'kbank', refund_account = '1234567890', refund_name = 'เอ บี' where id = dd;
+    delete from auth.users where id = u123;
+    select * into d from public.disputes where id = dd;
+    if d.id is null or d.opened_by is not null or d.refund_account is not null or d.refund_name is not null then bad := bad || ' [ลบบัญชีแล้วเลขยังอยู่]'; end if;
+  exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[123] บัญชีรับเงินคืน: ตรวจเลขและชื่อ คนอื่นอ่านไม่ได้ ลบเมื่อครบ 180 วันหรือบัญชีถูกลบ ✓' else E'\n[123] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
