@@ -6,7 +6,7 @@ import { corsFor, parseOrigins } from '../_shared/guards.ts';
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-const BUCKETS = ['room-photos', 'id-verification', 'slips'];
+const BUCKETS = ['room-photos', 'id-verification', 'slips', 'chat-files'];
 // CORS: ตอบเฉพาะโดเมนเว็บของเรา (ตั้ง secret ALLOWED_ORIGINS คั่นด้วย , ถ้าเพิ่มโดเมนใหม่)
 // ตัวตั้งเวลา (purge) เรียกจากเซิร์ฟเวอร์ ไม่มี Origin จึงไม่กระทบ
 const ORIGINS = parseOrigins(Deno.env.get('ALLOWED_ORIGINS'));

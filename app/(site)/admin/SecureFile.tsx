@@ -9,7 +9,7 @@ import { errText } from '@/lib/db';
  * (storage policy ไม่ยอมให้สร้างลิงก์ถ้ายังไม่ได้บันทึก)
  */
 export default function SecureFile({ bucket, path, label, purpose }:
-  { bucket: 'id-verification' | 'slips'; path: string | null; label: string; purpose: string }) {
+  { bucket: 'id-verification' | 'slips' | 'chat-files'; path: string | null; label: string; purpose: string }) {
   const sb = useMemo(() => createClient(), []);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,9 @@ export default function SecureFile({ bucket, path, label, purpose }:
     if (isPdf) window.open(data.signedUrl, '_blank', 'noopener');
   };
 
-  if (url && !isPdf) return (
+  // แท็บเล็ต/มือถือบล็อกหน้าต่างที่เปิดเองได้ จึงมีลิงก์ให้แตะด้วย
+  if (url && isPdf) return <a className="btn sec" href={url} target="_blank" rel="noopener noreferrer">เปิด{label}</a>;
+  if (url) return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="sfile">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt={label} />

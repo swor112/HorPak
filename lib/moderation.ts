@@ -54,6 +54,38 @@ export const REFUND_REASONS = {
 export type RefundReason = keyof typeof REFUND_REASONS;
 export const isRefundReason = (v: unknown): v is RefundReason => typeof v === 'string' && Object.hasOwn(REFUND_REASONS, v);
 
+/** ช่องทางรับเงินคืน (key ตรงกับ disputes_refund_bank_check ในฐานข้อมูล) */
+export const REFUND_BANKS = {
+  promptpay: 'พร้อมเพย์',
+  kbank: 'กสิกรไทย',
+  scb: 'ไทยพาณิชย์',
+  ktb: 'กรุงไทย',
+  bbl: 'กรุงเทพ',
+  gsb: 'ออมสิน',
+  bay: 'กรุงศรีอยุธยา',
+  ttb: 'ทีทีบี (ttb)',
+  baac: 'ธ.ก.ส.',
+  ghb: 'ธอส.',
+  uob: 'ยูโอบี',
+  cimb: 'ซีไอเอ็มบี ไทย',
+  kkp: 'เกียรตินาคินภัทร',
+  tisco: 'ทิสโก้',
+  lhb: 'แลนด์ แอนด์ เฮ้าส์',
+  ibank: 'อิสลามแห่งประเทศไทย',
+  tcrb: 'ไทยเครดิต',
+} as const;
+export type RefundBank = keyof typeof REFUND_BANKS;
+export const isRefundBank = (v: unknown): v is RefundBank => typeof v === 'string' && Object.hasOwn(REFUND_BANKS, v);
+/** เก็บเฉพาะตัวเลข (ผู้ใช้พิมพ์ขีดหรือเว้นวรรคมาได้) */
+export const accountDigits = (v: string) => v.replace(/[\s-]/g, '');
+/** ตรวจบัญชีรับเงินคืน (ฐานข้อมูลตรวจซ้ำใน open_dispute) · null = ผ่าน */
+export function refundAccountError(bank: string, account: string, name: string): 'bank' | 'account' | 'name' | null {
+  if (!isRefundBank(bank)) return 'bank';
+  if (!(bank === 'promptpay' ? /^(0[0-9]{9}|[0-9]{13})$/ : /^[0-9]{10,15}$/).test(accountDigits(account))) return 'account';
+  const n = name.trim();
+  return n.length >= 2 && n.length <= 100 ? null : 'name';
+}
+
 /** ตรวจฟอร์มขอเงินคืน/แจ้งปัญหา ก่อนส่ง (ฐานข้อมูลตรวจซ้ำใน open_dispute) · คืน null = ผ่าน */
 export function disputeFormError(kind: DisputeKind, reason: RefundReason | '', detail: string): 'reason' | 'other' | 'detail' | null {
   const body = detail.trim();

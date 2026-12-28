@@ -20,9 +20,10 @@ import ServiceAdmin, { type IdProof, type PartnerAccount } from './ServiceAdmin'
 import { DEFAULT_CATEGORIES, catName, catOf, ownerOk, type ServiceCategory } from '@/lib/services';
 import { bookingCodeTerm } from '@/lib/bookings';
 import { getServiceCategoriesSafe } from '@/lib/public-cache';
-import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
+import { AdminProfileEdit, DeleteVerifyFile, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
-import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_REASONS, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, ROOM_ACTOR, hoursAfter, isRefundReason, roomLogReason, type RoomLog } from '@/lib/moderation';
+import DisputeCard, { type AdminDispute } from './DisputeCard';
+import { PAY_KIND, REPORT_REASONS, RETENTION, REVIEW_REPORT_REASONS, ROOM_ACTOR, hoursAfter, roomLogReason, type RoomLog } from '@/lib/moderation';
 import ThemeForm from './ThemeForm';
 import Icon, { type IconName } from '@/components/site/Icon';
 import PolicyForm from './PolicyForm';
@@ -397,10 +398,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .select('*,payments(id,kind,amount,ref,slip_path,slip_purged_at,refunded_amount,reviewed_at,post_id,request_id,requests(nickname,discount_code,room_id,rooms(room_no,posts(id,kind,dorm_name,poster_name))))')
       .order('created_at', { ascending: !all }).limit(100);
     if (!all) q = q.in('status', ['open', 'investigating']);
-    type P = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
-      requests: { nickname: string; discount_code: string | null; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
-    type D = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; opened_by: string | null; created_at: string; payments: P | null };
-    const list = (must(await q) ?? []) as unknown as D[];
+    const list = (must(await q) ?? []) as unknown as AdminDispute[];
     const ids = [...new Set(list.map((d) => d.opened_by).filter(Boolean))] as string[];
     const people = ids.length ? must(await sb.from('profiles').select('id,nickname,verified_name,phone,line_id').in('id', ids)) : [];
     const who = new Map((people ?? []).map((p) => [p.id, p]));
@@ -411,31 +409,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {' · '}ทุกการเปลี่ยนสถานะ ระบบส่งข้อความแจ้งผู้ใช้ให้อัตโนมัติ
         </p>
         {list.length === 0 && <p className="note">ไม่มีเรื่องค้าง</p>}
-        {list.map((d) => {
-          const pay = d.payments; const u = d.opened_by ? who.get(d.opened_by) : null;
-          const post = pay?.requests?.rooms?.posts;
-          return (
-            <div className="adm-row" key={d.id}>
-              <div style={{ flex: 1, minWidth: 260 }}>
-                <b>เรื่องที่ {d.id}</b> · {DISPUTE_KINDS[d.kind]} <span className={`pill ${d.status === 'refunded' ? 'ok' : d.status === 'closed' ? '' : 'lockp'}`}>{DISPUTE_STATUS[d.status]}</span><br />
-                <span className="note">แจ้งเมื่อ {fmtTime(d.created_at)} · โดย {u ? `${u.verified_name ?? u.nickname ?? '-'} · โทร ${u.phone ?? '-'} · LINE ${u.line_id ?? '-'}` : 'บัญชีถูกลบแล้ว'}</span>
-                {d.kind === 'refund' && <div style={{ marginTop: 6 }}><b>เหตุผลที่ขอคืน:</b> {isRefundReason(d.refund_reason) ? REFUND_REASONS[d.refund_reason] : 'ไม่ได้ระบุ (แจ้งก่อนมีช่องเหตุผล)'}</div>}
-                {d.detail !== '-' && <p className="desc" style={{ margin: '6px 0' }}>{d.detail}</p>}
-                {pay ? <div className="note">
-                  รายการ: {PAY_KIND[pay.kind]} {baht(pay.amount)} บาท · อ้างอิง {pay.ref} · อนุมัติ {fmtTime(pay.reviewed_at)}
-                  {pay.requests?.discount_code && <> · รหัสการจอง <Link href={`/admin?tab=bookings&q=${pay.requests.discount_code}`}><b>{pay.requests.discount_code}</b></Link></>}
-                  {pay.refunded_amount > 0 && ` · คืนไปแล้ว ${baht(pay.refunded_amount)} บาท`}
-                  {post && <> · <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> {post.kind === 'house' ? 'หลัง' : 'ห้อง'} {pay.requests?.rooms?.room_no} (ผู้ลงประกาศ {post.poster_name}, ผู้ขอ {pay.requests?.nickname})</>}
-                </div> : <div className="note">ไม่พบรายการชำระ</div>}
-                {pay && !pay.slip_purged_at && <div className="imgs"><SecureFile bucket="slips" path={pay.slip_path} label="สลิป" purpose={`ตรวจข้อพิพาท #${d.id}`} /></div>}
-                {d.admin_note && <div className="note">บันทึกทีมงาน: {d.admin_note}{d.refund_ref ? ` · เลขอ้างอิงคืนเงิน ${d.refund_ref}` : ''}</div>}
-                {d.opened_by && <Link className="note" href={`/admin?tab=support&u=${d.opened_by}`}>เปิดแชตกับผู้แจ้ง</Link>}
-              </div>
-              {(d.status === 'open' || d.status === 'investigating') &&
-                <DisputeActions id={d.id} status={d.status} maxRefund={pay ? pay.amount - pay.refunded_amount : 0} />}
-            </div>
-          );
-        })}
+        {list.map((d) => <DisputeCard key={d.id} d={d} who={d.opened_by ? who.get(d.opened_by) ?? null : null} />)}
       </div>
     );
   }

@@ -187,6 +187,13 @@ a.item{color:inherit;text-decoration:none}
 .bubble small{display:block;opacity:.75;font-size:12px;margin-top:2px}
 /* แชทแอดมิน: ปุ่มข้อความใหม่ลอยเหนือกล่อง · ฟองข้อความลูกค้าที่เพิ่งเข้ามาไฮไลต์ชั่วคราว (ลดการเคลื่อนไหว → ไม่กะพริบ แต่ยังมีกรอบ) */
 .chat-wrap{position:relative}
+/* รูปในแชท: ปุ่มแนบ ตัวอย่างก่อนส่ง และรูปในฟองข้อความ */
+.chat-pick.chat-pick.btn{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center}
+.chat-prev{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:var(--mute)}.chat-prev img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.chat-prev .btn.btn{margin:0 0 0 auto;padding:6px 12px}
+.chat-img{display:block;color:inherit;margin:2px 0 4px}.chat-img img{display:block;max-width:min(220px,100%);max-height:260px;border-radius:8px}.chat-img span{display:grid;place-items:center;width:160px;height:120px;font-size:13px;opacity:.8}
+.chat-prev span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-pdf{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:inherit;font-weight:600}
+.chat-send{display:flex;gap:8px;margin-top:6px}.chat-send .btn:not(.chat-pick){flex:1}
 .chat-jump{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);min-height:44px;border-radius:99px;padding:0 16px;box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 22%,transparent);white-space:nowrap;z-index:1}
 .bubble.fresh{outline:2px solid var(--warn);outline-offset:1px;background:var(--warnbg);animation:pulse 1s 3}
 .adm-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -262,6 +269,17 @@ a.item{color:inherit;text-decoration:none}
 .rep-list{margin:6px 0 0;padding-left:18px;font-size:14px}
 .case-act{display:grid;gap:8px;min-width:240px;max-width:380px;flex:1}
 .case-form{border-top:1px dashed var(--line);padding-top:8px}
+/* ฟอร์มขอเงินคืน: บัญชีรับเงิน */
+.refund-to{border:1px solid var(--line);border-radius:12px;padding:10px 14px 4px;margin:12px 0 8px;min-width:0}.refund-to legend{padding:0 6px;font-weight:600}.refund-to label{margin-top:8px}
+.refund-slip{margin-top:10px}.refund-slip>.btn{margin:0}.refund-slip .note{margin:4px 0 8px}
+/* ข้อพิพาท: การ์ดละเรื่อง หัวเรื่อง → ข้อความผู้แจ้ง → ข้อมูลเป็นแถว → ปุ่มจัดการ */
+.dsp{border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;display:grid;gap:12px}
+.dsp-h{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}.dsp-h b{font-size:16px}.dsp-h .note{margin:0 0 0 auto}
+.dsp-msg{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}.dsp-msg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dsp dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;font-size:14px}
+.dsp .adm-act .btn,#refund .adm-act .btn,.chat-pick.btn,.bubble .btn{margin:0}.dsp .adm-act{gap:8px 14px}
+.dsp dt{color:var(--mute)}.dsp dd{margin:0;overflow-wrap:anywhere}
+.dsp .case-act{max-width:none;border-top:1px solid var(--line);padding-top:12px}.dsp .case-form{border-top:0;padding-top:4px;max-width:560px}
 .sfile img{width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .sfile-btn{display:inline-flex;flex-direction:column;gap:4px}
 .privacy ul{margin:0;padding-left:20px;display:grid;gap:6px}.privacy table.kv th{width:38%;white-space:normal;vertical-align:top}.privacy table.kv td{text-align:left;white-space:normal;font-weight:400}

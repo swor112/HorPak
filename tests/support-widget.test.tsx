@@ -95,7 +95,7 @@ const key = async (el: EventTarget, init: KeyboardEventInit) => {
   await flush();
 };
 const inserts = () => calls.flatMap((c) => c.ops.filter((o) => o[0] === 'insert').map((o) => ({ table: c.table, v: o[1] })));
-const historyLoads = () => calls.filter((c) => c.ops.some((o) => o[0] === 'select' && o[1] === 'id,from_admin,body,created_at'));
+const historyLoads = () => calls.filter((c) => c.ops.some((o) => o[0] === 'select' && o[1] === 'id,from_admin,body,created_at,file_path,file_purged_at'));
 
 const emitAuth = async (event: string, u: { id: string } | null) => {
   user = u;
@@ -196,7 +196,7 @@ describe('ล็อกอินแล้ว: โหลดและส่งข�
     await mount('/');
     await openBox();
     await type('  สวัสดีครับ 🙂  ');
-    await act(async () => { $<HTMLButtonElement>('.sw-row .btn')!.click(); });
+    await act(async () => { $<HTMLButtonElement>('.sw-row .btn:not(.chat-pick)')!.click(); });
     await flush();
     expect(inserts()).toEqual([{ table: 'support_messages', v: { user_id: 'u-1', body: 'สวัสดีครับ 🙂' } }]);
     expect(textarea().value).toBe('');
@@ -537,7 +537,7 @@ describe('ออกจากระบบ / สลับบัญชี (เค�
     await openBox();
     await emitAuth('SIGNED_IN', { id: 'u-B' });
     await type('ฉันคือ B');
-    await act(async () => { $<HTMLButtonElement>('.sw-row .btn')!.click(); });
+    await act(async () => { $<HTMLButtonElement>('.sw-row .btn:not(.chat-pick)')!.click(); });
     await flush();
     expect(inserts()).toEqual([{ table: 'support_messages', v: { user_id: 'u-B', body: 'ฉันคือ B' } }]);
   });
@@ -563,7 +563,7 @@ describe('จอสัมผัส (pointer: coarse)', () => {
     await type('ถามเรื่องจอง');
     await key(textarea(), { key: 'Enter' });
     expect(inserts()).toHaveLength(0);
-    await act(async () => { $<HTMLButtonElement>('.sw-row .btn')!.click(); });
+    await act(async () => { $<HTMLButtonElement>('.sw-row .btn:not(.chat-pick)')!.click(); });
     await flush();
     expect(inserts()).toEqual([{ table: 'support_messages', v: { user_id: 'u-1', body: 'ถามเรื่องจอง' } }]);
   });
