@@ -25,7 +25,7 @@ import { type Final, judge, quotaStatus, type Receiver, reject, type Verdict } f
 
 const SLIPOK = 'https://api.slipok.com/api/line/apikey';
 /** เลขพร้อมเพย์ของเว็บ (ตรงกับ NEXT_PUBLIC_PROMPTPAY_ID) · ถ้าเปลี่ยนเลข ให้แก้ทั้งสองที่หรือตั้ง secret PROMPTPAY_ID */
-const PROMPTPAY_DEFAULT = '0630344102';
+const PROMPTPAY_DEFAULT = '0839252610';
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim();
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
