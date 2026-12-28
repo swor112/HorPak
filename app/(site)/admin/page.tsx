@@ -18,6 +18,7 @@ import { NotifyDelete, NotifySend } from './NotifyAdmin';
 import AmenityAdmin from './AmenityAdmin';
 import ServiceAdmin, { type IdProof, type PartnerAccount } from './ServiceAdmin';
 import { DEFAULT_CATEGORIES, catName, catOf, ownerOk, type ServiceCategory } from '@/lib/services';
+import { bookingCodeTerm } from '@/lib/bookings';
 import { getServiceCategoriesSafe } from '@/lib/public-cache';
 import { AdminProfileEdit, DeleteVerifyFile, DisputeActions, PdpaUserTools, ReportResolve, ReviewReportResolve } from './Cases';
 import BlockedTerms from './BlockedTerms';
@@ -140,14 +141,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === 'bookings') {
-    const f = sp.f === 'all' ? 'all' : sp.f === 'stpay' ? 'stpay' : 'open';
+    // ค้นหารหัสการจอง: ดูทุกสถานะ ไม่สนใจตัวกรอง · พิมพ์มาแต่ไม่มีตัวอักษรอังกฤษหรือตัวเลขเลย = ไม่พบ
+    const code = bookingCodeTerm(sp.q); const searching = !!sp.q?.length;
+    const f = searching ? '' : sp.f === 'all' ? 'all' : sp.f === 'stpay' ? 'stpay' : 'open';
     let q = sb.from('requests').select('id,status,nickname,move_month,budget,student_id,student_fee,discount_code,student_deadline,created_at,updated_at,expire_reason,payments(status),rooms(room_no,posts(id,kind,dorm_name,poster_name,owner_id))')
       .order('updated_at', { ascending: false }).limit(100);
-    q = f === 'open' ? q.eq('status', 'open') : f === 'stpay' ? q.eq('status', 'stpay') : q.not('discount_code', 'is', null);
+    q = searching ? q.ilike('discount_code', `%${code}%`) : f === 'open' ? q.eq('status', 'open') : f === 'stpay' ? q.eq('status', 'stpay') : q.not('discount_code', 'is', null);
     type B = { id: number; status: string; nickname: string; move_month: string | null; budget: string | null; student_id: string; student_fee: number | null;
       discount_code: string | null; student_deadline: string | null; created_at: string; updated_at: string; expire_reason: string | null; payments: { status: string }[];
       rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string; owner_id: string } | null } | null };
-    const list = (must(await q) ?? []) as unknown as B[];
+    const list = (searching && !code ? [] : must(await q) ?? []) as unknown as B[];
     const ids = [...new Set(list.flatMap((b) => [b.student_id, b.rooms?.posts?.owner_id].filter(Boolean) as string[]))];
     const ps = ids.length ? must(await sb.from('profiles').select('id,phone,line_id,nickname').in('id', ids)) : [];
     const who = new Map((ps ?? []).map((x) => [x.id, x]));
@@ -155,11 +158,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     body = (
       <div className="box adm"><h2>การจอง</h2>
         <p className="note" style={{ marginTop: -6 }}>ผู้จองที่ชำระค่าจองแล้ว (ห้องติดจอง ผู้จองเห็นเบอร์เจ้าของโพสต์แล้ว) · ห้องเต็มขณะมีผู้จอง เจ้าของกด &quot;เต็ม&quot; แล้วระบบเปิดเรื่องคืนเงินในแท็บข้อพิพาทให้</p>
+        <form className="adm-act" style={{ marginBottom: 10 }}>
+          <input type="hidden" name="tab" value="bookings" />
+          <input name="q" defaultValue={sp.q} maxLength={30} autoCapitalize="characters" autoComplete="off" aria-label="ค้นหารหัสการจอง" placeholder="ค้นหารหัสการจอง เช่น HS35A1B2" style={{ maxWidth: 300 }} />
+          <button className="btn sec">ค้นหา</button>
+          {searching && <Link className="note" href="/admin?tab=bookings">ล้างการค้นหา</Link>}
+        </form>
         <div className="periods">
           {([['open', 'ติดจองอยู่'], ['stpay', 'กำลังชำระ'], ['all', 'ชำระแล้วทั้งหมด']] as const).map(([k, n]) =>
             <Link key={k} href={`/admin?tab=bookings&f=${k}`} className={f === k ? 'on' : undefined}>{n}</Link>)}
         </div>
-        {list.length === 0 && <p className="note">ไม่มีรายการ</p>}
+        {list.length === 0 && <p className="note">{searching ? 'ไม่พบรหัสการจองนี้ ลองพิมพ์แค่บางส่วนของรหัส' : 'ไม่มีรายการ'}</p>}
         {list.map((b) => {
           const post = b.rooms?.posts; const st = who.get(b.student_id); const ow = post ? who.get(post.owner_id) : null;
           return (
@@ -385,11 +394,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (tab === 'disputes') {
     const all = sp.f === 'all';
     let q = sb.from('disputes')
-      .select('*,payments(id,kind,amount,ref,slip_path,slip_purged_at,refunded_amount,reviewed_at,post_id,request_id,requests(nickname,room_id,rooms(room_no,posts(id,kind,dorm_name,poster_name))))')
+      .select('*,payments(id,kind,amount,ref,slip_path,slip_purged_at,refunded_amount,reviewed_at,post_id,request_id,requests(nickname,discount_code,room_id,rooms(room_no,posts(id,kind,dorm_name,poster_name))))')
       .order('created_at', { ascending: !all }).limit(100);
     if (!all) q = q.in('status', ['open', 'investigating']);
     type P = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
-      requests: { nickname: string; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
+      requests: { nickname: string; discount_code: string | null; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
     type D = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; opened_by: string | null; created_at: string; payments: P | null };
     const list = (must(await q) ?? []) as unknown as D[];
     const ids = [...new Set(list.map((d) => d.opened_by).filter(Boolean))] as string[];
@@ -414,6 +423,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {d.detail !== '-' && <p className="desc" style={{ margin: '6px 0' }}>{d.detail}</p>}
                 {pay ? <div className="note">
                   รายการ: {PAY_KIND[pay.kind]} {baht(pay.amount)} บาท · อ้างอิง {pay.ref} · อนุมัติ {fmtTime(pay.reviewed_at)}
+                  {pay.requests?.discount_code && <> · รหัสการจอง <Link href={`/admin?tab=bookings&q=${pay.requests.discount_code}`}><b>{pay.requests.discount_code}</b></Link></>}
                   {pay.refunded_amount > 0 && ` · คืนไปแล้ว ${baht(pay.refunded_amount)} บาท`}
                   {post && <> · <Link href={`/p/${post.id}`}>{post.dorm_name}</Link> {post.kind === 'house' ? 'หลัง' : 'ห้อง'} {pay.requests?.rooms?.room_no} (ผู้ลงประกาศ {post.poster_name}, ผู้ขอ {pay.requests?.nickname})</>}
                 </div> : <div className="note">ไม่พบรายการชำระ</div>}
