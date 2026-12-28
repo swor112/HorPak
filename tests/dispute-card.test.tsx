@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }));
+const rpc = vi.fn(async (..._a: unknown[]) => ({ data: null, error: null }));
+const upload = vi.fn(async (..._a: unknown[]) => ({ error: null as { message: string } | null }));
+const sb = { rpc, storage: { from: () => ({ upload, createSignedUrl: async (p: string) => ({ data: { signedUrl: `https://x.test/${p}` } }) }) } };
+vi.mock('@/lib/image', async (orig) => ({ ...(await orig<typeof import('@/lib/image')>()), cleanSlip: async (f: File) => f }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => sb }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock('@/lib/refresh-cache', () => ({ refreshAll: async () => {} }));
 vi.mock('@/components/site/LangProvider', () => ({ useT: () => ({ lang: 'th', t: (th: string) => th }) }));
@@ -32,11 +36,34 @@ describe('การ์ดข้อพิพาทของแอดมิน', (
     expect(host.querySelector('a[href="/admin?tab=bookings&q=HS35A1B2"]')).toBeTruthy();
     expect(button('ดูสลิป')).toBeTruthy();
   });
-  it('กดคืนเงิน → อธิบายเลขอ้างอิง และยังบันทึกไม่ได้จนกว่าจะกรอก', async () => {
+  const pick = async () => {
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'slip.png', { type: 'image/png' })] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  };
+  it('กดคืนเงิน → ต้องแนบสลิปก่อน แล้วอัปโหลดเข้าโฟลเดอร์ลูกค้าและบันทึกโดยไม่ต้องพิมพ์เลข', async () => {
+    URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => {}; window.confirm = () => true;
     await show(base);
     await act(async () => { button('คืนเงิน')!.click(); });
-    expect(host.textContent).toContain('บนสลิปที่โอนคืนลูกค้า');
+    expect(host.textContent).not.toContain('เลขอ้างอิงการโอน');
     expect((button('บันทึกว่าคืนเงินแล้ว') as HTMLButtonElement).disabled).toBe(true);
+    await pick();
+    await act(async () => { button('บันทึกว่าคืนเงินแล้ว')!.click(); await new Promise((r) => setTimeout(r, 10)); });
+    const path = upload.mock.calls[0][0] as string;
+    expect(path).toMatch(/^u1\/staff-[0-9]{13}-[a-z0-9]{6,12}\.jpg$/);
+    expect(rpc).toHaveBeenCalledWith('admin_update_dispute', { p_id: 7, p_status: 'refunded', p_note: '', p_refund_amount: 75, p_refund_slip: path });
+  });
+  it('อัปโหลดสลิปไม่สำเร็จ → ไม่บันทึกว่าคืนเงินแล้ว', async () => {
+    rpc.mockClear(); upload.mockResolvedValueOnce({ error: { message: 'x' } });
+    await show(base);
+    await act(async () => { button('คืนเงิน')!.click(); }); await pick();
+    await act(async () => { button('บันทึกว่าคืนเงินแล้ว')!.click(); await new Promise((r) => setTimeout(r, 10)); });
+    expect(rpc).not.toHaveBeenCalled(); expect(host.textContent).toContain('แนบไฟล์ไม่สำเร็จ');
+  });
+  it('บัญชีผู้แจ้งถูกลบแล้ว → ใช้เลขอ้างอิงแทน', async () => {
+    await show({ ...base, opened_by: null }, null);
+    await act(async () => { button('คืนเงิน')!.click(); });
+    expect(host.querySelector('input[type=file]')).toBeNull(); expect(host.textContent).toContain('เลขอ้างอิงการโอน');
   });
   it('ปิดเรื่องแล้วไม่มีปุ่มจัดการ แต่ยังเห็นเลขอ้างอิงคืนเงิน', async () => {
     const t = await show({ ...base, status: 'refunded', refund_ref: 'BACK999' });

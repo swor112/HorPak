@@ -9,7 +9,7 @@ import { currentUser } from '@/lib/supabase/current-user';
 import { errText, must } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
 import { SUPPORT_MAX, msgText, sendErrText, sendSupport, supportThread, type SupportMsg } from '@/lib/support';
-import ChatPhoto, { PhotoPicker, PhotoPreview } from '@/components/site/ChatPhoto';
+import ChatFile, { FilePicker, FilePreview } from '@/components/site/ChatFile';
 import { useT } from '@/components/site/LangProvider';
 import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { CONTACT_EMAIL } from '@/lib/config';
@@ -29,7 +29,7 @@ function SupportInner() {
   const [text, setText] = useState(() => (claim ? t(
     `ขอรับค่าเสียเวลา ติดต่อลูกค้าไม่ได้\nรหัสการจอง: ${claim}\nวันเวลาที่โทร/ทัก LINE: \nพร้อมเพย์หรือเลขบัญชีรับเงิน (ชื่อบัญชี): `,
     `Claim: could not reach the booker\nBooking code: ${claim}\nWhen I called/messaged: \nPromptPay or bank account (name): `) : ''));
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -51,10 +51,10 @@ function SupportInner() {
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((!text.trim() && !photo) || !uid || busy) return;
+    if ((!text.trim() && !file) || !uid || busy) return;
     setBusy(true); setErr('');
-    try { await sendSupport(sb, uid, text, photo, lang); } catch (e2) { return setErr(sendErrText(e2, lang)); } finally { setBusy(false); }
-    setText(''); setPhoto(null);
+    try { await sendSupport(sb, uid, text, file, lang); } catch (e2) { return setErr(sendErrText(e2, lang)); } finally { setBusy(false); }
+    setText(''); setFile(null);
     await load(uid).catch((e2) => setErr(errText(e2, lang)));
   };
 
@@ -73,9 +73,9 @@ function SupportInner() {
           {msgs.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
               {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}
-              {m.image_path && <ChatPhoto path={m.image_path} />}
+              {m.file_path && <ChatFile path={m.file_path} />}
               {msgText(m) && <div>{msgText(m)}</div>}
-              {m.image_purged_at && <div><i>{t('รูปถูกลบตามกำหนด 180 วัน', 'Photo deleted after 180 days')}</i></div>}
+              {m.file_purged_at && <div><i>{t('ไฟล์ถูกลบตามกำหนด 180 วัน', 'File deleted after 180 days')}</i></div>}
               <small>{fmtTimeL(lang, m.created_at)}</small>
             </div>
           ))}
@@ -85,12 +85,12 @@ function SupportInner() {
           <label htmlFor="sbody">{t('ข้อความ', 'Message')}</label>
           <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('พิมพ์ข้อความ', 'Type a message')} />
           <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{text.length}/2,000</div>
-          {photo && <PhotoPreview photo={photo} disabled={busy} onRemove={() => setPhoto(null)} />}
+          {file && <FilePreview file={file} disabled={busy} onRemove={() => setFile(null)} />}
           {err && <div className="err">{err}</div>}
           <div className="chat-send">
             {/* บัญชีที่ถูกระงับอัปโหลดไฟล์ไม่ได้ ส่งได้เฉพาะข้อความ */}
-            {!banned && <PhotoPicker photo={photo} disabled={busy} onChange={(f) => { setPhoto(f); setErr(''); }} />}
-            <button className="btn" disabled={busy || (!text.trim() && !photo)}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
+            {!banned && <FilePicker file={file} disabled={busy} onChange={(f) => { setFile(f); setErr(''); }} />}
+            <button className="btn" disabled={busy || (!text.trim() && !file)}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
           </div>
         </form>
       </div>

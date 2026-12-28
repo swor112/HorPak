@@ -4,7 +4,8 @@
 alter table public.disputes
   add column if not exists refund_bank text,
   add column if not exists refund_account text,
-  add column if not exists refund_name text;
+  add column if not exists refund_name text,
+  add column if not exists refund_slip text;
 alter table public.disputes drop constraint if exists disputes_refund_bank_check;
 alter table public.disputes add constraint disputes_refund_bank_check check (refund_bank is null or refund_bank in ('promptpay', 'kbank', 'scb', 'ktb', 'bbl', 'gsb', 'bay', 'ttb', 'baac', 'ghb', 'uob', 'cimb', 'kkp', 'tisco', 'lhb', 'ibank', 'tcrb'));
 alter table public.disputes drop constraint if exists disputes_refund_account_check;
@@ -72,7 +73,7 @@ grant execute on function public.open_dispute(bigint, text, text, text, jsonb) t
 create or replace function public.clear_refund_account()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  if new.opened_by is null then new.refund_bank := null; new.refund_account := null; new.refund_name := null; end if;
+  if new.opened_by is null then new.refund_bank := null; new.refund_account := null; new.refund_name := null; new.refund_slip := null; end if;
   return new;
 end $$;
 revoke execute on function public.clear_refund_account() from public, anon, authenticated;
@@ -89,7 +90,10 @@ begin
     elsif it ->> 'ref_kind' = 'selfie' then update public.verifications set selfie_path = null where id = (it ->> 'ref_id')::bigint; ns := ns + 1;
     elsif it ->> 'ref_kind' = 'doc' then update public.verifications set doc_path = null where id = (it ->> 'ref_id')::bigint; nd := nd + 1;
     elsif it ->> 'ref_kind' = 'slip' then update public.payments set slip_purged_at = now(), slip_check = null where id = (it ->> 'ref_id')::bigint; np := np + 1;
-    elsif it ->> 'ref_kind' = 'chat' then update public.support_messages set image_path = null, image_purged_at = now() where id = (it ->> 'ref_id')::bigint; nh := nh + 1;
+    elsif it ->> 'ref_kind' = 'chat' then
+      -- สลิปโอนคืนเป็นไฟล์เดียวกับที่ส่งในแชต ลบพร้อมกัน
+      update public.disputes d set refund_slip = null from public.support_messages m where m.id = (it ->> 'ref_id')::bigint and d.refund_slip = m.file_path;
+      update public.support_messages set file_path = null, file_purged_at = now() where id = (it ->> 'ref_id')::bigint; nh := nh + 1;
     elsif it ->> 'ref_kind' = 'orphan' then no := no + 1;
     end if;
   end loop;
@@ -99,7 +103,54 @@ begin
     where refund_account is not null and resolved_at < now() - interval '180 days';
   get diagnostics na = row_count;
   insert into public.admin_log (actor_id, action, target, detail)
-  values (null, 'pdpa_purge', 'storage', jsonb_build_object('cards', nc, 'selfies', ns, 'docs', nd, 'slips', np, 'orphans', no, 'chat_images', nh, 'refund_accounts', na, 'slip_check_messages', nm));
+  values (null, 'pdpa_purge', 'storage', jsonb_build_object('cards', nc, 'selfies', ns, 'docs', nd, 'slips', np, 'orphans', no, 'chat_files', nh, 'refund_accounts', na, 'slip_check_messages', nm));
 end $$;
 revoke execute on function public.pdpa_mark_purged(jsonb) from public, anon, authenticated;
 grant execute on function public.pdpa_mark_purged(jsonb) to service_role;
+
+-- คืนเงิน: ทีมงานแนบสลิปโอนคืนแทนการพิมพ์เลขอ้างอิง ลูกค้าได้สลิปในแชตทันที · เลขอ้างอิงยังใช้ได้ (กรณีบัญชีผู้แจ้งถูกลบแล้ว)
+create index if not exists disputes_refund_slip_idx on public.disputes (refund_slip) where refund_slip is not null;
+drop function if exists public.admin_update_dispute(bigint, text, text, int, text);
+create or replace function public.admin_update_dispute(p_id bigint, p_status text, p_note text, p_refund_amount int default null, p_refund_ref text default null, p_refund_slip text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare d public.disputes; pay public.payments; msg text; ref text := nullif(left(trim(p_refund_ref), 100), ''); slip text;
+begin
+  if not public.is_admin() then perform public.log_security('admin_denied', jsonb_build_object('fn', 'admin_update_dispute')); raise exception 'เฉพาะแอดมิน (ต้องยืนยัน 2 ชั้น)'; end if;
+  select * into d from public.disputes where id = p_id for update;
+  if not found then raise exception 'ไม่พบเรื่องนี้'; end if;
+  if d.status in ('refunded', 'closed') then raise exception 'เรื่องนี้ปิดไปแล้ว'; end if;
+  if p_status not in ('investigating', 'refunded', 'closed') then raise exception 'สถานะไม่ถูกต้อง'; end if;
+  if p_status = 'closed' and coalesce(trim(p_note), '') = '' then raise exception 'ใส่เหตุผลที่ปิดเรื่อง (ผู้ใช้จะเห็น)'; end if;
+  if p_status = 'refunded' then
+    select * into pay from public.payments where id = d.payment_id for update;
+    if not found then raise exception 'ไม่พบรายการชำระของเรื่องนี้'; end if;
+    if coalesce(p_refund_amount, 0) <= 0 then raise exception 'ใส่ยอดที่คืน'; end if;
+    if pay.refunded_amount + p_refund_amount > pay.amount then
+      raise exception 'ยอดคืนรวมเกินยอดที่จ่าย (จ่าย % บาท คืนไปแล้ว % บาท)', pay.amount, pay.refunded_amount; end if;
+    slip := nullif(p_refund_slip, '');
+    if ref is null and slip is null then raise exception 'แนบสลิปที่โอนคืนลูกค้า'; end if;
+    if slip is not null and (d.opened_by is null or split_part(slip, '/', 1) <> d.opened_by::text or split_part(slip, '/', 2) !~ '^staff-') then
+      raise exception 'สลิปโอนคืนไม่ถูกต้อง แนบใหม่อีกครั้ง'; end if;
+    update public.payments set refunded_amount = refunded_amount + p_refund_amount, refunded_at = now() where id = pay.id;
+  end if;
+  update public.disputes set status = p_status, admin_note = nullif(left(trim(p_note), 1000), ''),
+    refund_amount = case when p_status = 'refunded' then p_refund_amount else refund_amount end,
+    refund_ref = case when p_status = 'refunded' then ref else refund_ref end,
+    refund_slip = case when p_status = 'refunded' then slip else refund_slip end,
+    resolved_by = case when p_status in ('refunded', 'closed') then auth.uid() end,
+    resolved_at = case when p_status in ('refunded', 'closed') then now() end
+  where id = p_id;
+  msg := case p_status
+    when 'investigating' then 'ทีมงานรับเรื่องที่คุณแจ้ง (เรื่องที่ ' || p_id || ') แล้ว กำลังตรวจสอบ'
+    when 'refunded' then 'ทีมงานโอนเงินคืนให้แล้ว ' || p_refund_amount || ' บาท (เรื่องที่ ' || p_id || coalesce(', เลขอ้างอิง ' || ref, '') || ')' || case when slip is not null then ' ดูสลิปที่แนบมาได้เลย' else '' end
+    else 'ทีมงานปิดเรื่องที่ ' || p_id || ' แล้ว'
+  end || coalesce(E'\n' || nullif(trim(p_note), ''), '');
+  if d.opened_by is not null then
+    -- guard_support_file ตรวจว่าอัปโหลดสลิปแล้วจริง
+    insert into public.support_messages (user_id, from_admin, admin_id, body, read_by_admin, file_path) values (d.opened_by, true, auth.uid(), left(msg, 2000), true, slip);
+  end if;
+  perform public.log_admin('dispute_' || p_status, p_id::text,
+    jsonb_build_object('payment_id', d.payment_id, 'note', p_note, 'refund_amount', p_refund_amount, 'refund_ref', ref, 'refund_slip', slip));
+end $$;
+revoke execute on function public.admin_update_dispute(bigint, text, text, int, text, text) from public, anon;
+grant execute on function public.admin_update_dispute(bigint, text, text, int, text, text) to authenticated;

@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { sendErrText, uploadChatFile } from '@/lib/support';
+import { FilePicker, FilePreview } from '@/components/site/ChatFile';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText } from '@/lib/db';
 import { useT } from '@/components/site/LangProvider';
@@ -63,18 +65,28 @@ export function ReviewReportResolve({ reviewId, hidden }: { reviewId: number; hi
 }
 
 /** ข้อพิพาท: รับเรื่อง / คืนเงิน (บันทึกยอดและเลขอ้างอิงการโอน) / ปิดเรื่องไม่คืนเงิน */
-export function DisputeActions({ id, status, maxRefund }: { id: number; status: string; maxRefund: number }) {
-  const { busy, err, setErr, rpc } = useAct();
+/** ผู้แจ้งยังมีบัญชี → แนบสลิปโอนคืน (ลูกค้าได้สลิปในแชต) · บัญชีถูกลบแล้ว → ไม่มีแชตให้ส่ง ใช้เลขอ้างอิงแทน */
+export function DisputeActions({ id, status, maxRefund, userId }: { id: number; status: string; maxRefund: number; userId: string | null }) {
+  const { sb, busy: saving, err, setErr, rpc } = useAct();
+  const [uploading, setUploading] = useState(false);
+  const busy = saving || uploading;
+  const [slip, setSlip] = useState<File | null>(null);
   const [mode, setMode] = useState<'' | 'refund' | 'close'>('');
   const [note, setNote] = useState('');
   const [amount, setAmount] = useState(String(maxRefund));
   const [ref, setRef] = useState('');
 
-  const refund = () => {
+  const refund = async () => {
     const n = Number(amount);
     if (!(n > 0) || n > maxRefund) return setErr(`ยอดคืนต้องอยู่ระหว่าง 1–${maxRefund} บาท`);
     if (!window.confirm(`ยืนยันว่าโอนคืน ${n} บาทแล้ว? ผู้ใช้จะได้รับข้อความแจ้งทันที`)) return;
-    rpc('admin_update_dispute', { p_id: id, p_status: 'refunded', p_note: note, p_refund_amount: n, p_refund_ref: ref });
+    let p_refund_slip: string | undefined;
+    if (userId) {
+      if (!slip) return setErr('แนบสลิปที่โอนคืนลูกค้าก่อน');
+      setUploading(true); setErr('');
+      try { p_refund_slip = await uploadChatFile(sb, userId, slip, 'staff'); } catch (e) { return setErr(sendErrText(e, 'th')); } finally { setUploading(false); }
+    }
+    await rpc('admin_update_dispute', { p_id: id, p_status: 'refunded', p_note: note, p_refund_amount: n, ...(p_refund_slip ? { p_refund_slip } : { p_refund_ref: ref }) });
   };
 
   return (
@@ -86,15 +98,21 @@ export function DisputeActions({ id, status, maxRefund }: { id: number; status: 
       </div>
       {mode === 'refund' && (
         <div className="case-form">
-          <p className="note" style={{ marginTop: 0 }}>โอนคืนลูกค้าผ่านแอปธนาคารก่อน แล้วกรอกจากสลิปใบที่โอนคืน</p>
-          <div className="grid2" style={{ marginBottom: 0 }}>
-            <div><label htmlFor={`ra${id}`}>ยอดที่คืน (บาท)</label><input id={`ra${id}`} type="number" min={1} max={maxRefund} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-            <div><label htmlFor={`rr${id}`}>เลขอ้างอิงการโอน</label><input id={`rr${id}`} maxLength={100} value={ref} aria-describedby={`rh${id}`} onChange={(e) => setRef(e.target.value)} /></div>
-          </div>
-          <p className="note" id={`rh${id}`}>เลขอ้างอิง คือ &quot;เลขที่รายการ&quot; หรือ &quot;รหัสอ้างอิง&quot; บนสลิปที่โอนคืนลูกค้า ไม่ใช่เลขของสลิปที่ลูกค้าโอนมา</p>
+          <p className="note" style={{ marginTop: 0 }}>โอนคืนลูกค้าผ่านแอปธนาคารก่อน แล้วแนบสลิปใบที่โอนคืน</p>
+          <label htmlFor={`ra${id}`}>ยอดที่คืน (บาท)</label>
+          <input id={`ra${id}`} type="number" min={1} max={maxRefund} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          {userId ? <div className="refund-slip">
+            <label>สลิปที่โอนคืนลูกค้า</label>
+            {slip && <FilePreview file={slip} disabled={busy} onRemove={() => setSlip(null)} />}
+            <FilePicker file={slip} disabled={busy} label={slip ? 'เปลี่ยนสลิป' : 'แนบสลิปโอนคืน'} onChange={(f) => { setSlip(f); setErr(''); }} />
+            <p className="note">ลูกค้าจะได้รับสลิปนี้ในแชตทันทีที่บันทึก</p>
+          </div> : <>
+            <label htmlFor={`rr${id}`}>เลขอ้างอิงการโอน (บัญชีผู้แจ้งถูกลบแล้ว ส่งสลิปให้ไม่ได้)</label>
+            <input id={`rr${id}`} maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} />
+          </>}
           <label htmlFor={`rn${id}`} style={{ marginTop: 8 }}>ข้อความถึงผู้ใช้ (ถ้ามี)</label>
           <input id={`rn${id}`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="btn" style={{ marginTop: 8 }} disabled={busy || !ref.trim()} onClick={refund}>บันทึกว่าคืนเงินแล้ว</button>
+          <button className="btn" style={{ marginTop: 8 }} disabled={busy || (userId ? !slip : !ref.trim())} onClick={refund}>{busy ? 'กำลังบันทึก...' : 'บันทึกว่าคืนเงินแล้ว'}</button>
         </div>
       )}
       {mode === 'close' && (

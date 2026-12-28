@@ -5,11 +5,12 @@ import { createClient } from '@/lib/supabase/client';
 import { baht, errText, must } from '@/lib/db';
 import { DISPUTE_EN, DSTATUS_EN, PAYKIND_EN, REFUND_BANK_EN, REFUND_REASON_EN, fmtTimeL } from '@/lib/i18n';
 import { useT } from '@/components/site/LangProvider';
+import ChatFile from '@/components/site/ChatFile';
 import { useFirstLoad } from '@/components/site/FirstLoad';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_BANKS, REFUND_REASONS, accountDigits, disputeFormError, isRefundBank, isRefundReason, refundAccountError, type DisputeKind, type RefundReason } from '@/lib/moderation';
 
 type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; reviewed_at: string; refunded_amount: number };
-type Disp = { id: number; payment_id: number | null; kind: DisputeKind; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_reason: string | null; refund_bank: string | null; refund_account: string | null; created_at: string };
+type Disp = { id: number; payment_id: number | null; kind: DisputeKind; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_reason: string | null; refund_bank: string | null; refund_account: string | null; refund_slip: string | null; created_at: string };
 
 /** แจ้งปัญหาการชำระเงิน / ขอเงินคืน: เลือกรายการที่จ่ายแล้ว → เล่าปัญหา → ทีมงานตัดสินและแจ้งผลทางข้อความ */
 export default function Disputes({ uid, preselect }: { uid: string; preselect: number | null }) {
@@ -36,7 +37,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
     const [pr, dr, { data: st }] = await Promise.all([
       sb.from('payments').select('id,kind,amount,ref,reviewed_at,refunded_amount').eq('payer_id', uid).eq('status', 'approved').eq('is_test', false).gte('reviewed_at', since).order('reviewed_at', { ascending: false }),
-      sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,refund_reason,refund_bank,refund_account,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
+      sb.from('disputes').select('id,payment_id,kind,status,detail,admin_note,refund_amount,refund_reason,refund_bank,refund_account,refund_slip,created_at').eq('opened_by', uid).order('created_at', { ascending: false }),
       sb.from('app_settings').select('reserve_hold_h').single(),
     ]);
     if (st?.reserve_hold_h) setHold(Number(st.reserve_hold_h));
@@ -93,6 +94,7 @@ export default function Disputes({ uid, preselect }: { uid: string; preselect: n
             {reasonLabel(d.refund_reason) && <div className="note">{t('เหตุผล:', 'Reason:')} {reasonLabel(d.refund_reason)}</div>}
             {d.refund_bank && d.refund_account && <div className="note">{t('รับเงินคืนเข้า:', 'Refund to:')} {bankLabel(d.refund_bank)} {t('ลงท้าย', 'ending')} {d.refund_account.slice(-4)}</div>}
             <span className="note">{t('แจ้งเมื่อ', 'Opened')} {fmtTime(d.created_at)}{d.refund_amount ? t(` · คืนเงิน ${baht(d.refund_amount)} บาท`, ` · refunded ฿${baht(d.refund_amount)}`) : ''}</span>
+            {d.refund_slip && <div><span className="note">{t('สลิปโอนคืน:', 'Refund slip:')}</span><ChatFile path={d.refund_slip} /></div>}
             {d.admin_note && <div className="note">{t('ทีมงาน:', 'Our team:')} {d.admin_note}</div>}
           </div>
         </div>

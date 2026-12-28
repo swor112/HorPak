@@ -2532,29 +2532,45 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[121] แก้รูปพาร์ทเนอร์: เจ้าของแก้ร้านตัวเองได้ คนอื่น/ถูกระงับ/ไม่ผ่าน แก้ไม่ได้ · แอดมินเพิ่มให้ได้ มีประวัติ ✓' else E'\n[121] FAIL แก้รูปพาร์ทเนอร์' || bad end;
 
-  -- [122] แนบรูปในแชตทีมงาน: เจ้าของแนบไฟล์ตัวเองได้ · ไฟล์คนอื่น/ไม่มีจริง/ซ้ำ/ผิดชื่อไม่ได้ · คนอื่นเปิดไม่ได้ · แอดมินต้องบันทึกก่อนเปิด · ครบ 180 วันลบ
+  -- [122] แนบไฟล์ในแชตทีมงาน: เจ้าของแนบไฟล์ตัวเองได้ · ไฟล์คนอื่น/ไม่มีจริง/ซ้ำ/ผิดชื่อไม่ได้ · คนอื่นเปิดไม่ได้ · แอดมินต้องบันทึกก่อนเปิด · ครบ 180 วันลบ
   bad := '';
   declare u122 uuid := gen_random_uuid(); v122 uuid := gen_random_uuid(); f1 text; f2 text; k int; got text; mid bigint;
     as_adm text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'', ''aal'', ''aal2'')::text, true)';
   begin
     insert into auth.users (id, email, aud, role) values (u122, 't-u122@example.test', 'authenticated', 'authenticated'), (v122, 't-v122@example.test', 'authenticated', 'authenticated');
     f1 := u122 || '/chat-1734567890122-abc123.jpg'; f2 := v122 || '/chat-1734567890122-abc123.jpg';
-    insert into storage.objects (bucket_id, name, owner) values ('slips', f2, v122), ('slips', u122 || '/booking-1-1734567890123.jpg', u122);
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', f2, v122);
     execute format(as_user, u122); execute 'set local role authenticated';
-    insert into storage.objects (bucket_id, name, owner) values ('slips', f1, u122);
-    insert into public.support_messages (user_id, body, image_path, image_purged_at) values (u122, 'ส่งรูปภาพ', f1, now()) returning id into mid;
-    if (select image_purged_at from public.support_messages where id = mid) is not null then bad := bad || ' [ตั้งเวลาลบเองได้]'; end if;
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', f1, u122);
+    insert into public.support_messages (user_id, body, file_path, file_purged_at) values (u122, 'ส่งรูปภาพ', f1, now()) returning id into mid;
+    if (select file_purged_at from public.support_messages where id = mid) is not null then bad := bad || ' [ตั้งเวลาลบเองได้]'; end if;
     foreach tx in array array[f1, f2, u122 || '/chat-1734567890199-zzz999.jpg', u122 || '/booking-1-1734567890123.jpg'] loop
-      begin insert into public.support_messages (user_id, body, image_path) values (u122, 'x', tx); bad := bad || ' [แนบได้: ' || split_part(tx, '/', 2) || ']';
+      begin insert into public.support_messages (user_id, body, file_path) values (u122, 'x', tx); bad := bad || ' [แนบได้: ' || split_part(tx, '/', 2) || ']';
       exception when others then null; end;
     end loop;
+    foreach tx in array array[u122 || '/staff-1734567890122-abc123.jpg', v122 || '/chat-1734567890122-zzz123.jpg', u122 || '/chat-1734567890122-abc123.html', u122 || '/x.pdf'] loop
+      begin insert into storage.objects (bucket_id, name, owner) values ('chat-files', tx, u122); bad := bad || ' [ลูกค้าอัปโหลดได้: ' || split_part(tx, '/', 2) || ']';
+      exception when insufficient_privilege then null; end;
+    end loop;
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', u122 || '/chat-1734567890122-doc123.pdf', u122);
     execute 'reset role'; execute format(as_user, v122); execute 'set local role authenticated';
     select count(*) into k from storage.objects where name = f1; if k <> 0 then bad := bad || ' [คนอื่นเปิดรูปได้]'; end if;
     execute 'reset role'; execute format(as_adm, a); execute 'set local role authenticated';
     select count(*) into k from storage.objects where name = f1; if k <> 0 then bad := bad || ' [แอดมินเปิดได้โดยไม่บันทึก]'; end if;
-    perform public.admin_open_file('slips', f1, 'แชต');
+    perform public.admin_open_file('chat-files', f1, 'แชต');
     select count(*) into k from storage.objects where name = f1; if k <> 1 then bad := bad || ' [แอดมินบันทึกแล้วยังเปิดไม่ได้]'; end if;
-    if (public.admin_export_user(u122) -> 'support_messages' -> 0 ->> 'image_path') is distinct from f1 then bad := bad || ' [ส่งออกไม่มีรูป]'; end if;
+    -- ทีมงานส่งไฟล์ให้ลูกค้า: ลูกค้าคนนั้นเปิดได้ คนอื่นเปิดไม่ได้ · ใช้ไฟล์ของลูกค้าคนอื่นไม่ได้
+    f2 := u122 || '/staff-1734567890122-pdf123.pdf';
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', f2, a);
+    begin perform public.admin_reply_support(v122, 'x', f2); bad := bad || ' [ส่งไฟล์ข้ามลูกค้าได้]'; exception when others then null; end;
+    perform public.admin_reply_support(u122, '', f2);
+    if not exists (select 1 from public.support_messages where file_path = f2 and from_admin and body = 'ส่งไฟล์แนบ') then bad := bad || ' [ทีมงานส่งไฟล์ไม่ได้]'; end if;
+    execute 'reset role'; execute format(as_user, v122); execute 'set local role authenticated';
+    select count(*) into k from storage.objects where name = f2; if k <> 0 then bad := bad || ' [คนอื่นเปิดไฟล์ทีมงานได้]'; end if;
+    execute 'reset role'; execute format(as_user, u122); execute 'set local role authenticated';
+    select count(*) into k from storage.objects where name = f2; if k <> 1 then bad := bad || ' [ลูกค้าเปิดไฟล์ทีมงานไม่ได้]'; end if;
+    execute 'reset role'; execute format(as_adm, a); execute 'set local role authenticated';
+    if not (public.admin_export_user(u122) -> 'support_messages') @> jsonb_build_array(jsonb_build_object('file_path', f1)) then bad := bad || ' [ส่งออกไม่มีรูป]'; end if;
     execute 'reset role';
     update storage.objects set created_at = now() - interval '200 days' where name = f1;
     if exists (select 1 from public.pdpa_due_files() where path = f1) then bad := bad || ' [รูปที่ใช้อยู่ถูกนับว่าต้องลบ]'; end if;
@@ -2562,20 +2578,21 @@ begin
     select string_agg(ref_kind, ',') into got from public.pdpa_due_files() where path = f1;
     if got is distinct from 'chat' then bad := bad || ' [ครบกำหนด: ' || coalesce(got, 'ไม่มี') || ']'; end if;
     perform public.pdpa_mark_purged(jsonb_build_array(jsonb_build_object('ref_kind', 'chat', 'ref_id', mid)));
-    if not exists (select 1 from public.support_messages where id = mid and image_path is null and image_purged_at is not null) then bad := bad || ' [ไม่บันทึกว่าลบแล้ว]'; end if;
-    insert into storage.objects (bucket_id, name, owner) select 'slips', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg', u122 from generate_series(1, 51) g;
-    insert into public.support_messages (user_id, body, image_path, created_at) select u122, 'x', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg', now() from generate_series(1, 29) g;
+    if not exists (select 1 from public.support_messages where id = mid and file_path is null and file_purged_at is not null) then bad := bad || ' [ไม่บันทึกว่าลบแล้ว]'; end if;
+    insert into storage.objects (bucket_id, name, owner) select 'chat-files', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg', u122 from generate_series(1, 51) g;
+    insert into public.support_messages (user_id, body, file_path, created_at) select u122, 'x', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg', now() from generate_series(1, 29) g;
     update public.support_messages set created_at = now() - interval '2 days' where user_id = u122;
-    insert into public.support_messages (user_id, body, image_path) select u122, 'x', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg' from generate_series(30, 50) g;
-    begin insert into public.support_messages (user_id, body, image_path) values (u122, 'x', u122 || '/chat-1734567890122-cap0051.jpg'); bad := bad || ' [เกิน 50 รูปได้]';
-    exception when others then if sqlerrm not like 'แนบรูปในแชตได้สูงสุด%' then bad := bad || ' [เพดาน: ' || sqlerrm || ']'; end if; end;
+    insert into public.support_messages (user_id, body, file_path) select u122, 'x', u122 || '/chat-1734567890122-cap' || lpad(g::text, 4, '0') || '.jpg' from generate_series(30, 50) g;
+    begin insert into public.support_messages (user_id, body, file_path) values (u122, 'x', u122 || '/chat-1734567890122-cap0051.jpg'); bad := bad || ' [เกิน 50 ไฟล์ได้]';
+    exception when others then if sqlerrm not like 'แนบไฟล์ในแชตได้สูงสุด%' then bad := bad || ' [เพดาน: ' || sqlerrm || ']'; end if; end;
   exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
   end;
-  msg := msg || case when bad = '' then E'\n[122] แนบรูปในแชต: เฉพาะไฟล์ตัวเองที่อัปโหลดแล้ว คนอื่นเปิดไม่ได้ แอดมินต้องบันทึกก่อน ไม่เกิน 50 รูป ครบ 180 วันลบ ✓' else E'\n[122] FAIL' || bad end;
+  msg := msg || case when bad = '' then E'\n[122] แนบไฟล์ในแชต: เฉพาะไฟล์ตัวเองที่อัปโหลดแล้ว คนอื่นเปิดไม่ได้ แอดมินต้องบันทึกก่อน ไม่เกิน 50 ไฟล์ ครบ 180 วันลบ ✓' else E'\n[122] FAIL' || bad end;
 
   -- [123] บัญชีรับเงินคืน: เลขผิด/ธนาคารแปลก/ไม่มีชื่อไม่ผ่าน · ตัดขีดให้ · คนอื่นอ่านไม่ได้ · ครบ 180 วันหลังปิดเรื่องหรือบัญชีถูกลบ เลขหายไป
   bad := '';
-  declare u123 uuid := gen_random_uuid(); v123 uuid := gen_random_uuid(); pp bigint; dd bigint; j jsonb; d public.disputes; k int;
+  declare u123 uuid := gen_random_uuid(); v123 uuid := gen_random_uuid(); pp bigint; dd bigint; j jsonb; d public.disputes; k int; sl text;
+    as_adm text := 'select set_config(''request.jwt.claims'', json_build_object(''sub'', %L, ''role'', ''authenticated'', ''aal'', ''aal2'')::text, true)';
   begin
     insert into auth.users (id, email, aud, role) values (u123, 't-u123@example.test', 'authenticated', 'authenticated'), (v123, 't-v123@example.test', 'authenticated', 'authenticated');
     insert into public.payments (payer_id, kind, amount, ref, slip_path, status, reviewed_at) values (u123, 'booking_fee', 90, 'x123', u123 || '/s123.jpg', 'approved', now()) returning id into pp;
@@ -2592,6 +2609,22 @@ begin
     select count(*) into k from public.disputes where id = dd; if k <> 0 then bad := bad || ' [คนอื่นอ่านได้]'; end if;
     execute 'reset role';
     if has_function_privilege('anon', 'public.open_dispute(bigint,text,text,text,jsonb)', 'execute') then bad := bad || ' [anon เรียกได้]'; end if;
+    -- คืนเงินด้วยสลิป: ไม่มีทั้งสลิปและเลข / สลิปคนอื่น / ยังไม่อัปโหลด ไม่ผ่าน · ผ่านแล้วสลิปไปอยู่ในแชตลูกค้า
+    sl := u123 || '/staff-1734567890123-slip01.jpg';
+    execute format(as_adm, a); execute 'set local role authenticated';
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', v123 || '/staff-1734567890123-slip01.jpg', a);
+    foreach tx in array array['', v123 || '/staff-1734567890123-slip01.jpg', sl] loop
+      begin perform public.admin_update_dispute(dd, 'refunded', '', 90, null, tx); bad := bad || ' [คืนเงินผ่านด้วยสลิป: ' || tx || ']'; exit;
+      exception when others then if sqlstate <> 'P0001' then bad := bad || ' [' || sqlerrm || ']'; end if; end;
+    end loop;
+    insert into storage.objects (bucket_id, name, owner) values ('chat-files', sl, a);
+    perform public.admin_update_dispute(dd, 'refunded', '', 90, null, sl);
+    execute 'reset role';
+    if not exists (select 1 from public.disputes where id = dd and status = 'refunded' and refund_slip = sl and refund_ref is null)
+      or (select refunded_amount from public.payments where id = pp) <> 90
+      or not exists (select 1 from public.support_messages where user_id = u123 and from_admin and file_path = sl and body like 'ทีมงานโอนเงินคืนให้แล้ว 90 บาท%') then bad := bad || ' [บันทึกคืนเงินด้วยสลิปไม่ครบ]'; end if;
+    perform public.pdpa_mark_purged(jsonb_build_array(jsonb_build_object('ref_kind', 'chat', 'ref_id', (select id from public.support_messages where file_path = sl))));
+    if (select refund_slip from public.disputes where id = dd) is not null then bad := bad || ' [ลบสลิปแล้วยังอ้างถึง]'; end if;
     update public.disputes set status = 'closed', resolved_at = now() - interval '179 days' where id = dd;
     perform public.pdpa_mark_purged('[]');
     if (select refund_account from public.disputes where id = dd) is null then bad := bad || ' [ลบก่อนกำหนด]'; end if;
@@ -2604,7 +2637,7 @@ begin
     if d.id is null or d.opened_by is not null or d.refund_account is not null or d.refund_name is not null then bad := bad || ' [ลบบัญชีแล้วเลขยังอยู่]'; end if;
   exception when others then get stacked diagnostics e = message_text; execute 'reset role'; bad := bad || ' [ล้ม: ' || e || ']';
   end;
-  msg := msg || case when bad = '' then E'\n[123] บัญชีรับเงินคืน: ตรวจเลขและชื่อ คนอื่นอ่านไม่ได้ ลบเมื่อครบ 180 วันหรือบัญชีถูกลบ ✓' else E'\n[123] FAIL' || bad end;
+  msg := msg || case when bad = '' then E'\n[123] บัญชีรับเงินคืนและสลิปโอนคืน: ตรวจเลข ชื่อ และเจ้าของสลิป คนอื่นอ่านไม่ได้ ลบเมื่อครบ 180 วันหรือบัญชีถูกลบ ✓' else E'\n[123] FAIL' || bad end;
 
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;

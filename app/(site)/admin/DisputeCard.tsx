@@ -4,10 +4,11 @@ import { baht, fmtTime } from '@/lib/db';
 import { DISPUTE_KINDS, DISPUTE_STATUS, PAY_KIND, REFUND_BANKS, REFUND_REASONS, isRefundBank, isRefundReason } from '@/lib/moderation';
 import { DisputeActions } from './Cases';
 import SecureFile from './SecureFile';
+import ChatFile from '@/components/site/ChatFile';
 
 type Pay = { id: number; kind: keyof typeof PAY_KIND; amount: number; ref: string; slip_path: string; slip_purged_at: string | null; refunded_amount: number; reviewed_at: string; post_id: number | null;
   requests: { nickname: string; discount_code: string | null; rooms: { room_no: string; posts: { id: number; kind: keyof typeof KINDS; dorm_name: string; poster_name: string } | null } | null } | null };
-export type AdminDispute = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; refund_bank?: string | null; refund_account?: string | null; refund_name?: string | null; opened_by: string | null; created_at: string; payments: Pay | null };
+export type AdminDispute = { id: number; kind: keyof typeof DISPUTE_KINDS; status: keyof typeof DISPUTE_STATUS; detail: string; admin_note: string | null; refund_amount: number | null; refund_ref: string | null; refund_reason: string | null; refund_bank?: string | null; refund_account?: string | null; refund_name?: string | null; refund_slip?: string | null; opened_by: string | null; created_at: string; payments: Pay | null };
 type Who = { nickname: string | null; verified_name: string | null; phone: string | null; line_id: string | null };
 
 /** ข้อพิพาท 1 เรื่องในหน้าแอดมิน */
@@ -40,13 +41,14 @@ export default function DisputeCard({ d, who }: { d: AdminDispute; who: Who | nu
           ? <>{isRefundBank(d.refund_bank) ? REFUND_BANKS[d.refund_bank] : d.refund_bank} <b className="dsp-acc">{d.refund_account}</b><br />ชื่อบัญชี {d.refund_name}</>
           : active ? 'ลูกค้ายังไม่ได้ให้เลขบัญชี ถามทางแชตได้' : 'ไม่มีข้อมูล หรือลบแล้วตามกำหนด'}</dd></>}
         {d.refund_ref && <><dt>เลขอ้างอิงคืนเงิน</dt><dd>{d.refund_ref}</dd></>}
+        {d.refund_slip && <><dt>สลิปโอนคืน</dt><dd><ChatFile path={d.refund_slip} /></dd></>}
         {d.admin_note && <><dt>บันทึกทีมงาน</dt><dd>{d.admin_note}</dd></>}
       </dl>
       <div className="adm-act">
         {pay && !pay.slip_purged_at && <SecureFile bucket="slips" path={pay.slip_path} label="สลิป" purpose={`ตรวจข้อพิพาท #${d.id}`} />}
         {d.opened_by && <Link href={`/admin?tab=support&u=${d.opened_by}`}>เปิดแชตกับผู้แจ้ง</Link>}
       </div>
-      {active && <DisputeActions id={d.id} status={d.status} maxRefund={pay ? pay.amount - pay.refunded_amount : 0} />}
+      {active && <DisputeActions userId={d.opened_by} id={d.id} status={d.status} maxRefund={pay ? pay.amount - pay.refunded_amount : 0} />}
     </article>
   );
 }

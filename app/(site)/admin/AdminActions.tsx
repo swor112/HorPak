@@ -6,8 +6,9 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime, must } from '@/lib/db';
 import type { Settings } from '@/lib/db';
-import { SUPPORT_COLS, msgText, supportThread, type SupportMsg as SMsg } from '@/lib/support';
+import { SUPPORT_COLS, isPdfPath, msgText, sendErrText, supportThread, uploadChatFile, type SupportMsg as SMsg } from '@/lib/support';
 import SecureFile from './SecureFile';
+import ChatFile, { FilePicker, FilePreview } from '@/components/site/ChatFile';
 import { useT } from '@/components/site/LangProvider';
 import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
@@ -132,11 +133,14 @@ const missingFn = (e: { code?: string } | null) => e?.code === '42883' || e?.cod
 /* support_messages ไม่อยู่ใน realtime → poll ทุก 5 วิตอนแท็บมองเห็น ให้ข้อความลูกค้าขึ้นเองขณะเปิดห้องค้างไว้
    ห้องเก่าไม่ปนห้องใหม่เพราะ page.tsx ใส่ key={user_id} (remount) · ในคอมโพเนนต์เหลือแค่ seq กันผลรอบเก่า/หลัง unmount */
 export function SupportReply({ userId, messages }: { userId: string; messages: SMsg[] }) {
-  const { sb, busy, err, run } = useRpc();
+  const { sb, busy: saving, err, setErr, run } = useRpc();
+  const [uploading, setUploading] = useState(false);
+  const busy = saving || uploading;
+  const [file, setFile] = useState<File | null>(null);
   const router = useRouter();
   const routerRef = useRef(router); // อ้างผ่าน ref: markRead/accept ต้องคงที่ ไม่งั้น effect รับ prop วนรันทุก render
   routerRef.current = router;
-  const { t } = useT();
+  const { lang, t } = useT();
   const coarse = useCoarsePointer();
   const [text, setText] = useState('');
   const [rows, setRows] = useState<SMsg[]>(messages);
@@ -290,10 +294,15 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
 
   const send = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (busy || !text.trim()) return;
-    const ok = await run('admin_reply_support', { p_user: userId, p_body: text });
+    if (busy || (!text.trim() && !file)) return;
+    let p_file: string | undefined;
+    if (file) {
+      setUploading(true); setErr('');
+      try { p_file = await uploadChatFile(sb, userId, file, 'staff', lang); } catch (e2) { return setErr(sendErrText(e2, lang)); } finally { setUploading(false); }
+    }
+    const ok = await run('admin_reply_support', { p_user: userId, p_body: text, ...(p_file && { p_file }) });
     if (!ok) return;
-    setText('');
+    setText(''); setFile(null);
     forceBottom.current = true;
     load();
   };
@@ -309,9 +318,9 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
         <div className="chat" style={{ maxHeight: 360 }} ref={list} onScroll={onScroll} aria-live="polite">
           {rows.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'me' : 'them'}${fresh.has(m.id) ? ' fresh' : ''}`}>
-              {m.image_path && <SecureFile bucket="slips" path={m.image_path} label="รูป" purpose={`แชตช่วยเหลือ ข้อความ #${m.id}`} />}
+              {m.file_path && (m.from_admin ? <ChatFile path={m.file_path} /> : <SecureFile bucket="chat-files" path={m.file_path} label={isPdfPath(m.file_path) ? 'ไฟล์ PDF' : 'รูป'} purpose={`แชตช่วยเหลือ ข้อความ #${m.id}`} />)}
               {msgText(m) && <div>{msgText(m)}</div>}
-              {m.image_purged_at && <div><i>{t('รูปถูกลบตามกำหนด 180 วัน', 'Photo deleted after 180 days')}</i></div>}
+              {m.file_purged_at && <div><i>{t('ไฟล์ถูกลบตามกำหนด 180 วัน', 'File deleted after 180 days')}</i></div>}
               <small>{m.from_admin ? t('แอดมิน · ', 'Admin · ') : ''}{fmtTime(m.created_at)}</small>
             </div>
           ))}
@@ -323,7 +332,11 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
         <textarea rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} style={{ marginTop: 8 }}
           aria-label={t('ข้อความตอบกลับถึงผู้ใช้', 'Reply to user')}
           placeholder={coarse ? t('พิมพ์ตอบกลับ แล้วกดปุ่มส่ง', 'Type a reply, then tap Send') : t('พิมพ์ตอบกลับ (Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่)', 'Type a reply (Enter to send · Shift+Enter for new line)')} />
-        <button className="btn" disabled={busy || !text.trim()} style={{ marginTop: 6 }}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งคำตอบ', 'Send reply')}</button>
+        {file && <div style={{ marginTop: 8 }}><FilePreview file={file} disabled={busy} onRemove={() => setFile(null)} /></div>}
+        <div className="chat-send">
+          <FilePicker file={file} disabled={busy} onChange={(f) => { setFile(f); setErr(''); }} />
+          <button className="btn" disabled={busy || (!text.trim() && !file)}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่งคำตอบ', 'Send reply')}</button>
+        </div>
       </form>
       {err && <div className="err" role="alert">{err} · {t('ลองกดส่งใหม่อีกครั้ง', 'Please try sending again.')}</div>}
     </div>
