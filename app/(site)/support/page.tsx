@@ -8,7 +8,8 @@ import { createClient } from '@/lib/supabase/client';
 import { currentUser } from '@/lib/supabase/current-user';
 import { errText, must } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
-import { SUPPORT_MAX, supportThread, type SupportMsg } from '@/lib/support';
+import { SUPPORT_MAX, msgText, sendErrText, sendSupport, supportThread, type SupportMsg } from '@/lib/support';
+import ChatPhoto, { PhotoPicker, PhotoPreview } from '@/components/site/ChatPhoto';
 import { useT } from '@/components/site/LangProvider';
 import { Loading, useFirstLoad } from '@/components/site/FirstLoad';
 import { CONTACT_EMAIL } from '@/lib/config';
@@ -28,6 +29,7 @@ function SupportInner() {
   const [text, setText] = useState(() => (claim ? t(
     `ขอรับค่าเสียเวลา ติดต่อลูกค้าไม่ได้\nรหัสการจอง: ${claim}\nวันเวลาที่โทร/ทัก LINE: \nพร้อมเพย์หรือเลขบัญชีรับเงิน (ชื่อบัญชี): `,
     `Claim: could not reach the booker\nBooking code: ${claim}\nWhen I called/messaged: \nPromptPay or bank account (name): `) : ''));
+  const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -49,12 +51,10 @@ function SupportInner() {
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || !uid) return;
+    if ((!text.trim() && !photo) || !uid || busy) return;
     setBusy(true); setErr('');
-    const { error } = await sb.from('support_messages').insert({ user_id: uid, body: text.trim() });
-    setBusy(false);
-    if (error) return setErr(errText(error, lang));
-    setText('');
+    try { await sendSupport(sb, uid, text, photo, lang); } catch (e2) { return setErr(sendErrText(e2, lang)); } finally { setBusy(false); }
+    setText(''); setPhoto(null);
     await load(uid).catch((e2) => setErr(errText(e2, lang)));
   };
 
@@ -73,7 +73,9 @@ function SupportInner() {
           {msgs.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
               {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}
-              <div>{m.body}</div>
+              {m.image_path && <ChatPhoto path={m.image_path} />}
+              {msgText(m) && <div>{msgText(m)}</div>}
+              {m.image_purged_at && <div><i>{t('รูปถูกลบตามกำหนด 180 วัน', 'Photo deleted after 180 days')}</i></div>}
               <small>{fmtTimeL(lang, m.created_at)}</small>
             </div>
           ))}
@@ -83,8 +85,13 @@ function SupportInner() {
           <label htmlFor="sbody">{t('ข้อความ', 'Message')}</label>
           <textarea id="sbody" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('พิมพ์ข้อความ', 'Type a message')} />
           <div className="note" style={{ textAlign: 'right', margin: '2px 0 0' }}>{text.length}/2,000</div>
+          {photo && <PhotoPreview photo={photo} disabled={busy} onRemove={() => setPhoto(null)} />}
           {err && <div className="err">{err}</div>}
-          <button className="btn" disabled={busy || !text.trim()} style={{ width: '100%', marginTop: 6 }}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
+          <div className="chat-send">
+            {/* บัญชีที่ถูกระงับอัปโหลดไฟล์ไม่ได้ ส่งได้เฉพาะข้อความ */}
+            {!banned && <PhotoPicker photo={photo} disabled={busy} onChange={(f) => { setPhoto(f); setErr(''); }} />}
+            <button className="btn" disabled={busy || (!text.trim() && !photo)}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
+          </div>
         </form>
       </div>
     </div>

@@ -8,7 +8,8 @@ import { createClient } from '@/lib/supabase/client';
 import { currentUser } from '@/lib/supabase/current-user';
 import { errText } from '@/lib/db';
 import { fmtTimeL } from '@/lib/i18n';
-import { supportThread, type SupportMsg } from '@/lib/support';
+import { msgText, sendErrText, sendSupport, supportThread, type SupportMsg } from '@/lib/support';
+import ChatPhoto, { PhotoPicker, PhotoPreview } from '@/components/site/ChatPhoto';
 import { useT } from '@/components/site/LangProvider';
 import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
@@ -45,6 +46,7 @@ export default function SupportWidget() {
   const [box, setBox] = useState<{ owner: string; rows: SupportMsg[] } | null>(null);
   const coarse = useCoarsePointer();
   const [text, setText] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [loadErr, setLoadErr] = useState('');
@@ -75,7 +77,7 @@ export default function SupportWidget() {
 
   /* เปลี่ยนบัญชี/ออกจากระบบ → ล้างข้อความของบัญชีเดิม · ออกจากระบบ → ลบค่า "เห็นแล้ว" */
   useEffect(() => {
-    setBox(null); setUnreadFor(null); setErr(''); setLoadErr(''); shownId.current = -1;
+    setBox(null); setUnreadFor(null); setErr(''); setLoadErr(''); setPhoto(null); shownId.current = -1;
     if (uid === null) clearSeen();
   }, [uid]);
 
@@ -151,13 +153,10 @@ export default function SupportWidget() {
 
   const send = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    const body = text.trim();
-    if (!body || !uid || busy) return;
+    if ((!text.trim() && !photo) || !uid || busy) return;
     setBusy(true); setErr('');
-    const { error } = await sb.from('support_messages').insert({ user_id: uid, body });
-    setBusy(false);
-    if (error) return setErr(errText(error, lang));
-    setText('');
+    try { await sendSupport(sb, uid, text, photo, lang); } catch (e2) { return setErr(sendErrText(e2, lang)); } finally { setBusy(false); }
+    setText(''); setPhoto(null);
     await load();
     input.current?.focus();
   };
@@ -201,17 +200,21 @@ export default function SupportWidget() {
                 {msgs?.map((m) => (
                   <div key={m.id} className={`bubble ${m.from_admin ? 'them' : 'me'}`}>
                     {m.from_admin && <b style={{ fontSize: 13 }}>{t('ทีมงาน', 'Our team')}</b>}
-                    <div>{m.body}</div>
+                    {m.image_path && <ChatPhoto path={m.image_path} />}
+                    {msgText(m) && <div>{msgText(m)}</div>}
+                    {m.image_purged_at && <div><i>{t('รูปถูกลบตามกำหนด 180 วัน', 'Photo deleted after 180 days')}</i></div>}
                     <small>{fmtTimeL(lang, m.created_at)}</small>
                   </div>
                 ))}
               </div>
               <form className="sw-form" onSubmit={send}>
                 {err && <div className="err" role="alert">{err} · {t('ลองใหม่อีกครั้ง หรือเปิดหน้าเต็ม', 'Please try again or open the full page.')}</div>}
+                {photo && <PhotoPreview photo={photo} disabled={busy} onRemove={() => setPhoto(null)} />}
                 <div className="sw-row">
+                  <PhotoPicker photo={photo} disabled={busy} onChange={(f) => { setPhoto(f); setErr(''); }} />
                   <textarea ref={input} rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
                     aria-label={t('ข้อความถึงทีมงาน', 'Message to our team')} placeholder={coarse ? t('พิมพ์ข้อความ แล้วกดปุ่มส่ง', 'Type a message, then tap Send') : t('พิมพ์ข้อความ (Shift+Enter ขึ้นบรรทัดใหม่)', 'Type a message (Shift+Enter for new line)')} />
-                  <button className="btn" disabled={busy || !text.trim()}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
+                  <button className="btn" disabled={busy || (!text.trim() && !photo)}>{busy ? t('กำลังส่ง...', 'Sending...') : t('ส่ง', 'Send')}</button>
                 </div>
                 {text.length > 1800 && <div className="note sw-cnt">{text.length.toLocaleString()}/2,000</div>}
               </form>

@@ -86,11 +86,12 @@ export function DisputeActions({ id, status, maxRefund }: { id: number; status: 
       </div>
       {mode === 'refund' && (
         <div className="case-form">
-          <p className="note" style={{ marginTop: 0 }}>โอนคืนผ่านแอปธนาคารก่อน แล้วกรอกยอดกับเลขอ้างอิงการโอนที่นี่</p>
+          <p className="note" style={{ marginTop: 0 }}>โอนคืนลูกค้าผ่านแอปธนาคารก่อน แล้วกรอกจากสลิปใบที่โอนคืน</p>
           <div className="grid2" style={{ marginBottom: 0 }}>
             <div><label htmlFor={`ra${id}`}>ยอดที่คืน (บาท)</label><input id={`ra${id}`} type="number" min={1} max={maxRefund} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-            <div><label htmlFor={`rr${id}`}>เลขอ้างอิงการโอน</label><input id={`rr${id}`} maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} /></div>
+            <div><label htmlFor={`rr${id}`}>เลขอ้างอิงการโอน</label><input id={`rr${id}`} maxLength={100} value={ref} aria-describedby={`rh${id}`} onChange={(e) => setRef(e.target.value)} /></div>
           </div>
+          <p className="note" id={`rh${id}`}>เลขอ้างอิง คือ &quot;เลขที่รายการ&quot; หรือ &quot;รหัสอ้างอิง&quot; บนสลิปที่โอนคืนลูกค้า ไม่ใช่เลขของสลิปที่ลูกค้าโอนมา</p>
           <label htmlFor={`rn${id}`} style={{ marginTop: 8 }}>ข้อความถึงผู้ใช้ (ถ้ามี)</label>
           <input id={`rn${id}`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn" style={{ marginTop: 8 }} disabled={busy || !ref.trim()} onClick={refund}>บันทึกว่าคืนเงินแล้ว</button>

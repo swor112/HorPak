@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { refreshAll } from '@/lib/refresh-cache';
 import { errText, fmtTime, must } from '@/lib/db';
 import type { Settings } from '@/lib/db';
-import { supportThread, type SupportMsg as SMsg } from '@/lib/support';
+import { SUPPORT_COLS, msgText, supportThread, type SupportMsg as SMsg } from '@/lib/support';
+import SecureFile from './SecureFile';
 import { useT } from '@/components/site/LangProvider';
 import { isSendEnter, useCoarsePointer } from '@/components/site/chat-input';
 
@@ -212,7 +213,7 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
     let got: SMsg[] | null = null;
     try {
       got = !full && maxId.current > 0
-        ? (must(await sb.from('support_messages').select('id,from_admin,body,created_at').eq('user_id', userId)
+        ? (must(await sb.from('support_messages').select(SUPPORT_COLS).eq('user_id', userId)
           .gt('id', maxId.current).order('created_at')) ?? []) as SMsg[]
         : await supportThread(sb, userId);
     } catch { /* โหลดไม่สำเร็จ แจ้งใต้แชท แล้วลองใหม่รอบหน้า */ }
@@ -308,7 +309,10 @@ export function SupportReply({ userId, messages }: { userId: string; messages: S
         <div className="chat" style={{ maxHeight: 360 }} ref={list} onScroll={onScroll} aria-live="polite">
           {rows.map((m) => (
             <div key={m.id} className={`bubble ${m.from_admin ? 'me' : 'them'}${fresh.has(m.id) ? ' fresh' : ''}`}>
-              <div>{m.body}</div><small>{m.from_admin ? t('แอดมิน · ', 'Admin · ') : ''}{fmtTime(m.created_at)}</small>
+              {m.image_path && <SecureFile bucket="slips" path={m.image_path} label="รูป" purpose={`แชตช่วยเหลือ ข้อความ #${m.id}`} />}
+              {msgText(m) && <div>{msgText(m)}</div>}
+              {m.image_purged_at && <div><i>{t('รูปถูกลบตามกำหนด 180 วัน', 'Photo deleted after 180 days')}</i></div>}
+              <small>{m.from_admin ? t('แอดมิน · ', 'Admin · ') : ''}{fmtTime(m.created_at)}</small>
             </div>
           ))}
         </div>
