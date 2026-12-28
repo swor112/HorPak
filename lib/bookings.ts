@@ -17,6 +17,12 @@ export async function myBookings(sb: SupabaseClient, status: RequestRow['status'
   return (must(await sb.rpc('my_bookings', { p_status: status })) as MyBooking[] | null) ?? [];
 }
 
+/**
+ * คำค้นรหัสการจองของแอดมิน (เช่น "hs35-a1b2 " → "HS35A1B2")
+ * เหลือแค่ A-Z 0-9 จึงใช้ต่อกับ ilike ได้โดยไม่มีอักขระพิเศษ (% _ ,) หลุดไป
+ */
+export const bookingCodeTerm = (raw: unknown): string => String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 30);
+
 /** ใบชำระค่าจอง (ตาราง payments) เท่าที่หน้าของผู้จองใช้ */
 export const SLIP_SELECT = 'id,request_id,status,amount,refunded_amount,created_at,reviewed_at,reject_reason,recheck_at';
 export type SlipRow = {
