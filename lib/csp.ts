@@ -26,7 +26,7 @@ export function buildCsp(nonce?: string) {
     `script-src 'self'${nonce ? ` 'nonce-${nonce}' 'strict-dynamic'` : ''}${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    `img-src 'self' data: blob: ${sb.http}`,
+    `img-src 'self' data: blob: ${sb.http} https://dbdregistered.dbd.go.th`,
     `connect-src 'self' ${sb.http} ${sb.ws}${isDev ? ' ws:' : ''}`,
     "frame-src 'none'",
     "worker-src 'self' blob:",
