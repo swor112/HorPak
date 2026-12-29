@@ -111,8 +111,8 @@ export default function JoinForm({ services, closedZones = [], phone, line, cats
           <In icon="chat"><input id="jL" maxLength={41} value={f.line} onChange={(e) => set('line', e.target.value)} placeholder={t('@ร้าน หรือ ไอดีส่วนตัว', '@shop or personal ID')} /></In></div>
         <div><label htmlFor="jF">{t('Facebook (ไม่บังคับ)', 'Facebook (optional)')}</label>
           <In icon="facebook"><input id="jF" maxLength={500} value={f.facebook} onChange={(e) => set('facebook', e.target.value)} placeholder={t('วางลิงก์เพจหรือโปรไฟล์', 'Paste your page or profile link')} /></In></div>
-        <div><label htmlFor="jP">{t('ราคา (ไม่บังคับ)', 'Price (optional)')}</label>
-          <In icon="tag"><input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น เริ่ม 500 บาท/เที่ยว', 'e.g. from ฿500 per trip')} /></In></div>
+        <div><label htmlFor="jP">{t('ราคาเริ่มต้น (ไม่บังคับ)', 'Starting price (optional)')}</label>
+          <In icon="tag"><input id="jP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('เช่น 500 บาท/เที่ยว', 'e.g. ฿500 per trip')} /></In></div>
       </div>
       <p className="note jf-hint">{t('กรอกเบอร์โทรหรือ LINE อย่างน้อย 1 ช่อง', 'Give a phone number or LINE ID, or both.')}</p>
       <Bar icon="news">{t('ข้อมูลเพิ่มเติม', 'More details')}</Bar>
