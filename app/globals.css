@@ -537,6 +537,7 @@ footer.foot2 .wrap{display:flex;justify-content:space-between;align-items:center
 .flinks{display:flex;gap:6px 16px;flex-wrap:wrap}.flinks a{color:var(--mute);text-decoration:none}.flinks a:hover{color:var(--p)}
 /* กล่องติดต่อ Email / LINE ท้ายเว็บ */
 .fcontact{display:grid;grid-template-columns:repeat(2,120px);gap:8px}.fcontact a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid var(--line);border-radius:12px;color:var(--navy);font-weight:600;text-decoration:none}.fcontact a:hover{border-color:var(--p);color:var(--p)}
+.fdbd a{display:inline-block}.fdbd img{display:block;max-width:180px;max-height:70px;width:auto;height:auto}
 /* ปุ่มเข้าสู่ระบบ: คงข้อความไว้ทุกขนาดจอ (คนใหม่ต้องเห็นชัด) */
 @media(max-width:860px){.nav-user .iconlink.login-l span{display:inline}.iconlink.login-l{padding:9px 10px;font-weight:600;color:var(--p)}}
 body:has(> main){display:flex;flex-direction:column;min-height:100vh}body > main{flex:1 0 auto}
