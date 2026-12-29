@@ -4,7 +4,8 @@ import { TERMS_DEFAULT } from '@/lib/terms-default';
 import { getLang, getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
-  return { title: (await getLang()) === 'en' ? 'Terms of use · HorSure Maha Sarakham' : 'เงื่อนไขการใช้งาน · HorSure มหาสารคาม' };
+  // noindex: หน้านี้มีชื่อ-ที่อยู่ผู้ให้บริการที่ต้องแสดงในเว็บ แต่ไม่ต้องขึ้นผลค้นหา · ห้ามใส่ใน robots.txt ไม่งั้น Google อ่าน noindex ไม่เจอ
+  return { title: (await getLang()) === 'en' ? 'Terms of use · HorSure Maha Sarakham' : 'เงื่อนไขการใช้งาน · HorSure มหาสารคาม', robots: { index: false } };
 }
 export const dynamic = 'force-dynamic';
 

@@ -17,12 +17,10 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
 /** หน้าที่ไม่ควรขึ้นผลค้นหา: ข้อมูลส่วนตัว หลังบ้าน ฟอร์ม และต้นแบบที่เป็นข้อมูลตัวอย่าง */
 export const NO_INDEX_PATHS = ['/admin', '/account', '/mine', '/seller', '/saved', '/login', '/verify', '/welcome', '/support', '/post/', '/auth/'];
 
-/** หน้าสาธารณะที่ไม่ใช่ประกาศ */
-const STATIC_PAGES: { path: string; freq: 'daily' | 'weekly' | 'monthly'; priority: number }[] = [
+/** หน้าสาธารณะที่ไม่ใช่ประกาศ (/terms กับ /privacy ตั้ง noindex ไว้ จึงไม่อยู่ในนี้) */
+const STATIC_PAGES: { path: string; freq: 'daily' | 'weekly'; priority: number }[] = [
   { path: '', freq: 'daily', priority: 1 },
   { path: '/services', freq: 'weekly', priority: 0.6 },
-  { path: '/terms', freq: 'monthly', priority: 0.2 },
-  { path: '/privacy', freq: 'monthly', priority: 0.2 },
 ];
 
 /** รายการลิงก์ใน sitemap.xml: หน้าหลัก + ทุกประกาศที่เปิดอยู่และไม่ถูกซ่อน */
