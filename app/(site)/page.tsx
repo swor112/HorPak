@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getMe } from '@/lib/supabase/server';
 import PostCard from '@/components/site/PostCard';
@@ -9,10 +10,22 @@ import { LISTING_KINDS, asKind, filterListings } from '@/lib/listing-filter';
 import { getAmenities } from '@/lib/amenities-server';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getTheme } from '@/lib/theme-server';
-import { getT } from '@/lib/i18n-server';
+import { getLang, getT } from '@/lib/i18n-server';
+import { homeMeta, siteJsonLd, siteUrl } from '@/lib/seo';
 import { KIND_L, amenEn, pick, place } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLang();
+  const { title, description } = homeMeta(lang);
+  return {
+    title,
+    description,
+    alternates: { canonical: '/' }, // หน้าที่มีตัวกรอง (?kind=… ฯลฯ) นับรวมเป็นหน้าแรกหน้าเดียว
+    openGraph: { type: 'website', siteName: 'HorSure', title, description, url: '/', locale: lang === 'en' ? 'en_US' : 'th_TH', images: ['/hero.jpg'] },
+  };
+}
 
 type SP = { area?: string; zone?: string; kind?: string; ac?: string; b?: string; max?: string; sort?: string; g?: string; bed?: string; am?: string | string[] };
 
@@ -94,6 +107,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
 
   return (
     <section className="home2">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(siteUrl())) }} />
       <div className="hx">
         <div className="hx-bg" aria-hidden="true" />
         <div className="wrap hx-in">
@@ -206,6 +220,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             );
           })}
         </div>
+        <section className="about" aria-labelledby="about">
+          <h2 id="about">{t('หอชัวร์ (HorSure) คืออะไร', 'What is HorSure?')}</h2>
+          <p>{homeMeta(lang).description}</p>
+          <p>{t('เจ้าของหอ เจ้าของบ้านเช่า และคนที่อยากปล่อยต่อสัญญา ลงประกาศได้ฟรี', 'Dorm owners, landlords and tenants passing on a lease can post for free.')}</p>
+        </section>
       </div>
     </section>
   );
