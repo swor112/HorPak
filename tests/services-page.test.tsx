@@ -139,7 +139,7 @@ describe('/services: หมวดที่แอดมินตั้ง (รู
   it('พาร์ทเนอร์ไม่ตั้งราคา → แสดงราคาเริ่มต้นของหมวดแทน', async () => {
     cats = DEFAULT_CATEGORIES.map((c) => (c.key === 'clean' ? { ...c, price_from: 350 } : c));
     const { html } = await render({ type: 'clean' });
-    expect(html).toMatch(/class="svc-cost"><span>ราคา<\/span><b>เริ่มต้น 350 บาท<\/b>/);
+    expect(html).toMatch(/class="svc-cost"><span>ราคาเริ่มต้น<\/span><b>350 บาท<\/b>/);
   });
   it('หมวดที่ปิด (ไม่อยู่ในรายการ) → ไม่แสดงพาร์ทเนอร์หมวดนั้น และ type= หมวดนั้นไม่กรอง', async () => {
     cats = DEFAULT_CATEGORIES.filter((c) => c.key !== 'move');

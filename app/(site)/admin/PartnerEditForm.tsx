@@ -45,8 +45,8 @@ export default function PartnerEditForm({ p, cats, busy, onSave, onCancel }: {
       </select>
       <label htmlFor="peN">ชื่อร้าน</label>
       <input id="peN" maxLength={80} value={f.name} onChange={(e) => set('name', e.target.value)} />
-      <label htmlFor="peP">ราคา</label>
-      <input id="peP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={from != null ? `ว่าง = ใช้ราคาเริ่มต้นของหมวด (${from} บาท)` : 'เช่น เริ่ม 300 บาท'} />
+      <label htmlFor="peP">ราคาเริ่มต้น</label>
+      <input id="peP" maxLength={80} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={from != null ? `ว่าง = ใช้ราคาเริ่มต้นของหมวด (${from} บาท)` : 'เช่น 300 บาท'} />
       <label htmlFor="peT">เบอร์โทร</label>
       <input id="peT" type="tel" maxLength={20} value={f.phone} onChange={(e) => set('phone', e.target.value)} />
       <label htmlFor="peL">LINE ID</label>
