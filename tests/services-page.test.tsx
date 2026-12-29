@@ -134,7 +134,7 @@ describe('/services: หมวดที่แอดมินตั้ง (รู
     expect(names).toEqual(['ล้างแอร์ช่างบอล']);
     expect(html).toContain('ล้างแอร์');
     expect(html).toContain('services/aircon-1766200000000.jpg');
-    expect(html).toContain('เริ่มต้น 500 บาท');
+    expect(html).toContain('ราคาเริ่มต้น 500 บาท');
   });
   it('พาร์ทเนอร์ไม่ตั้งราคา → แสดงราคาเริ่มต้นของหมวดแทน', async () => {
     cats = DEFAULT_CATEGORIES.map((c) => (c.key === 'clean' ? { ...c, price_from: 350 } : c));

@@ -10,7 +10,7 @@ type Props = { p: ServicePartner; cats: ServiceCategory[]; lang: T['lang']; t: T
 /** การ์ดร้านพาร์ทเนอร์ที่ลูกค้าเห็น · แสดงเฉพาะข้อมูลที่พาร์ทเนอร์ยินยอมให้เผยแพร่ · หน้าตาอยู่ที่ app/partner.css ข้อ 3-5 */
 export default function PartnerCard({ p, cats, lang, t }: Props) {
   const cat = catOf(cats, p.service);
-  const price = (partnerPriceText(p.price_text, lang) || catPriceText(cat, lang))?.replace(/^(เริ่มต้น|เริ่ม|from)\s*/i, ''); // ป้ายเขียน "ราคาเริ่มต้น" แล้ว ตัดคำซ้ำ · ร้านไม่ใส่ราคา ใช้ราคาเริ่มต้นของหมวด
+  const price = (partnerPriceText(p.price_text, lang) || catPriceText(cat, lang))?.replace(/^(ราคาเริ่มต้น|เริ่มต้น|เริ่ม|from)\s*/i, ''); // ป้ายเขียน "ราคาเริ่มต้น" แล้ว ตัดคำซ้ำ · ร้านไม่ใส่ราคา ใช้ราคาเริ่มต้นของหมวด
   const zones = (p.zones ?? []).map((z) => place(lang, z)).join(', ');
 
   return (
