@@ -4,7 +4,8 @@ import { PRIVACY_DEFAULT } from '@/lib/privacy-default';
 import { getLang, getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
-  return { title: (await getLang()) === 'en' ? 'Privacy policy · HorSure Maha Sarakham' : 'นโยบายความเป็นส่วนตัว · HorSure มหาสารคาม' };
+  // noindex: หน้านี้มีชื่อ-ที่อยู่ผู้ให้บริการที่ต้องแสดงในเว็บ แต่ไม่ต้องขึ้นผลค้นหา · ห้ามใส่ใน robots.txt ไม่งั้น Google อ่าน noindex ไม่เจอ
+  return { title: (await getLang()) === 'en' ? 'Privacy policy · HorSure Maha Sarakham' : 'นโยบายความเป็นส่วนตัว · HorSure มหาสารคาม', robots: { index: false } };
 }
 export const dynamic = 'force-dynamic';
 

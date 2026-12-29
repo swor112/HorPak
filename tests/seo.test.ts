@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSitemap, NO_INDEX_PATHS, postMeta, siteUrl } from '@/lib/seo';
+import { buildSitemap, homeMeta, NO_INDEX_PATHS, postMeta, siteUrl } from '@/lib/seo';
 import type { Post, Room } from '@/lib/db';
 
 const room = (o: Partial<Room>): Room => ({
@@ -45,6 +45,10 @@ describe('buildSitemap', () => {
   it('มีเฉพาะประกาศที่เปิดอยู่และไม่ถูกซ่อน เรียงใหม่ก่อน', () => {
     expect(urls.filter((u) => u.includes('/p/'))).toEqual(['https://ex.com/p/4', 'https://ex.com/p/1']);
   });
+  it('ไม่มีหน้านโยบายและเงื่อนไข (ตั้ง noindex ไว้)', () => {
+    expect(urls).not.toContain('https://ex.com/privacy');
+    expect(urls).not.toContain('https://ex.com/terms');
+  });
   it('ไม่มีหน้าส่วนตัวหรือหลังบ้าน', () => {
     for (const u of urls) for (const path of NO_INDEX_PATHS) expect(u.startsWith(`${base}${path}`)).toBe(false);
   });
@@ -82,5 +86,14 @@ describe('postMeta', () => {
     expect(postMeta(post({ admin_hidden: true }), 'th').indexable).toBe(false);
     expect(postMeta(post({ status: 'closed' as Post['status'] }), 'th').indexable).toBe(false);
     expect(postMeta(post(), 'th').indexable).toBe(true);
+  });
+});
+
+describe('homeMeta', () => {
+  it('บอกชื่อเว็บและว่าเว็บทำอะไร', () => {
+    const m = homeMeta('th');
+    expect(m.title).toContain('หอชัวร์ (HorSure)');
+    expect(m.description).toContain('หาหอพักและบ้านเช่า');
+    expect(homeMeta('en').title).toContain('HorSure');
   });
 });

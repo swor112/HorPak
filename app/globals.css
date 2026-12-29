@@ -906,3 +906,5 @@ body:has(.hx) .onl{margin-bottom:-26px} /* หน้าที่มีรูป�
 @keyframes onl{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.onl-p i{animation:none}}
 @media print{.onl{display:none}}
+/* หน้าแรก: แนะนำเว็บท้ายหน้า */
+.about{margin:36px 0 8px;max-width:760px}.about h2{font-size:18px;margin:0 0 8px}.about p{font-size:15px;line-height:1.7;color:var(--mute);margin:0 0 6px}
