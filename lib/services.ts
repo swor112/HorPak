@@ -28,9 +28,9 @@ export const catSub = (c: Pick<ServiceCategory, 'sub_th' | 'sub_en'> | undefined
 /** รูปหมวด (bucket site-assets สาธารณะ) */
 export const catPhotoUrl = (path: string | null | undefined) =>
   path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-assets/${path}` : null;
-/** "เริ่มต้น 300 บาท" */
+/** "ราคาเริ่มต้น 300 บาท" */
 export const catPriceText = (c: Pick<ServiceCategory, 'price_from'> | undefined, lang: 'th' | 'en') =>
-  c?.price_from == null ? null : lang === 'en' ? `From ฿${c.price_from.toLocaleString('en-US')}` : `เริ่มต้น ${c.price_from.toLocaleString('th-TH')} บาท`;
+  c?.price_from == null ? null : lang === 'en' ? `From ฿${c.price_from.toLocaleString('en-US')}` : `ราคาเริ่มต้น ${c.price_from.toLocaleString('th-TH')} บาท`;
 /** ราคาที่ร้านกรอก · กรอกมาแต่ตัวเลข ("350", "1,500") เติมหน่วยบาทให้ */
 export const partnerPriceText = (v: string | null, lang: 'th' | 'en') => {
   const p = v?.trim();

@@ -189,7 +189,7 @@ export default function ServiceAdmin({ items, signup, cats, ids = {}, me = '' }:
           <div className="lock open svc-review">
             <div className="row"><span>บริการ</span><span>{svcTh(cur.service)}</span></div>
             <div className="row"><span>โซน</span><span>{(cur.zones ?? []).join(', ')}</span></div>
-            <div className="row"><span>ราคา</span><span>{cur.price_text ?? '-'}</span></div>
+            <div className="row"><span>ราคาเริ่มต้น</span><span>{cur.price_text ?? '-'}</span></div>
             <div className="row"><span>เบอร์ที่แสดง</span><span>{cur.phone ?? '-'}</span></div>
             <div className="row"><span>LINE ที่แสดง</span><span>{cur.line_id ?? '-'}</span></div>
             <div className="row"><span>Facebook ที่แสดง</span><span style={{ overflowWrap: 'anywhere' }}>{cur.facebook ? <a href={cur.facebook} target="_blank" rel="noopener noreferrer">{cur.facebook}</a> : '-'}</span></div>

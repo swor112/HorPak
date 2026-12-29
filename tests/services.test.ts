@@ -17,7 +17,7 @@ describe('บริการเสริม', () => {
     expect(activeCategories(cats).map((c) => c.key)).toEqual(['laundry', 'clean']);
   });
   it('ราคาเริ่มต้น · ไม่ตั้ง = ไม่แสดง', () => {
-    expect(catPriceText({ price_from: 1500 }, 'th')).toBe('เริ่มต้น 1,500 บาท');
+    expect(catPriceText({ price_from: 1500 }, 'th')).toBe('ราคาเริ่มต้น 1,500 บาท');
     expect(catPriceText({ price_from: 1500 }, 'en')).toBe('From ฿1,500');
     expect(catPriceText({ price_from: null }, 'th')).toBeNull();
   });
