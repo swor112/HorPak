@@ -45,7 +45,7 @@ lib/                   กติกาธุรกิจและตัวช่
 proxy.ts               ใส่ CSP (nonce ใหม่ทุก request ดู lib/csp.ts) + ต่ออายุ session ทุกครั้งที่เปิดหน้า (Next 16 ใช้ proxy แทน middleware)
 supabase/
   migrations/          โครงฐานข้อมูล + กติกาทั้งหมด เรียงตามวันที่ (ใช้กับฐานข้อมูลจริงแล้ว)
-  functions/           Edge Functions: slip (ตรวจสลิป SlipOK) · pdpa (ลบข้อมูลตามกฎหมาย)
+  functions/           Edge Functions: slip (ตรวจสลิป SlipOK) · pdpa (ลบข้อมูลตามกฎหมาย) · sheet (ส่งสรุปเข้า Google Sheets)
   tests/               เทสต์กติกาฝั่งฐานข้อมูล (SQL)
 tests/                 เทสต์ vitest ของหน้าเว็บและกติกา
 public/                รูปและไฟล์ยืนยัน Google Search Console (ห้ามลบ google*.html)
@@ -163,7 +163,7 @@ Edge Function `supabase/functions/slip` ส่งสลิปไปตรวจ�
    | `RECEIVER_ACCOUNT` (ไม่บังคับ) | เลขบัญชีธนาคารที่ผูกพร้อมเพย์นี้ ใช้ยืนยันสลิปที่แสดงแต่เลขบัญชี |
    | `ALLOWED_ORIGINS` (ไม่บังคับ) | โดเมนเว็บที่เรียก `slip` และ `pdpa` ได้ คั่นด้วย `,` ไม่มีช่องว่าง · ไม่ตั้ง = `https://horsure.com` `https://www.horsure.com` `https://horpak-beta.vercel.app` และ `http://localhost:3000` (`_shared/guards.ts`) |
 
-3. Deploy: `supabase functions deploy slip pdpa` · **ต้องปิด verify_jwt** (`supabase/config.toml` ปิดให้แล้ว) เพราะตัวตั้งเวลาไม่มี JWT ฟังก์ชันตรวจผู้เรียกเอง
+3. Deploy: `supabase functions deploy slip pdpa sheet` · **ต้องปิด verify_jwt** (`supabase/config.toml` ปิดให้แล้ว) เพราะตัวตั้งเวลาไม่มี JWT ฟังก์ชันตรวจผู้เรียกเอง
 4. หน้าแอดมิน → ตรวจสลิป → กด "ตรวจการเชื่อมต่อ SlipOK" ต้องขึ้นสีเขียวและเลขพร้อมเพย์ตรงกัน
 
 **ผลตรวจแต่ละแบบ** · ทุกครั้งบันทึกในตาราง `slip_checks`
@@ -177,6 +177,14 @@ Edge Function `supabase/functions/slip` ส่งสลิปไปตรวจ�
 | ส่งช้า หมดเวลาล็อกห้องแล้ว | ห้องว่าง = จองให้ · ไม่ว่าง = ผู้จองกดขอคืนเงินเต็มจำนวน |
 
 เปิดเว็บจากโดเมนที่ไม่อยู่ใน `ALLOWED_ORIGINS` (เช่น preview ของ Vercel) จะเรียก Edge Function ไม่ได้: สลิปไปรอแอดมินตรวจแทน และปุ่มลบข้อมูล PDPA ในหน้าแอดมินใช้ไม่ได้จากโดเมนนั้น
+
+### Google Sheets
+
+Edge Function `supabase/functions/sheet` ให้ชีตดึงสรุปด้วย `=IMPORTDATA("<URL ของ Supabase>/functions/v1/sheet?t=<แท็บ>&k=<รหัส>")` · แท็บ: `bookings` `complaints` `verifications` `users`
+
+- **ใครเห็นสูตรก็ดึงข้อมูลได้เอง** แม้ถูกถอดสิทธิ์จากชีตแล้ว: แชร์ชีตเฉพาะคนที่จำเป็น ห้ามตั้งเป็น "ทุกคนที่มีลิงก์" และเปลี่ยนรหัสเมื่อมีคนออกจากทีม
+- แท็บ `verifications` ไม่ส่งชื่อจริง เบอร์โทร และเหตุผล (ส่งช่องว่างแทน คอลัมน์เดิมไม่เลื่อน) ดูได้ในหน้าแอดมิน · ห้ามเพิ่มข้อมูลส่วนบุคคลกลับเข้ามา (rules_test [124])
+- เปลี่ยนรหัส: สุ่มรหัส 43 ตัว (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`) แล้วเก็บเฉพาะแฮช SHA-256 แบบ hex ลง `sheet_feed_key.token_hash` · รหัสเดิมใช้ไม่ได้ทันที ต้องแก้สูตรในชีตทุกแท็บ · ห้าม commit รหัส
 
 ## ฐานข้อมูล (Supabase โปรเจกต์ `horpak` · สิงคโปร์)
 

@@ -1,4 +1,4 @@
-# ใช้โดย Supabase CLI ตอน deploy Edge Functions (supabase functions deploy slip pdpa)
+# ใช้โดย Supabase CLI ตอน deploy Edge Functions (supabase functions deploy slip pdpa sheet)
 project_id = "horpak"
 
 # ตัวตั้งเวลาในฐานข้อมูลเรียกสองฟังก์ชันนี้ด้วยรหัสลับ x-cron-key ไม่มี JWT · ฟังก์ชันตรวจผู้เรียกเองทุกคำขอ
@@ -6,4 +6,8 @@ project_id = "horpak"
 verify_jwt = false
 
 [functions.pdpa]
+verify_jwt = false
+
+# Google Sheets (=IMPORTDATA) ส่ง header ไม่ได้ · ตรวจรหัสใน URL กับแฮชในตาราง sheet_feed_key
+[functions.sheet]
 verify_jwt = false

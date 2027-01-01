@@ -2639,5 +2639,32 @@ begin
   end;
   msg := msg || case when bad = '' then E'\n[123] บัญชีรับเงินคืนและสลิปโอนคืน: ตรวจเลข ชื่อ และเจ้าของสลิป คนอื่นอ่านไม่ได้ ลบเมื่อครบ 180 วันหรือบัญชีถูกลบ ✓' else E'\n[123] FAIL' || bad end;
 
+  -- [124] Google Sheets: รหัสผิดไม่ได้อะไร · แท็บยืนยันตัวตนไม่มีชื่อจริง เบอร์ เหตุผล แต่ยังครบ 8 คอลัมน์ · ผู้ใช้เรียกตรงและอ่านแฮชไม่ได้
+  bad := '';
+  declare u124 uuid := gen_random_uuid(); vid bigint; tk text := repeat('k', 43); res text; ln text; tab text; r124 text;
+  begin
+    insert into auth.users (id, email, aud, role) values (u124, 't-u124@example.test', 'authenticated', 'authenticated');
+    insert into public.sheet_feed_key (token_hash) values (encode(extensions.digest(tk, 'sha256'), 'hex'))
+      on conflict (id) do update set token_hash = excluded.token_hash;
+    insert into public.verifications (user_id, kind, full_name, phone, line_id, code, status, reason, reviewed_at)
+      values (u124, 'rent', 'ชื่อจริงลับ124', '0891240124', 'line124', 'C124', 'rejected', 'เหตุผลลับ124', now()) returning id into vid;
+    if public.sheet_feed(repeat('x', 43), 'verifications') is not null or public.sheet_feed(null, 'verifications') is not null then bad := bad || ' [รหัสผิดได้ข้อมูล]'; end if;
+    res := public.sheet_feed(tk, 'verifications');
+    select l into ln from regexp_split_to_table(res, E'\n') l where l like '"' || vid || '",%';
+    if ln is null or ln not like '%"ไม่ผ่าน"%' then bad := bad || ' [ไม่มีแถวของคำขอ]'; end if;
+    if array_length(string_to_array(ln, '","'), 1) is distinct from 8 then bad := bad || ' [จำนวนคอลัมน์เปลี่ยน]'; end if;
+    foreach tab in array array['bookings', 'complaints', 'verifications', 'users'] loop
+      res := public.sheet_feed(tk, tab);
+      if res is null then bad := bad || ' [รหัสถูกแต่ไม่ได้ข้อมูล: ' || tab || ']'; end if;
+      if res ~ 'ลับ124' or regexp_replace(res, '[^0-9]', '', 'g') like '%0891240124%' then bad := bad || ' [มีข้อมูลส่วนบุคคล: ' || tab || ']'; end if;
+    end loop;
+    foreach r124 in array array['anon', 'authenticated'] loop
+      if has_function_privilege(r124, 'public.sheet_feed(text,text)', 'execute') then bad := bad || ' [' || r124 || ' เรียกได้]'; end if;
+      if has_table_privilege(r124, 'public.sheet_feed_key', 'select') then bad := bad || ' [' || r124 || ' อ่านแฮชได้]'; end if;
+    end loop;
+  exception when others then get stacked diagnostics e = message_text; bad := bad || ' [ล้ม: ' || e || ']';
+  end;
+  msg := msg || case when bad = '' then E'\n[124] Google Sheets: รหัสผิดไม่ได้ข้อมูล ไม่ส่งชื่อจริง เบอร์ และเหตุผล ผู้ใช้เรียกตรงไม่ได้ ✓' else E'\n[124] FAIL' || bad end;
+
   raise exception 'ROLLBACK-TEST-RESULT%', msg;
 end $$;
